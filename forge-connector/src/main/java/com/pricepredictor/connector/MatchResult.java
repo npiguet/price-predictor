@@ -40,23 +40,26 @@ public record MatchResult(
     }
 
     /**
-     * The row for a match just played, timestamped now.
+     * A match as it was set up: the run and set it belongs to, and each deck
+     * with how it was built.
      *
      * <p>The deck names are passed in rather than read off the played decks,
      * because callers spell them differently: the sealed generator has the
      * names it sampled, the draft player the names of the decks it built.
+     *
+     * @param methodA how deck A was built, as {@link MatchHeader#methodA} spells it
+     * @param deckA   deck A's cards
      */
-    public static MatchResult of(
-            String runId,
-            String setCode,
-            String methodA,
-            String methodB,
-            List<String> deckA,
-            List<String> deckB,
-            GamePlayer.PlayedMatch played) {
+    public record Matchup(
+            String runId, String setCode, String methodA, String methodB,
+            List<String> deckA, List<String> deckB) {}
+
+    /** The row for {@code matchup} just played, timestamped now. */
+    public static MatchResult of(Matchup matchup, GamePlayer.PlayedMatch played) {
         return new MatchResult(
-                new MatchHeader(Instant.now(), runId, setCode, methodA, methodB),
-                deckA, deckB, played.results(), played.durationSeconds());
+                new MatchHeader(Instant.now(), matchup.runId(), matchup.setCode(),
+                        matchup.methodA(), matchup.methodB()),
+                matchup.deckA(), matchup.deckB(), played.results(), played.durationSeconds());
     }
 
     /**

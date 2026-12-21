@@ -56,12 +56,13 @@ public class DraftGamePlayer {
         GamePlayer.PlayedMatch played = gamePlayer.playMatch(deckA, deckB);
 
         MatchResult result = MatchResult.of(
-                runId,
-                pairing.a().setCode(),
-                pairing.a().label(),
-                pairing.b().label(),
-                DeckMaterializer.names(deckA),
-                DeckMaterializer.names(deckB),
+                new MatchResult.Matchup(
+                        runId,
+                        pairing.a().setCode(),
+                        pairing.a().label(),
+                        pairing.b().label(),
+                        DeckMaterializer.names(deckA),
+                        DeckMaterializer.names(deckB)),
                 played);
 
         writer.write(result);

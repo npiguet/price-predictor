@@ -255,7 +255,9 @@ public class MatchGenerator {
                 gamePlayer.playMatch(a.deck, b.deck, DeckRules.of(a.rule, b.rule));
 
         MatchResult matchResult = MatchResult.of(
-                runId, a.setCode, a.method, b.method, a.cardNames, b.cardNames, played);
+                new MatchResult.Matchup(
+                        runId, a.setCode, a.method, b.method, a.cardNames, b.cardNames),
+                played);
 
         List<CardsPlayedRow> rows = new ArrayList<>(played.games().size());
         for (GamePlayer.GameOutcome game : played.games()) {
