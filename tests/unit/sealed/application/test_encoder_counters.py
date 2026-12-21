@@ -14,8 +14,8 @@ from sealed.application.encoder_counters import (
 )
 from sealed.domain.encoder_model import COLOR_ORDER
 from sealed.domain.match import Side
+from sealed.infrastructure.card_files import ConvertedCardLocator
 from sealed.infrastructure.cards_played_reader import CardsPlayedRow
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 
 # Per-color counter lists on CardCounters are indexed by WUBRG position.
 _CI: dict[str, int] = {c: i for i, c in enumerate(COLOR_ORDER)}

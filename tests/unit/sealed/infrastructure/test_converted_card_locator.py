@@ -8,11 +8,8 @@ import numpy as np
 import pytest
 
 from price_predictor.infrastructure.card_filenames import sanitize_card_name
-from sealed.infrastructure.converted_card_locator import (
-    BASIC_LAND_NAMES,
-    SOURCE_TREE_LAYOUTS,
-    ConvertedCardLocator,
-)
+from sealed.domain.deck import BASIC_LAND_NAMES
+from sealed.infrastructure.card_files import ConvertedCardLocator
 
 
 def _write_npz(letter_dir: Path, name: str, emb: np.ndarray) -> Path:
@@ -228,11 +225,11 @@ class TestSourceTrees:
         )
         return cards, tokens
 
-    def test_the_three_trees_are_declared_with_their_layouts(self):
-        assert set(SOURCE_TREE_LAYOUTS) == {
-            "cardsfolder", "tokenscripts", "altered-card-scripts",
-        }
-        assert SOURCE_TREE_LAYOUTS["cardsfolder"] != SOURCE_TREE_LAYOUTS["tokenscripts"]
+    def test_the_three_trees_are_the_only_ones_a_locator_takes(self, tmp_path):
+        for tree in ("cardsfolder", "tokenscripts", "altered-card-scripts"):
+            assert ConvertedCardLocator(tmp_path, tree=tree).tree == tree
+        with pytest.raises(ValueError, match="altered-card-scripts.*cardsfolder.*tokenscripts"):
+            ConvertedCardLocator(tmp_path, tree="forge")
 
     def test_cardsfolder_is_the_default_tree(self, tmp_path):
         assert ConvertedCardLocator(tmp_path).tree == "cardsfolder"

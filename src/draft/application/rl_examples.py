@@ -15,7 +15,7 @@ from draft.application.draft_pick_states import RawPickState, iter_seat_pick_sta
 from draft.application.draft_training_common import leave_one_out_rewards
 from draft.application.rl_log import _log
 from draft.domain.draft_geometry import DraftGeometry, DraftRecord
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCardLocator
 
 RANDOM_SEED = 42  # hardcoded; governs init and the draft-disjoint split.
 _MISSING_WARN_CAP = 20

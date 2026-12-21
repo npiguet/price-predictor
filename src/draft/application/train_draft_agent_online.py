@@ -219,7 +219,7 @@ class TrainDraftAgentOnlineUseCase:
 
     def _start(self, config: TrainDraftAgentOnlineConfig) -> _OnlineRun:
         """Validate, load the learner, build the field, echo the run, and launch the worker."""
-        from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+        from sealed.infrastructure.card_files import ConvertedCardLocator
 
         seeded = seed_run(config)
         loaded = load_learner(config)

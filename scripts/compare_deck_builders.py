@@ -45,7 +45,7 @@ from sealed.application.deck_assembly import load_pool_embeddings
 from sealed.application.pick_decks import LoadedPicker, PickDecksUseCase
 from sealed.application.playtest_scorer import format_decks_for_display, score_decks
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCardLocator
 from sealed.infrastructure.picker_store import PickerStore
 from sealed.infrastructure.playtest_connector import PlaytestConnector
 from sealed.infrastructure.pool_connector import PoolConnector

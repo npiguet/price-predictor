@@ -16,7 +16,7 @@ from draft.application.draft_pick_states import iter_seat_pick_states
 from draft.application.draft_training_common import leave_one_out_rewards
 from draft.application.imitation_log import _fmt_dur, _log
 from draft.domain.draft_geometry import DraftGeometry, DraftRecord
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCardLocator
 
 RANDOM_SEED = 42  # hardcoded (FR-035): governs init, the draft-disjoint split.
 _MISSING_WARN_CAP = 20

@@ -25,7 +25,7 @@ from draft.application.rl_training_loop import RLCheckpointTargets, RLLearner
 from draft.domain.draft_geometry import DraftRecord
 from draft.infrastructure.draft_agent_store import DraftAgentStore
 from draft.infrastructure.draft_record_io import read_records
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCardLocator
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig

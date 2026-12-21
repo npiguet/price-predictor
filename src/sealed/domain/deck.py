@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 # Basic land identity is domain knowledge (not a file-lookup detail), so it
-# lives here. ``converted_card_locator`` re-exports it for its callers.
+# lives here.
 # Every card with the Basic supertype, the rule the connector's ``BasicLands``
 # takes from Forge, so the pools and cards-played rows it writes and the decks
 # read here agree: Wastes and the snow-covered basics count too.

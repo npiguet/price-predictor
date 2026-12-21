@@ -16,7 +16,7 @@ from sealed.application.playtest_scorer import format_decks_for_display, score_d
 from sealed.domain.deck import Deck
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch, DeckSearchSettings
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCardLocator
 from sealed.infrastructure.pool_file_reader import (
     count_complete_lines_and_truncate_partial,
     format_generated_deck,

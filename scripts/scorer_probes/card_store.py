@@ -17,10 +17,8 @@ from _domain.card import Card
 from _domain.card_features import card_classes
 
 from sealed.domain import card_embedding_layout as layout
-from sealed.infrastructure.converted_card_locator import (
-    BASIC_LAND_NAMES,
-    ConvertedCardLocator,
-)
+from sealed.domain.deck import BASIC_LAND_NAMES
+from sealed.infrastructure.card_files import ConvertedCardLocator
 
 FC = layout.FEATURE_COUNT
 

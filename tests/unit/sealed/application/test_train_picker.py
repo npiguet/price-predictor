@@ -148,7 +148,7 @@ class TestAuditorEndToEnd:
         from sealed.application.picker_validation import ValidationContext, _validate
         from sealed.application.train_picker import TrainPickerUseCase
         from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
-        from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+        from sealed.infrastructure.card_files import ConvertedCardLocator
         from sealed.infrastructure.pool_file_reader import parse_pools
         from sealed.infrastructure.scorer_store import ScorerStore
 

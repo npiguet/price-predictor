@@ -87,7 +87,7 @@ _ALLOWED: dict[str, set[str] | None] = {
     # sealed match-outcomes, which never imports effects.
     "price_predictor.domain.directed_fork_probabilities": {"directed_fork_probability"},
     "sealed.domain.manabase": {"compute_basic_lands"},
-    "sealed.infrastructure.converted_card_locator": {"ConvertedCardLocator"},
+    "sealed.infrastructure.card_files": {"ConvertedCardLocator"},
     # The cap flags every collecting supervisor carries, one definition for
     # match-outcomes and the effects collectors alike.
     "sealed.infrastructure.effect_collection_flags": {

@@ -31,7 +31,7 @@ from price_predictor.domain.value_objects import (  # noqa: F401 (WUBRG re-expor
     WUBRG,
     cost_colours,
 )
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCardLocator
 
 BASIC_LAND_TYPES = frozenset(
     {"Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes"}

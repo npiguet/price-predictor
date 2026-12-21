@@ -41,7 +41,7 @@ from draft.domain.draft_geometry import Drafter, DraftGeometry, DraftRecord
 from draft.domain.draft_state import TYPE_PACK, TYPE_POOL, DraftState, PickPosition, build_state
 from draft.infrastructure.draft_record_io import exit_2_on_missing_draft_field, read_records
 from price_predictor.domain.value_objects import WUBRG
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCardLocator
 
 # The draft agents the probes compare, by name, and the flag naming each checkpoint.
 # gen4b is a second gen-4 run from the same base and the same hyper-parameters. The

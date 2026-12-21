@@ -49,8 +49,8 @@ from sealed.application.encoder_training_setup import (
     _TrainingSetup,
 )
 from sealed.application.encoder_winnability_labels import _write_winnability_labels
+from sealed.infrastructure.card_files import ConvertedCardLocator
 from sealed.infrastructure.cards_played_reader import iter_rows
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 from sealed.infrastructure.encoder_store import SealedEncoderStore
 
 # ── Config ──────────────────────────────────────────────────────────────

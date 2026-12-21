@@ -72,9 +72,7 @@ class TestWardCanary:
             prose_lines,
             read_sidecar,
         )
-        from sealed.infrastructure.converted_card_locator import (
-            ConvertedCardLocator,
-        )
+        from sealed.infrastructure.card_files import ConvertedCardLocator
 
         locator = ConvertedCardLocator(EFFECTS_FIXTURES / "pinned-lines" / "cardsfolder")
         for query in (*WARD_TWINS, *NEIGHBOUR_QUERIES):

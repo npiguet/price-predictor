@@ -12,13 +12,17 @@ from sealed.application.encode_cards import (
     EncodeCardsResult,
     EncodeCardsUseCase,
 )
+from sealed.infrastructure.card_files import ConvertedCardLocator
 
 
 def _execute(cards_dir, encoder, store, *, clean=False):
+    """Encode ``cards_dir``, every embedding written through ``store.save``."""
+    cards = ConvertedCardLocator(cards_dir)
+    cards.save_embedding = store.save
     return EncodeCardsUseCase().execute(
         EncodeCardsConfig(cards_path=cards_dir, clean=clean),
         encoder,
-        store,
+        cards,
     )
 
 
@@ -206,11 +210,10 @@ class TestEmbeddingsApartFromTheCards:
         return cards, tmp_path / "cache" / "run"
 
     def _run(self, cards, embeddings, *, clean=False):
-        from sealed.infrastructure.embedding_store import EmbeddingStore
-
         return EncodeCardsUseCase().execute(
             EncodeCardsConfig(cards_path=cards, clean=clean, card_embeddings_path=embeddings),
-            _mock_encoder(np.ones(4, dtype=np.float32)), EmbeddingStore(),
+            _mock_encoder(np.ones(4, dtype=np.float32)),
+            ConvertedCardLocator(cards, card_embeddings_path=embeddings),
         )
 
     def test_the_embeddings_mirror_the_cards_tree_elsewhere(self, tmp_path):

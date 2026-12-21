@@ -9,8 +9,7 @@ import pytest
 import torch
 
 from sealed.domain.card_embedding_layout import total_dim
-from sealed.domain.deck import Deck
-from sealed.infrastructure.converted_card_locator import BASIC_LAND_NAMES
+from sealed.domain.deck import BASIC_LAND_NAMES, Deck
 from sealed.infrastructure.match_outcome_reader import (
     MatchOutcome,
     load_match_outcomes,

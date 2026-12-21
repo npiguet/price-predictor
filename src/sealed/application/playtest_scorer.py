@@ -17,14 +17,12 @@ from sealed.application.deck_assembly import (
     assemble_full_deck,
     load_pool_embeddings,
 )
+from sealed.domain.deck import BASIC_LAND_NAMES
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
 from sealed.domain.playtest_results import PlaytestResults, aggregate_results
 from sealed.domain.round_robin_scheduling import row_major_pairings, split_evenly
-from sealed.infrastructure.converted_card_locator import (
-    BASIC_LAND_NAMES,
-    ConvertedCardLocator,
-)
+from sealed.infrastructure.card_files import ConvertedCardLocator
 from sealed.infrastructure.playtest_connector import PlaytestConnector
 from sealed.infrastructure.pool_connector import PoolConnector
 from sealed.infrastructure.pool_file_reader import parse_pools

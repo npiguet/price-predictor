@@ -170,8 +170,8 @@ def _label_maps(sources: LabelSources):
     """The shrunk label map, and the canonical name of each card file stem."""
     from sealed.application.encoder_counters import _aggregate
     from sealed.application.encoder_labels import _build_label_map
+    from sealed.infrastructure.card_files import ConvertedCardLocator
     from sealed.infrastructure.cards_played_reader import iter_rows
-    from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 
     locator = ConvertedCardLocator(sources.cards_folder)
     labels = _build_label_map(

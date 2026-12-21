@@ -29,7 +29,7 @@ from sealed.application.scorer_resume import (
     _resume_or_build_model,
 )
 from sealed.application.scorer_training_context import _TrainingContext
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCardLocator
 from sealed.infrastructure.match_outcomes_loader import EmbeddingTable
 from sealed.infrastructure.scorer_store import ScorerStore
 

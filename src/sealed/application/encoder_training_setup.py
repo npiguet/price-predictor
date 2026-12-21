@@ -31,7 +31,7 @@ from sealed.application.encoder_training_loop import (
     _TrainContext,
 )
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCardLocator
 
 if TYPE_CHECKING:
     from sealed.application.train_encoder import TrainEncoderConfig

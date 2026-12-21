@@ -85,7 +85,7 @@ from draft_probes.probe_lib import (
 )
 
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCardLocator
 
 GENS = list(COMPARED)
 COLOURS = list(WUBRG) + ["C"]

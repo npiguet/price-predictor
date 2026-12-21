@@ -26,7 +26,7 @@ from draft.application.imitation_model_setup import CorpusShape, _Resume, _resum
 from draft.application.imitation_training_loop import CheckpointTargets, Learner
 from draft.infrastructure.draft_agent_store import DraftAgentStore
 from draft.infrastructure.draft_record_io import read_records
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCardLocator
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent import TrainDraftAgentConfig

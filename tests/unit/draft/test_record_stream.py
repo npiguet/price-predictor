@@ -359,7 +359,7 @@ def test_build_labeler_constructs_its_own_locator_when_absent(monkeypatch) -> No
 
     gdd.build_labeler(_config(build_method="search"))
 
-    from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+    from sealed.infrastructure.card_files import ConvertedCardLocator
     assert isinstance(captured["locator"], ConvertedCardLocator)
 
 

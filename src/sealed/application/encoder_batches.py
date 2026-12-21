@@ -15,7 +15,7 @@ from price_predictor.domain.tokenizer import MtgTokenizer
 from sealed.application.encoder_heads import N_LABELS, _label_value, _per_label_weight
 from sealed.application.encoder_labels import WinnabilityLabelMap
 from sealed.application.encoder_training_common import RANDOM_SEED
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCardLocator
 
 _MAX_SEQ_LEN_MULTIPLE: int = 8
 _MIN_MAX_SEQ_LEN: int = 64

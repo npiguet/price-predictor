@@ -17,10 +17,6 @@ class EncodeCardsConfig:
     #: each beside its card.
     card_embeddings_path: Path | None = None
 
-    @property
-    def card_embeddings_dir(self) -> Path:
-        return self.cards_path if self.card_embeddings_path is None else self.card_embeddings_path
-
 
 @dataclass
 class EncodeCardsResult:
@@ -32,28 +28,25 @@ class EncodeCardsResult:
 class EncodeCardsUseCase:
     """Scan a directory of converted card .txt files and produce card embeddings.
 
-    Each card's ``.npz`` sits at the card's place in the embeddings tree
-    (beside the card unless ``card_embeddings_path`` names another tree).
-    Already-encoded cards (where a matching .npz exists) are skipped, and
-    ``clean`` deletes every ``.npz`` of the embeddings tree first.
-    Errors in individual cards are collected; processing continues.
+    ``cards`` is the converted-card tree (a ``ConvertedCardLocator`` over
+    ``config``'s two paths): it names each card's embedding slot and writes
+    the embeddings. Already-encoded cards (whose slot holds a file) are
+    skipped, and ``clean`` empties the embeddings tree first. Errors in
+    individual cards are collected; processing continues.
     """
 
     def execute(
         self,
         config: EncodeCardsConfig,
         encoder,
-        store,
+        cards,
         progress: Callable[[int, int], None] | None = None,
     ) -> EncodeCardsResult:
-        root = config.card_embeddings_dir
         if config.clean:
-            for f in root.rglob("*.npz"):
-                f.unlink()
+            cards.clear_embeddings()
 
-        run = _EncodeRun(encoder, store, progress)
-        for txt_path in sorted(config.cards_path.rglob("*.txt")):
-            npz_path = (root / txt_path.relative_to(config.cards_path)).with_suffix(".npz")
+        run = _EncodeRun(encoder, cards, progress)
+        for txt_path, npz_path in cards.embedding_slots():
             run.encode(txt_path, npz_path)
         return run.result
 
@@ -63,10 +56,10 @@ class _EncodeRun:
     tallies processed, skipped and failed cards."""
 
     def __init__(
-        self, encoder, store, progress: Callable[[int, int], None] | None,
+        self, encoder, cards, progress: Callable[[int, int], None] | None,
     ) -> None:
         self._encoder = encoder
-        self._store = store
+        self._cards = cards
         self._progress = progress
         self.result = EncodeCardsResult(processed=0, skipped=0, errors=[])
 
@@ -77,7 +70,7 @@ class _EncodeRun:
         try:
             converted = ConvertedCardText.from_file(txt_path)
             embedding = self._encoder.encode(converted)
-            self._store.save(npz_path, embedding)
+            self._cards.save_embedding(npz_path, embedding)
         except Exception as exc:
             self.result.errors.append(f"{txt_path}: {exc}")
             return

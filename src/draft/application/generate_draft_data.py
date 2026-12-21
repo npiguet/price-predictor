@@ -367,7 +367,7 @@ def build_labeler(
     """
     import torch
 
-    from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+    from sealed.infrastructure.card_files import ConvertedCardLocator
     from sealed.infrastructure.scorer_store import ScorerStore
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -578,7 +578,7 @@ class GenerateDraftDataSupervisor:
     def _build_registry(self) -> Any:
         from draft.application.agent_pick_service import Picking
         from draft.application.agent_registry import AgentRegistry, BuildOptions
-        from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+        from sealed.infrastructure.card_files import ConvertedCardLocator
 
         locator = ConvertedCardLocator(
             self._config.cards_path, card_embeddings_path=self._config.card_embeddings_path,

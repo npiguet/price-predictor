@@ -17,7 +17,7 @@ import pytest
 from effects.application.collect_altered_cards import write_altered_card
 from effects.domain.altered_card_scripts import altered_card_digest, altered_card_name
 from price_predictor.infrastructure.card_filenames import sanitize_card_name
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCardLocator
 
 #: (altered-card name, expected file stem): literal, and the same in Java.
 ALTERED_CARD_FILE_STEMS = [

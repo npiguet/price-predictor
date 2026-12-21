@@ -12,8 +12,8 @@ from price_predictor.domain.value_objects import cost_colours
 from sealed.application.encoder_training_common import _log
 from sealed.domain.encoder_model import COLOR_ORDER
 from sealed.domain.match import Side
+from sealed.infrastructure.card_files import ConvertedCardLocator
 from sealed.infrastructure.cards_played_reader import CardsPlayedRow
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 
 # ── Per-card counters ───────────────────────────────────────────────────
 

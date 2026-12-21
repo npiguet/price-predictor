@@ -21,33 +21,20 @@ one they sit beside the cards.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
 
 from price_predictor.domain.card_text import ConvertedCardText
-from price_predictor.infrastructure.card_filenames import (
-    sanitize_card_name,
+from price_predictor.infrastructure.card_filenames import sanitize_card_name
+from sealed.infrastructure.card_files._embeddings import (
+    delete_embeddings,
+    embedding_slots,
+    read_embedding,
+    write_embedding,
 )
-from sealed.domain.deck import BASIC_LAND_NAMES
-from sealed.infrastructure.card_name_corrections import FILENAME_CORRECTIONS
-
-# Re-exported for callers that historically imported it from here.
-__all__ = [
-    "BASIC_LAND_NAMES",
-    "SOURCE_TREE_LAYOUTS",
-    "ConvertedCardLocator",
-]
-
-_LETTER_KEYED = "letter-keyed"
-_FLAT = "flat"
-
-#: How each converted source tree lays its files out.
-SOURCE_TREE_LAYOUTS: dict[str, str] = {
-    "cardsfolder": _LETTER_KEYED,
-    "tokenscripts": _FLAT,
-    "altered-card-scripts": _FLAT,
-}
+from sealed.infrastructure.card_files._names import check_tree, split_filename
 
 
 class ConvertedCardLocator:
@@ -70,17 +57,12 @@ class ConvertedCardLocator:
         self, cards_path: Path, *, tree: str = "cardsfolder",
         card_embeddings_path: Path | None = None,
     ) -> None:
-        if tree not in SOURCE_TREE_LAYOUTS:
-            raise ValueError(
-                f"unknown converted source tree {tree!r}; "
-                f"known trees: {sorted(SOURCE_TREE_LAYOUTS)}"
-            )
+        check_tree(tree)
         self._cards_path = cards_path
         self._card_embeddings_path = (
             cards_path if card_embeddings_path is None else card_embeddings_path
         )
         self._tree = tree
-        self._layout = SOURCE_TREE_LAYOUTS[tree]
         #: Per root, each directory's entries by filename.
         self._letter_index: dict[Path, dict[str, dict[str, Path]]] = {}
         self._loaded_rows: dict[str, np.ndarray | None] = {}
@@ -149,10 +131,23 @@ class ConvertedCardLocator:
             if path is None:
                 self._loaded_rows[card_name] = None
             else:
-                with np.load(path) as f:
-                    self._loaded_rows[card_name] = f["embedding"].copy()
+                self._loaded_rows[card_name] = read_embedding(path)
         cached = self._loaded_rows[card_name]
         return None if cached is None else cached.copy()
+
+    def embedding_slots(self) -> Iterator[tuple[Path, Path]]:
+        """Every converted card's ``.txt`` in the cards tree, sorted, with the
+        path its ``.npz`` embedding has in the embeddings tree."""
+        return embedding_slots(self._cards_path, self._card_embeddings_path)
+
+    def save_embedding(self, path: Path, embedding: np.ndarray) -> None:
+        """Write a card's embedding to its slot atomically (a partial write is
+        never visible)."""
+        write_embedding(path, embedding)
+
+    def clear_embeddings(self) -> None:
+        """Delete every ``.npz`` of the embeddings tree (``encode-cards --clean``)."""
+        delete_embeddings(self._card_embeddings_path)
 
     def expected_path(self, card_name: str, ext: str) -> Path:
         """Return the expected exact-match path (used for error messages)."""
@@ -241,37 +236,5 @@ class ConvertedCardLocator:
         indexes[subdirectory] = index
         return index
 
-    _REBALANCED_DIR = "rebalanced"
-
     def _split_filename(self, card_name: str) -> tuple[str, str]:
-        # Alchemy/Arena rebalanced cards are named "A-Akki Ronin" and live
-        # under cardsfolder/rebalanced/ as "a-akki_ronin.txt" — the literal
-        # "a-" prefix is kept (the general sanitizer would turn it into
-        # "a_"), and the directory is "rebalanced" rather than first-letter.
-        # An altered-card tree is the exception: an altered card is filed under its
-        # sanitized name alone (``a_acererak_...``), as ``write_altered_card``
-        # writes it and ``CardFilenames.alteredCardScriptFile`` keys it.
-        if self._is_rebalanced(card_name):
-            stem = sanitize_card_name(card_name[2:], FILENAME_CORRECTIONS)
-            filename, first_letter = f"a-{stem}", self._REBALANCED_DIR
-        else:
-            filename, first_letter = self._plain_split(card_name)
-        # A flat tree has no per-letter directories, so everything sits at the
-        # root; the sanitized filename is unchanged either way.
-        if self._layout == _FLAT:
-            return filename, ""
-        return filename, first_letter
-
-    def _is_rebalanced(self, card_name: str) -> bool:
-        return (
-            card_name[:2].upper() == "A-" and len(card_name) > 2
-            and self._tree != "altered-card-scripts"
-        )
-
-    @staticmethod
-    def _plain_split(card_name: str) -> tuple[str, str]:
-        resolved = sanitize_card_name(card_name, FILENAME_CORRECTIONS)
-        if "/" in resolved:
-            first_letter, filename = resolved.split("/", 1)
-            return filename, first_letter
-        return resolved, resolved[0] if resolved else "_"
+        return split_filename(card_name, self._tree)

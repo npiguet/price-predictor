@@ -25,10 +25,8 @@ from price_predictor.domain.entities import Card
 from price_predictor.domain.value_objects import PrintingData
 from price_predictor.infrastructure.converted_card_parser import parse_converted_file
 from price_predictor.infrastructure.mtgjson_loader import build_printing_data_map
-from sealed.infrastructure.converted_card_locator import (
-    BASIC_LAND_NAMES,
-    ConvertedCardLocator,
-)
+from sealed.domain.deck import BASIC_LAND_NAMES
+from sealed.infrastructure.card_files import ConvertedCardLocator
 from sealed.infrastructure.pool_file_reader import GeneratedDeck
 
 ALLPRINTINGS_PATH = Path("resources/AllPrintings.json")

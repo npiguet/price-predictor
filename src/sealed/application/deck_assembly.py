@@ -13,7 +13,7 @@ from __future__ import annotations
 import numpy as np
 
 from sealed.domain.manabase import compute_basic_lands
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
+from sealed.infrastructure.card_files import ConvertedCardLocator
 
 
 def load_pool_embeddings(

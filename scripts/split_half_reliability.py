@@ -46,8 +46,8 @@ from sealed.application.encoder_heads import (
     _label_value,
 )
 from sealed.application.encoder_labels import _build_label_map
+from sealed.infrastructure.card_files import ConvertedCardLocator
 from sealed.infrastructure.cards_played_reader import CardsPlayedRow, iter_rows
-from sealed.infrastructure.converted_card_locator import ConvertedCardLocator
 
 
 def _labels_for(
