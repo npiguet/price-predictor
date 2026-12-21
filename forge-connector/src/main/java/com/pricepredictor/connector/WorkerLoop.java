@@ -95,42 +95,67 @@ final class WorkerLoop {
      */
     static Ending run(
             Attempt attempt, int maxConsecutiveFailures, Progress progress, WorkerStop stop) {
-        long completed = 0;
-        int consecutiveFailures = 0;
+        Tally tally = new Tally(maxConsecutiveFailures, progress);
         while (true) {
             var before = stop.reason();
             if (before.isPresent()) {
-                return new Ending(completed, before.get());
+                return new Ending(tally.completed, before.get());
             }
             Outcome outcome;
             try {
                 outcome = attempt.run();
             } catch (WorkerStop.Requested requested) {
-                return new Ending(completed, requested.reason());
+                return new Ending(tally.completed, requested.reason());
             } catch (Exception e) {
-                System.err.println(progress.failure() + ": " + e.getMessage());
-                e.printStackTrace(System.err);
-                outcome = Outcome.SKIPPED;
+                outcome = failed(e, progress);
             }
+            if (tally.gaveUpAfter(outcome)) {
+                return new Ending(tally.completed, null);
+            }
+        }
+    }
+
+    /** An attempt that threw, its stack trace logged: a failure. */
+    private static Outcome failed(Exception e, Progress progress) {
+        System.err.println(progress.failure() + ": " + e.getMessage());
+        e.printStackTrace(System.err);
+        return Outcome.SKIPPED;
+    }
+
+    /** The attempts a run has completed, and the failures since its last success. */
+    private static final class Tally {
+
+        private final int maxConsecutiveFailures;
+        private final Progress progress;
+        private long completed;
+        private int consecutiveFailures;
+
+        Tally(int maxConsecutiveFailures, Progress progress) {
+            this.maxConsecutiveFailures = maxConsecutiveFailures;
+            this.progress = progress;
+        }
+
+        /** Count {@code outcome}; whether it makes the failures in a row reach the cap. */
+        boolean gaveUpAfter(Outcome outcome) {
             switch (outcome) {
-                case COMPLETED -> {
-                    completed++;
-                    consecutiveFailures = 0;
-                    if (completed % progress.every() == 0) {
-                        progress.stream().println(
-                                "Worker: " + completed + " " + progress.completed());
-                        progress.stream().flush();
-                    }
-                }
+                case COMPLETED -> complete();
                 case SKIPPED -> {
                     consecutiveFailures++;
-                    if (consecutiveFailures >= maxConsecutiveFailures) {
-                        return new Ending(completed, null);
-                    }
+                    return consecutiveFailures >= maxConsecutiveFailures;
                 }
                 case ABANDONED -> {
                     // Neither: the supervisor decided, and it is counting.
                 }
+            }
+            return false;
+        }
+
+        private void complete() {
+            completed++;
+            consecutiveFailures = 0;
+            if (completed % progress.every() == 0) {
+                progress.stream().println("Worker: " + completed + " " + progress.completed());
+                progress.stream().flush();
             }
         }
     }
