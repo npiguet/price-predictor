@@ -5,8 +5,7 @@ from __future__ import annotations
 import subprocess
 import threading
 import uuid
-from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from price_predictor.domain.worker_failures import WorkerFailure
@@ -21,11 +20,7 @@ from price_predictor.infrastructure.run_manifest import annotate_run
 from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
 from price_predictor.infrastructure.worker_log_scan import WorkerLogReport
 from price_predictor.infrastructure.worker_stops import WorkerStopSettings
-from sealed.domain.collection_caps import (
-    COUNT_DROPPED_EVENTS_PROPERTY,
-    caps_manifest,
-    directed_rule_probability_properties,
-)
+from sealed.domain.collection_caps import CollectionCaps
 from sealed.domain.directed_fork_needs import DirectedForkNeeds
 from sealed.infrastructure.forge_workers import (
     MatchWorkerConnector,
@@ -46,12 +41,12 @@ class MatchRunOptions:
     best-of: where the decks come from (``decks``: the side-A and side-B decks
     files, the side-B weight and the excluded cards), and, with
     ``effect_records_dir``, the effect-record collection: its ``collection_caps``
-    (the worker falls back to its own defaults for anything absent), the
+    (without them the worker keeps its own defaults), the
     ``worker_stop`` settings (the defaults when None) and ``allow_degraded``."""
 
     decks: WorkerDecks = WorkerDecks()
     effect_records_dir: Path | None = None
-    collection_caps: Mapping[str, object] | None = None
+    collection_caps: CollectionCaps | None = None
     worker_stop: WorkerStopSettings | None = None
     allow_degraded: bool = False
 
@@ -102,8 +97,8 @@ class MatchOutcomeSupervisor:
         # two sealed corpora keep their exact format and content.
         self._effect_records_dir = effect_records_dir
         self._allow_degraded = options.allow_degraded
-        # Only meaningful alongside the shard directory; the worker falls back
-        # to its own defaults for anything absent.
+        # Only meaningful alongside the shard directory; without them the
+        # worker keeps its own defaults.
         self._collection_caps = collection_caps
         #: Set by :meth:`steer_directed_forks`; without, every worker keeps the
         #: caps' directed-fork probabilities.
@@ -111,7 +106,7 @@ class MatchOutcomeSupervisor:
         #: The listed rules' own probabilities the next worker starts with,
         #: replaced whole at each log scan (read by the pool's monitor threads).
         self._directed_probabilities: dict[str, float] = (
-            caps_manifest(collection_caps)["directed_rule_probabilities"]
+            dict(collection_caps.directed_rule_probabilities)
             if collection_caps is not None else {}
         )
         self._run_id = str(uuid.uuid4())
@@ -238,7 +233,7 @@ class MatchOutcomeSupervisor:
         if self._effect_records_dir is not None and self._collection_caps is not None:
             annotate_run(
                 self._effect_records_dir, run_id=self._run_id,
-                caps=caps_manifest(self._collection_caps),
+                caps=self._collection_caps.as_document(),
             )
 
     def _report_worker_logs(self, *, ended: bool = False) -> None:
@@ -333,11 +328,10 @@ class MatchOutcomeSupervisor:
             )
 
     def _counts_dropped_events(self) -> bool:
-        """Whether the workers were told to count, read off what they were sent."""
-        return (
-            self._effect_records_dir is not None
-            and self._collection_caps is not None
-            and str(self._collection_caps.get(COUNT_DROPPED_EVENTS_PROPERTY)) == "true"
+        """Whether the workers were told to count."""
+        caps = self._collection_caps
+        return self._effect_records_dir is not None and caps is not None and (
+            caps.count_dropped_events
         )
 
     def _start_worker(self, worker_id: int) -> subprocess.Popen:
@@ -390,13 +384,15 @@ class MatchOutcomeSupervisor:
             recycle_seconds=self._worker_stop.recycle_seconds,
         )
 
-    def _worker_caps(self) -> Mapping[str, object] | None:
+    def _worker_caps(self) -> CollectionCaps | None:
         """The caps a worker spawned now starts with: the run's, each listed
         rule's own probability as recomputed at the last log scan."""
-        if self._directed_needs is None or self._collection_caps is None:
-            return self._collection_caps
-        return {**self._collection_caps,
-                **directed_rule_probability_properties(self._directed_probabilities)}
+        caps = self._collection_caps
+        if self._directed_needs is None or caps is None:
+            return caps
+        return replace(caps, directed_rule_probabilities={
+            **caps.directed_rule_probabilities, **self._directed_probabilities,
+        })
 
     # ── Pool state, exposed under the names this class published before the
     # extraction so callers and tests keep working. ──────────────────────────

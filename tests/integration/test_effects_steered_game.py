@@ -27,6 +27,7 @@ from effects.infrastructure.deck_file import write_deck_file
 from effects.infrastructure.one_shot_workers import write_altered_card_sidecars
 from effects.infrastructure.shard_io import read_records
 from price_predictor.infrastructure.jvm_processes import kill_process_tree
+from sealed.domain.collection_caps import CollectionCaps
 from sealed.infrastructure.forge_workers import (
     MatchWorkerConnector,
     WorkerDecks,
@@ -84,7 +85,7 @@ def _start_steered_worker(
             directory=records_dir,
             worker_index=0,
             # An altered-card run aims at no rule of its own: the decks' rules replace it.
-            collection_caps={"effect.aimed.at": ""},
+            collection_caps=CollectionCaps(aimed_at=()),
             altered_card_scripts=altered_cards_dir,
         ),
         stop=WorkerStopProtocol(stop_file=stop_file_for(records_dir)),

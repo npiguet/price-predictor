@@ -59,8 +59,8 @@ def _put_records(records: WorkerRecords, properties: dict[str, str]) -> None:
     properties["effect.worker.index"] = str(records.worker_index)
     if records.allow_degraded:
         properties["worker.allow.degraded"] = "true"
-    for key, value in (records.collection_caps or {}).items():
-        properties[key] = str(value)
+    if records.collection_caps is not None:
+        properties.update(records.collection_caps.as_system_properties())
 
 
 def _put_altered_cards(records: WorkerRecords, properties: dict[str, str]) -> None:

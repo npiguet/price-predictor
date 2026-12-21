@@ -4,8 +4,9 @@ its stop protocol and its run, as :class:`WorkerLaunch` gathers them."""
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Mapping
 from pathlib import Path
+
+from sealed.domain.collection_caps import CollectionCaps
 
 #: Default weight of the file-sampled side-B method relative to the 4 Forge
 #: methods (combined weight 10): ``WorkerDecks().side_b_weight``, which the
@@ -61,10 +62,9 @@ class WorkerRecords:
             the JVM lifetime — is minted by the worker itself, because this
             process is restarted many times per run and a supervisor-supplied
             number would be one more thing a launcher could forget.
-        collection_caps: Per-worker collection caps, as produced by
-            ``effects.domain.collection_caps.as_system_properties``. Like
-            ``worker_index``, passed only alongside ``directory``; the worker
-            falls back to its own defaults for anything absent.
+        collection_caps: What the worker may collect per game. Like
+            ``worker_index``, passed only alongside ``directory``; without
+            them the worker keeps its own defaults.
         allow_degraded: Whether the run goes on over an engine short of the
             effect-record hooks (``--allow-degraded``): the worker refuses to
             start on one unless it is set (``-Dworker.allow.degraded``).
@@ -80,7 +80,7 @@ class WorkerRecords:
 
     directory: Path | None = None
     worker_index: int = 0
-    collection_caps: Mapping[str, object] | None = None
+    collection_caps: CollectionCaps | None = None
     altered_card_scripts: Path | None = None
     allow_degraded: bool = False
 

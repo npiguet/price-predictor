@@ -10,8 +10,8 @@ read it (``effects.domain.collection_caps`` re-exports it). The JVM's
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, fields
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field, fields
 
 DEFAULT_MANA_CAP = 1
 DEFAULT_PLAYABILITY_RATE = 0.01
@@ -103,13 +103,21 @@ class CollectionCaps:
         properties: dict[str, str] = {}
         for spec in fields(self):
             if spec.name == "directed_fork_rules":
-                properties.update(directed_rule_probability_properties(
+                properties.update(_directed_rule_probability_properties(
                     self.directed_rule_probabilities))
             if spec.name not in ("aimed_at", "directed_rule_probabilities"):
-                properties[property_name(spec.name)] = _property_value(getattr(self, spec.name))
+                properties[_property_name(spec.name)] = _property_value(getattr(self, spec.name))
         if self.aimed_at is not None:
-            properties[property_name("aimed_at")] = ",".join(self.aimed_at)
+            properties[_property_name("aimed_at")] = ",".join(self.aimed_at)
         return properties
+
+    def as_document(self) -> dict[str, object]:
+        """The resolved caps as ``run.json`` records them, every field by
+        name, a rule list as a JSON list."""
+        return {
+            name: list(value) if isinstance(value, tuple) else value
+            for name, value in asdict(self).items()
+        }
 
     def probe_announcement(self) -> str:
         """The startup line every collecting supervisor prints about probes.
@@ -131,17 +139,13 @@ class CollectionCaps:
         )
 
 
-def property_name(field_name: str) -> str:
+def _property_name(field_name: str) -> str:
     """The ``-D`` property a cap travels as: ``effect.`` and the field name,
     its underscores as dots."""
     return f"effect.{field_name.replace('_', '.')}"
 
 
-#: The property ``--count-dropped-events`` travels to the worker as.
-COUNT_DROPPED_EVENTS_PROPERTY = property_name("count_dropped_events")
-
-
-def directed_rule_probability_properties(probabilities: Mapping[str, float]) -> dict[str, str]:
+def _directed_rule_probability_properties(probabilities: Mapping[str, float]) -> dict[str, str]:
     """Each rule's own probability as its ``-D`` property."""
     return {DIRECTED_RULE_PROBABILITY_PREFIX + rule: str(p) for rule, p in probabilities.items()}
 
@@ -154,35 +158,3 @@ def _property_value(value: object) -> str:
     if isinstance(value, tuple):
         return ",".join(value)
     return str(value)
-
-
-def _comma_list(value: str) -> list[str]:
-    return [item for item in value.split(",") if item]
-
-
-#: How a cap's property value reads back, by its field's annotation.
-_READERS: dict[str, Callable[[str], object]] = {
-    "int": int,
-    "float": float,
-    "str": str,
-    "bool": lambda value: value == "true",
-    "tuple[str, ...]": _comma_list,
-    "tuple[str, ...] | None": _comma_list,
-}
-
-
-def caps_manifest(properties: Mapping[str, object]) -> dict[str, object]:
-    """The ``-D`` cap properties as ``run.json`` records the resolved caps: the
-    field names and types, ``aimed_at`` null for a run aimed at no rule (what
-    ``effects``' ``caps_document`` writes for the same caps)."""
-    document: dict[str, object] = {"aimed_at": None}
-    for spec in fields(CollectionCaps):
-        name = property_name(spec.name)
-        if spec.name != "directed_rule_probabilities" and name in properties:
-            document[spec.name] = _READERS[spec.type](str(properties[name]))
-    document["directed_rule_probabilities"] = {
-        name[len(DIRECTED_RULE_PROBABILITY_PREFIX):]: float(str(value))
-        for name, value in properties.items()
-        if name.startswith(DIRECTED_RULE_PROBABILITY_PREFIX)
-    }
-    return document

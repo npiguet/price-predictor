@@ -175,7 +175,7 @@ class TestPlayRound:
         assert launch.records.worker_index == 0
         assert launch.best_of == 1
         assert launch.records.directory == tmp_path
-        assert launch.records.collection_caps == CollectionCaps().as_system_properties()
+        assert launch.records.collection_caps == CollectionCaps()
         assert launch.records.altered_card_scripts is None
         assert launch.progress_file == supervisor.progress_path
 

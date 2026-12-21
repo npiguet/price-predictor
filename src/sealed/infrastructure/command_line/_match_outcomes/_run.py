@@ -122,7 +122,7 @@ def _supervise_match_outcomes(
                     exclude_cards=exclude_cards,
                 ),
                 effect_records_dir=effect_records_dir,
-                collection_caps=caps.as_system_properties(),
+                collection_caps=caps,
                 worker_stop=worker_stop_settings(args),
                 allow_degraded=getattr(args, "allow_degraded", False),
             ),

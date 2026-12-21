@@ -73,7 +73,7 @@ def _run(
                 interventions_per_game=interventions,
                 probes_per_game=4,
                 probe_keywords=probe_keywords,
-            ).as_system_properties(),
+            ),
         ),
         stop=WorkerStopProtocol(stop_file=stop_file),
     ))

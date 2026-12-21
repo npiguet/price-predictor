@@ -362,7 +362,7 @@ class TestMatchWorkerConnectorEffectRecords:
 
 
 class TestMatchWorkerConnectorRandomPlayer:
-    """The random-player knobs ride the caps dict to the worker (FR-021)."""
+    """The random-player knobs ride the caps to the worker (FR-021)."""
 
     def test_both_properties_reach_the_command_line(self, tmp_path, stub_classpath):
 
@@ -370,7 +370,7 @@ class TestMatchWorkerConnectorRandomPlayer:
 
         caps = CollectionCaps(
             random_player_share=0.125, random_player_probability=0.25,
-        ).as_system_properties()
+        )
         connector = MatchWorkerConnector()
         with patch("subprocess.Popen") as mock_popen:
             mock_popen.return_value = MagicMock()

@@ -575,7 +575,7 @@ class TestTheRunKeepsItsResolvedCapsFromTheStart:
         caps = CollectionCaps(
             playability_rate=0.5, mana_cap=3, directed_fork_rules=("704.5f",),
             directed_rule_probabilities={"704.5f": 0.75},
-        ).as_system_properties()
+        )
         seen = {}
 
         def body():

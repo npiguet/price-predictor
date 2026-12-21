@@ -47,14 +47,6 @@ LOGS_DIR = "logs"
 DECKS_DIR = "decks"
 
 
-def caps_document(caps: CollectionCaps) -> dict:
-    """The resolved caps as ``run.json`` records them, every field by name."""
-    return {
-        name: list(value) if isinstance(value, tuple) else value
-        for name, value in dataclasses.asdict(caps).items()
-    }
-
-
 @dataclasses.dataclass(frozen=True)
 class CollectorRun:
     """What one collector run is: how many workers write to which run
@@ -133,7 +125,7 @@ class CollectorSupervisor:
         self._cut_by_round: list[int] = []
         self._rounds = 0
         annotate_run(
-            self._effect_records, run_id=self._run_id, caps=caps_document(self._caps),
+            self._effect_records, run_id=self._run_id, caps=self._caps.as_document(),
             **self._stop.manifest_fields(),
         )
 
@@ -193,7 +185,7 @@ class CollectorSupervisor:
                 records=WorkerRecords(
                     directory=self._effect_records,
                     worker_index=worker_id,
-                    collection_caps=self._caps.as_system_properties(),
+                    collection_caps=self._caps,
                     altered_card_scripts=self._altered_card_scripts,
                     allow_degraded=self._allow_degraded,
                 ),
@@ -353,7 +345,7 @@ class CollectorSupervisor:
         self._caps = dataclasses.replace(
             self._caps, directed_rule_probabilities=dict(probabilities))
         annotate_run(
-            self._effect_records, caps=caps_document(self._caps),
+            self._effect_records, caps=self._caps.as_document(),
             directed_rule_probabilities=dict(probabilities),
         )
 

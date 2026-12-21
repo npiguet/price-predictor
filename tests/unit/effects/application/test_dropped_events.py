@@ -102,12 +102,12 @@ class TestTheTable:
 
 
 class TestMatchOutcomesPrintsItWhenTheRunEnds:
-    def _supervisor(self, tmp_path, count: str) -> MatchOutcomeSupervisor:
+    def _supervisor(self, tmp_path, count: bool) -> MatchOutcomeSupervisor:
         supervisor = MatchOutcomeSupervisor(
             worker_count=1, output_path=tmp_path / "match-outcomes.txt", best_of=1,
             options=MatchRunOptions(
                 effect_records_dir=tmp_path,
-                collection_caps={"effect.count.dropped.events": count},
+                collection_caps=CollectionCaps(count_dropped_events=count),
             ),
         )
 
@@ -118,14 +118,14 @@ class TestMatchOutcomesPrintsItWhenTheRunEnds:
         return supervisor
 
     def test_a_counting_run_prints_the_table(self, tmp_path, capsys):
-        self._supervisor(tmp_path, "true").run()
+        self._supervisor(tmp_path, True).run()
 
         out = capsys.readouterr().out
         assert "Dropped events (no record open), summed over 1 worker lifetime:" in out
         assert "zone_change" in out
 
     def test_a_run_that_does_not_count_prints_nothing(self, tmp_path, capsys):
-        self._supervisor(tmp_path, "false").run()
+        self._supervisor(tmp_path, False).run()
 
         assert "Dropped events" not in capsys.readouterr().out
 

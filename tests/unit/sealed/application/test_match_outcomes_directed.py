@@ -23,14 +23,14 @@ NEEDS = DirectedForkNeeds(count_per_polarity=100, rules={
 TALLY = status_line("a", directed={"118.12b": directed_counts(
     matched=140, drawn=120, budget_blocked=20, taken=100, kept=100)}) + "\n"
 
-PROPERTY = "effect.directed.probability.118.12b"
+RULE = "118.12b"
 
 
 def _supervisor(tmp_path) -> MatchOutcomeSupervisor:
     caps = CollectionCaps(
         directed_fork_rules=tuple(NEEDS.rules),
         directed_rule_probabilities=NEEDS.probabilities(),
-    ).as_system_properties()
+    )
     supervisor = MatchOutcomeSupervisor(
         worker_count=1, output_path=tmp_path / "out.txt", best_of=3,
         options=MatchRunOptions(
@@ -60,9 +60,9 @@ def test_a_worker_spawned_after_a_scan_takes_the_recomputed_probabilities(tmp_pa
 
     first, second = (call.kwargs["launch"].records.collection_caps
                      for call in supervisor._connector.start.call_args_list)
-    assert first[PROPERTY] == "1.0"
-    assert second[PROPERTY] == "0.0"
-    assert second["effect.directed.fork.rules"] == "118.12b,704.5f"
+    assert first.directed_rule_probabilities[RULE] == 1.0
+    assert second.directed_rule_probabilities[RULE] == 0.0
+    assert second.directed_fork_rules == ("118.12b", "704.5f")
 
 
 def test_without_a_scan_every_spawn_keeps_the_starting_probabilities(tmp_path):
@@ -72,7 +72,7 @@ def test_without_a_scan_every_spawn_keeps_the_starting_probabilities(tmp_path):
     supervisor._start_worker(0)
 
     launch = supervisor._connector.start.call_args.kwargs["launch"]
-    assert launch.records.collection_caps[PROPERTY] == "1.0"
+    assert launch.records.collection_caps.directed_rule_probabilities[RULE] == 1.0
 
 
 def test_the_run_json_keeps_the_starting_and_the_final_probabilities(tmp_path):
@@ -99,7 +99,7 @@ def test_a_run_given_no_counts_keeps_its_caps_probabilities_to_the_end(tmp_path)
     records = tmp_path / "records"
     caps = CollectionCaps(
         directed_fork_rules=("118.12b",), directed_rule_probabilities={"118.12b": 0.5},
-    ).as_system_properties()
+    )
 
     def body():
         supervisor = MatchOutcomeSupervisor(

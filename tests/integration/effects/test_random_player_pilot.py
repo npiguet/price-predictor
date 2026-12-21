@@ -142,7 +142,7 @@ def _run_pilot(tmp_path: Path) -> tuple[Path, Path, Path, list, int, str]:
                 decks=WorkerDecks(side_a=decks, side_b=decks, decks_only=True),
                 records=WorkerRecords(
                     directory=records_dir, worker_index=0,
-                    collection_caps=caps.as_system_properties(),
+                    collection_caps=caps,
                 ),
                 stop=WorkerStopProtocol(stop_file=stop_file),
                 progress_file=progress,

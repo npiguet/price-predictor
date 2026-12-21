@@ -151,7 +151,6 @@ def test_the_supervisor_starts_from_the_file_and_is_steered_by_it(tmp_path, monk
 
     assert args.func(args) == 0
     caps = built["options"].collection_caps
-    assert caps["effect.directed.probability.704.5f"] == "0.6"
-    assert caps["effect.directed.probability.118.12b"] == "1.0"
+    assert caps.directed_rule_probabilities == {"704.5f": 0.6, "118.12b": 1.0}
     built["supervisor"].steer_directed_forks.assert_called_once_with(
         read_directed_fork_needs(path, RULES))

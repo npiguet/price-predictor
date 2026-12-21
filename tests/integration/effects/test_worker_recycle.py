@@ -115,7 +115,7 @@ def recycled_run(tmp_path_factory):
             worker_count=1, output_path=root / "match-outcomes.txt", best_of=1,
             options=MatchRunOptions(
                 effect_records_dir=run_dir,
-                collection_caps=caps.as_system_properties(),
+                collection_caps=caps,
                 worker_stop=WorkerStopSettings(
                     timeout=_STOP_TIMEOUT, recycle_seconds=_RECYCLE_SECONDS,
                 ),
