@@ -14,6 +14,25 @@ from dataclasses import fields, is_dataclass
 NOT_MERGED = {"merge": False}
 
 
+def _union(mine: set, theirs) -> None:
+    mine |= theirs
+
+
+def _union_set_values(mine: dict, theirs: dict) -> None:
+    for key, values in theirs.items():
+        mine.setdefault(key, set()).update(values)
+
+
+#: The containers merged in place, in the order they are tried: a ``Counter``
+#: is a dict too, so it comes first.
+_IN_PLACE = (
+    (Counter, Counter.update),
+    (set, _union),
+    (list, list.extend),
+    (dict, _union_set_values),
+)
+
+
 def merge_into(target, other) -> None:
     """Add every field of the dataclass ``other`` into ``target``'s.
 
@@ -23,27 +42,25 @@ def merge_into(target, other) -> None:
     keeping one side's value.
     """
     for spec in fields(target):
-        if not spec.metadata.get("merge", True):
-            continue
-        name = spec.name
-        mine, theirs = getattr(target, name), getattr(other, name)
-        if isinstance(mine, Counter):
-            mine.update(theirs)
-        elif isinstance(mine, set):
-            mine |= theirs
-        elif isinstance(mine, list):
-            mine.extend(theirs)
-        elif isinstance(mine, dict):
-            for key, values in theirs.items():
-                mine.setdefault(key, set()).update(values)
-        elif isinstance(mine, int):
-            setattr(target, name, mine + theirs)
-        elif hasattr(mine, "merge"):
-            mine.merge(theirs)
-        elif is_dataclass(mine):
-            merge_into(mine, theirs)
-        else:
-            raise TypeError(
-                f"{type(target).__name__}.{name}: cannot merge a "
-                f"{type(mine).__name__}"
-            )
+        if spec.metadata.get("merge", True):
+            _merge_field(target, other, spec.name)
+
+
+def _merge_field(target, other, name: str) -> None:
+    mine, theirs = getattr(target, name), getattr(other, name)
+    in_place = next(
+        (merge for kind, merge in _IN_PLACE if isinstance(mine, kind)), None
+    )
+    if in_place is not None:
+        in_place(mine, theirs)
+    elif isinstance(mine, int):
+        setattr(target, name, mine + theirs)
+    elif hasattr(mine, "merge"):
+        mine.merge(theirs)
+    elif is_dataclass(mine):
+        merge_into(mine, theirs)
+    else:
+        raise TypeError(
+            f"{type(target).__name__}.{name}: cannot merge a "
+            f"{type(mine).__name__}"
+        )
