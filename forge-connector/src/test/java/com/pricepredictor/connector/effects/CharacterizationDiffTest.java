@@ -23,7 +23,7 @@ class CharacterizationDiffTest {
         assertEquals("characterization: x.jsonl rewritten, 2 -> 3 lines"
                         + "\n  line 1: state.life, state.tags[1]"
                         + "\n  line 3: <record>",
-                Characterization.changedMembers("x.jsonl", before, after));
+                ChangedMembers.report("x.jsonl", before, after));
     }
 
     @Test
@@ -36,8 +36,8 @@ class CharacterizationDiffTest {
         }
         byte[] shard = bytes.toByteArray();
 
-        assertEquals(List.of("one\n", "two\nthree\n"), Characterization.gzipMembers(shard));
+        assertEquals(List.of("one\n", "two\nthree\n"), GzipMembers.of(shard));
         byte[] cut = java.util.Arrays.copyOf(shard, shard.length - 12);
-        assertThrows(AssertionError.class, () -> Characterization.gzipMembers(cut));
+        assertThrows(AssertionError.class, () -> GzipMembers.of(cut));
     }
 }

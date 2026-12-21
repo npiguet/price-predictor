@@ -123,7 +123,7 @@ class ShardCharacterizationTest {
             writer.close();
         }
 
-        List<String> members = Characterization.gzipMembers(
+        List<String> members = GzipMembers.of(
                 java.nio.file.Files.readAllBytes(writer.path()));
         assertEquals(2, members.size(), "one member a game: " + members);
         for (int game = 0; game < 2; game++) {
