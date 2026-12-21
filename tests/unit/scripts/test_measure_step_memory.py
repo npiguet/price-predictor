@@ -66,8 +66,8 @@ def _assert_estimates_match_drivers(rows, measured):
 def test_each_step_is_measured_and_trains_nothing(measured, corpus):  # noqa: F811
     before = _weights(measured)
     counters = _Counters()
-    rows = msm.measure_steps(measured, msm.ShardPlan(corpus.shards[:2], steps_per_shard=3,
-                                                     warmup=2), counters)
+    rows = msm.measure_steps(measured, msm.MeasuredShards(
+        corpus.shards[:2], steps_per_shard=3, warmup=2), counters)
     assert [row["step"] for row in rows] == list(range(6))
     assert [row["warmup"] for row in rows] == [True, True, False, False, False, False]
     assert [row["shard"] for row in rows] == [corpus.shards[0].name] * 3 + [
@@ -132,8 +132,8 @@ def test_a_step_out_of_memory_is_recorded_and_passed_over(measured, corpus, monk
 
     monkeypatch.setattr(msm, "_train", fails_second)
     counters = _Counters()
-    rows = msm.measure_steps(measured, msm.ShardPlan(corpus.shards[:1], steps_per_shard=3,
-                                                     warmup=0), counters)
+    rows = msm.measure_steps(measured, msm.MeasuredShards(
+        corpus.shards[:1], steps_per_shard=3, warmup=0), counters)
     assert [row["out_of_memory"] for row in rows] == [False, True, False]
     assert counters.released
 

@@ -154,7 +154,7 @@ def _fits(measured_run: MeasuredRun, ready: StepReady, step: int, memory: CudaMe
 
 
 @dataclass(frozen=True)
-class ShardPlan:
+class MeasuredShards:
     """The shards to measure, the steps read from each, and how many of the
     first steps are warm-up (they compile)."""
 
@@ -179,7 +179,8 @@ def _step_row(measured_run: MeasuredRun, ready: StepReady, step: int, memory: Cu
     }
 
 
-def measure_steps(measured_run: MeasuredRun, plan: ShardPlan, memory: CudaMemory) -> list[dict]:
+def measure_steps(measured_run: MeasuredRun, plan: MeasuredShards,
+                  memory: CudaMemory) -> list[dict]:
     """One row per step of each shard: its drivers, estimate and peaks, and
     whether it ran out of memory (its peak then the allocator's at the
     failure, short of what the step needs)."""
@@ -321,8 +322,8 @@ def _run(args: argparse.Namespace) -> int:
         torch.cuda.set_per_process_memory_fraction(CUDA_MEMORY_FRACTION)
     memory = CudaMemory(device)
     measured_run = open_run(args, device)
-    rows = measure_steps(measured_run, ShardPlan(list(args.shard), args.steps_per_shard,
-                                                 args.warmup), memory)
+    rows = measure_steps(measured_run, MeasuredShards(list(args.shard), args.steps_per_shard,
+                                                      args.warmup), memory)
     summary = with_split_share(fit(rows, cap_gib=memory.cap() / GIB,
                                    target_share=args.target_share), rows)
     write_outputs(args.output, rows, summary)
