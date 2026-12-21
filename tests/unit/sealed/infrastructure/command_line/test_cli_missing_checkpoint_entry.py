@@ -4,15 +4,14 @@ load it exit 2 with the refusal message, not a traceback."""
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
 import torch
 
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure import cli
 from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
+from sealed.infrastructure.command_line import main
 
 
 def _scorer_without_best_scorer_accuracy(path: Path) -> Path:
@@ -50,9 +49,8 @@ def run_cli(monkeypatch, capsys):
     """Run ``python -m sealed`` with the given arguments; return its exit code
     and what it wrote to stderr."""
     def run(*argv: str) -> tuple[int, str]:
-        monkeypatch.setattr(sys, "argv", ["sealed", *argv])
         with pytest.raises(SystemExit) as exit_:
-            cli.main()
+            main(argv)
         return exit_.value.code, capsys.readouterr().err
 
     return run

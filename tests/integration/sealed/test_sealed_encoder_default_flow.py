@@ -19,8 +19,7 @@ from price_predictor.infrastructure.tokenizer_store import save_vocabulary
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
 from sealed.infrastructure.checkpoints import SealedEncoderStore
-from sealed.infrastructure.cli import build_parser
-from sealed.infrastructure.cli_encode_cards import run_encode_cards
+from sealed.infrastructure.command_line import build_parser
 
 
 @pytest.mark.integration
@@ -65,7 +64,7 @@ def test_sealed_encoder_default_flow(tmp_path: Path):
             "--encoder-checkpoint", str(latest),
             "--vocab-path", str(vocab_path),
         ])
-        rc = run_encode_cards(args)
+        rc = args.func(args)
         assert rc == 0
 
         npz_path = cards_path / "l" / "lightning_bolt.npz"

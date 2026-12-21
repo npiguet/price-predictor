@@ -77,7 +77,7 @@ def make_picker_checkpoint(path, *, training_config=None, seed=7):
 
 
 def run_cli(argv: list[str]) -> int:
-    from sealed.infrastructure.cli import build_parser
+    from sealed.infrastructure.command_line import build_parser
     parser = build_parser()
     args = parser.parse_args(argv)
     return args.func(args)

@@ -24,12 +24,12 @@ from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
 from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
-from sealed.infrastructure.cli_train_scorer import run_train_scorer
 from tests.unit.sealed.application.train_scorer_support import (
     ScorerCorpus,
     _config,
     _tiny_transformer_config,
 )
+from tests.unit.sealed.commands import handler
 
 
 def _save_phase_a_checkpoint(path: Path, *, scorer_config: ScorerConfig | None = None,
@@ -167,7 +167,7 @@ def _resume_args(ckpt: Path, *, lr: float | None) -> Namespace:
 
 
 def _config_built_by_cli(ns: Namespace) -> TrainScorerConfig:
-    """The config ``run_train_scorer`` hands the use case, caught before training."""
+    """The config ``train-scorer`` hands the use case, caught before training."""
     captured: dict = {}
 
     def fake_execute(self, cfg):  # noqa: ARG001
@@ -176,7 +176,7 @@ def _config_built_by_cli(ns: Namespace) -> TrainScorerConfig:
 
     with patch.object(TrainScorerUseCase, "execute", fake_execute):
         try:
-            run_train_scorer(ns)
+            handler("train-scorer")(ns)
         except SystemExit:
             pass
 

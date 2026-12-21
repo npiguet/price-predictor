@@ -55,13 +55,14 @@ from effects.domain.fork_operation import ForkOperation
 from effects.domain.records import TurnActionSubkind
 from effects.infrastructure.record_codec import record_from_dict
 from effects.infrastructure.shard_io import ended_games, iter_shard_lines, iter_shards
+from price_predictor.infrastructure.converted_provenance import collection_conversion
 from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
+from price_predictor.infrastructure.records_conversion import record_collection
 from price_predictor.infrastructure.run_manifest import RunCommand, run_recorded
 from price_predictor.infrastructure.worker_stops import STOPPED_LINE, WorkerStopSettings
 from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions
-from sealed.infrastructure.cli import build_parser
-from sealed.infrastructure.collection_conversion import check_conversion
 from sealed.infrastructure.collection_flags import collection_caps
+from sealed.infrastructure.command_line import build_parser
 from tests.integration.conftest import assert_no_lost_output, require_jar
 from tests.unit.effects.builders import FIXTURE_KEYWORD_DEFINITIONS
 from tests.unit.effects.file_builders import write_vocabulary
@@ -140,7 +141,7 @@ def recycled_run(tmp_path_factory):
     def collect() -> int:
         # The command's conversion check, inside the run's manifest as the
         # command runs it: refused or recorded before any worker starts.
-        check_conversion(args, run_dir)
+        record_collection(run_dir, collection_conversion([_CARDS_FOLDER]))
         supervisor.run()
         return 0
 

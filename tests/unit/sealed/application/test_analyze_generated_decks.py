@@ -10,8 +10,8 @@ from sealed.application.analyze_generated_decks import (
     compute_deck_stats,
 )
 from sealed.domain.deck import Deck, GeneratedDeck
-from sealed.infrastructure.cli import build_parser
-from sealed.infrastructure.cli_decks import run_analyze_generated_decks
+from sealed.infrastructure.command_line import build_parser
+from tests.unit.sealed.commands import handler
 
 
 @dataclass
@@ -75,7 +75,7 @@ def test_sealed_subcommand_dispatches() -> None:
     args = build_parser().parse_args(
         ["analyze-generated-decks", "decks.txt", "--cards-path", "cards"],
     )
-    assert args.func is run_analyze_generated_decks
+    assert args.func is handler("analyze-generated-decks")
     assert args.decks_files == [Path("decks.txt")]
     assert args.no_rarity is False
 

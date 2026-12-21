@@ -12,7 +12,6 @@ conversion; it keeps the conversion and the JAR's collection version in its
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -20,7 +19,7 @@ import pytest
 
 import sealed.application.match_outcomes as supervisor_module
 from price_predictor.infrastructure import forge_classpath, run_manifest
-from sealed.infrastructure import cli
+from sealed.infrastructure.command_line import main
 from tests.unit.conversion_fixtures import (
     DIGEST,
     FORGE_COMMIT,
@@ -31,6 +30,7 @@ from tests.unit.conversion_fixtures import (
     write_conversion,
     write_jar,
 )
+from tests.unit.sealed.commands import run_command
 
 
 @pytest.fixture
@@ -60,11 +60,10 @@ def _run(monkeypatch, tmp_path: Path, *argv: str) -> tuple[int, dict]:
     its exit code and its entry in ``run.json``."""
     records = tmp_path / "records"
     records.mkdir(exist_ok=True)
-    monkeypatch.setattr(sys, "argv", [
-        "sealed", "match-outcomes", "--workers", "1", "--effect-records", str(records), *argv,
-    ])
+    argv = ["match-outcomes", "--workers", "1", "--effect-records", str(records), *argv,
+    ]
     with pytest.raises(SystemExit) as exit_:
-        cli.main()
+        main(argv)
     document = json.loads((records / "run.json").read_text(encoding="utf-8"))
     return exit_.value.code, document["invocations"][-1]
 
@@ -132,27 +131,26 @@ def test_a_tree_from_before_the_record_is_refused_naming_its_path(
     assert str(converted / "cardsfolder") in entry["outcome"]
 
 
-def _usage_error(*argv: str) -> str | None:
-    from sealed.infrastructure.collection_conversion import cards_folder_error
+def _refusal(capsys, *argv: str) -> str:
+    """What ``match-outcomes`` prints when it refuses ``argv`` as a usage error."""
+    assert run_command("match-outcomes", "--workers", "1", *argv) == 2
+    return capsys.readouterr().err
 
-    return cards_folder_error(cli.build_parser().parse_args(["match-outcomes", *argv]))
 
-
-def test_a_collection_names_its_tree_and_a_plain_run_names_none():
-    assert "needs --cards-folder" in _usage_error("--effect-records", "records")
-    assert "needs --effect-records" in _usage_error("--cards-folder", "converted/cardsfolder")
-    assert _usage_error() is None
-    assert _usage_error("--effect-records", "records", "--cards-folder", "c/cardsfolder") is None
+def test_a_collection_names_its_tree_and_a_plain_run_must_not(capsys):
+    assert "needs --cards-folder" in _refusal(capsys, "--effect-records", "records")
+    assert "needs --effect-records" in _refusal(
+        capsys, "--outcomes-dir", "outcomes", "--cards-folder", "converted/cardsfolder",
+    )
 
 
 def test_a_plain_run_reads_no_conversion(started, monkeypatch, tmp_path):
     outcomes = tmp_path / "outcomes"
-    monkeypatch.setattr(sys, "argv", [
-        "sealed", "match-outcomes", "--workers", "1", "--outcomes-dir", str(outcomes)])
+    argv = ["match-outcomes", "--workers", "1", "--outcomes-dir", str(outcomes)]
     monkeypatch.setattr(forge_classpath, "resolve_connector_jar", lambda: tmp_path / "absent.jar")
 
     with pytest.raises(SystemExit) as exit_:
-        cli.main()
+        main(argv)
 
     assert (exit_.value.code, len(started)) == (0, 1)
 

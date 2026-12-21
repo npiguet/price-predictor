@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from sealed.infrastructure.cli import build_parser
+from sealed.infrastructure.command_line import build_parser
 
 _ANALYZE = ["analyze-generated-decks", "d.txt", "--cards-path", "cards"]
 _BUILD_VOCAB = ["build-vocab", "--cards-folder", "cards", "--vocab-path", "vocab.txt"]

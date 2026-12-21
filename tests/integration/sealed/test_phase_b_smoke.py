@@ -24,7 +24,7 @@ from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCas
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
-from sealed.infrastructure.cli_encode_cards import run_encode_cards
+from tests.unit.sealed.commands import handler
 
 _ENCODER_D_MODEL = 16
 
@@ -154,7 +154,7 @@ def _phase_b_config(fixture: _Fixture, phase_a_best: Path, phase_b_dir: Path) ->
 def _assert_encode_cards_rewrites(fixture: _Fixture, phase_b_best: Path) -> None:
     """`encode-cards --scorer-checkpoint --clean` rewrites every fixture `.npz`,
     and the new vectors differ from the pre-run baseline."""
-    rc = run_encode_cards(Namespace(
+    rc = handler("encode-cards")(Namespace(
         encoder_checkpoint=None,
         scorer_checkpoint=str(phase_b_best),
         vocab_path=str(fixture.encoder_dir / "vocab.txt"),

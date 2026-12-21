@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sealed.infrastructure.cli import build_parser
+from sealed.infrastructure.command_line import build_parser
 
 
 class TestBuildVocabArgs:

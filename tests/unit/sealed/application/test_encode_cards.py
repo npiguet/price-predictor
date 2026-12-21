@@ -271,7 +271,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         )
         from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
         from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
-        from sealed.infrastructure.cli_encode_cards import run_encode_cards
+        from tests.unit.sealed.commands import handler
 
         encoder_cfg = TransformerConfig(
             d_model=16, n_layers=1, n_heads=2, ff_dim=32,
@@ -316,7 +316,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
             card_embeddings_path=None,
             clean=True,
         )
-        rc = run_encode_cards(ns)
+        rc = handler("encode-cards")(ns)
         assert rc == 0
         npz = letter / "never_seen.npz"
         assert npz.exists()
@@ -339,7 +339,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
         from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
         from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
-        from sealed.infrastructure.cli_encode_cards import run_encode_cards
+        from tests.unit.sealed.commands import handler
 
         encoder_cfg = SealedEncoderConfig(
             vocab_size=32, d_model=16, n_layers=1, n_heads=2, ff_dim=32,
@@ -368,7 +368,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         letter.mkdir(parents=True)
         (letter / "card.txt").write_text("name: card\ntype: creature\n", encoding="utf-8")
 
-        rc = run_encode_cards(Namespace(
+        rc = handler("encode-cards")(Namespace(
             encoder_checkpoint=None, scorer_checkpoint=str(ckpt),
             vocab_path=str(vocab_path), cards_path=str(tmp_path / "cards"),
             card_embeddings_path=None, clean=True,

@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from sealed.domain.deck_search import COLOR_PAIRS_STRATEGY
-from sealed.infrastructure.cli_common import (
+from sealed.infrastructure.command_line._paths import (
     _add_card_embeddings_path,
     _add_cards_path,
     _card_embeddings_path,

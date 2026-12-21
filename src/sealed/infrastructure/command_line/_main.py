@@ -1,12 +1,13 @@
 """The sealed CLI's entry point: the parser, the run manifests and ``main``.
 
-Each command's parser and runner live in a ``cli_<command>.py`` module beside
-this one."""
+Each command's parser and runner live in a module or a subpackage beside this
+one."""
 
 from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 from price_predictor.infrastructure.cli_run_manifest import (
@@ -16,19 +17,20 @@ from price_predictor.infrastructure.cli_run_manifest import (
     dispatch,
     tag_subcommands,
 )
-from sealed.infrastructure.cli_build_vocab import _build_build_vocab_parser
-from sealed.infrastructure.cli_decks import (
+from sealed.infrastructure.command_line import _match_outcomes, _train_picker, _train_scorer
+from sealed.infrastructure.command_line._build_vocab import _build_build_vocab_parser
+from sealed.infrastructure.command_line._decks import (
     _build_analyze_generated_decks_parser,
     _build_build_decks_parser,
     _build_pick_decks_parser,
 )
-from sealed.infrastructure.cli_encode_cards import _build_encode_cards_parser
-from sealed.infrastructure.cli_generate_pools import _build_generate_pools_parser, _pools_dir
-from sealed.infrastructure.cli_match_outcomes import _build_match_outcomes_parser, outcomes_dir
-from sealed.infrastructure.cli_playtest_scorer import _build_playtest_scorer_parser
-from sealed.infrastructure.cli_train_encoder import _build_train_encoder_parser
-from sealed.infrastructure.cli_train_picker import _build_train_picker_parser
-from sealed.infrastructure.cli_train_scorer import _build_train_scorer_parser
+from sealed.infrastructure.command_line._encode_cards import _build_encode_cards_parser
+from sealed.infrastructure.command_line._generate_pools import (
+    _build_generate_pools_parser,
+    _pools_dir,
+)
+from sealed.infrastructure.command_line._playtest_scorer import _build_playtest_scorer_parser
+from sealed.infrastructure.command_line._train_encoder import _build_train_encoder_parser
 from sealed.infrastructure.resume import resumed_input_paths
 
 
@@ -42,12 +44,12 @@ def build_parser() -> argparse.ArgumentParser:
     _build_encode_cards_parser(subparsers)
     _build_generate_pools_parser(subparsers)
     _build_build_decks_parser(subparsers)
-    _build_train_scorer_parser(subparsers)
+    _train_scorer.add_parser(subparsers)
     _build_playtest_scorer_parser(subparsers)
-    _build_match_outcomes_parser(subparsers)
+    _match_outcomes.add_parser(subparsers)
     _build_train_encoder_parser(subparsers)
     _build_build_vocab_parser(subparsers)
-    _build_train_picker_parser(subparsers)
+    _train_picker.add_parser(subparsers)
     _build_pick_decks_parser(subparsers)
     _build_analyze_generated_decks_parser(subparsers)
 
@@ -116,7 +118,7 @@ RUN_MANIFESTS: ManifestTable = {
     # A collection run's directory is its --effect-records, which also holds
     # the two sealed corpora unless --outcomes-dir sends them elsewhere.
     "match-outcomes": Writes(
-        lambda args: args.effect_records or outcomes_dir(args),
+        lambda args: args.effect_records or _match_outcomes.outcomes_dir(args),
         inputs=("side_a_decks", "side_b_decks", "exclude_cards", "cards_folder"),
     ),
     "train-encoder": Writes(
@@ -132,11 +134,13 @@ RUN_MANIFESTS: ManifestTable = {
 }
 
 
-def main() -> None:
+def main(argv: Sequence[str] | None = None) -> None:
+    """Run ``python -m sealed`` over ``argv`` (the process's own arguments
+    when None) and exit with the command's code."""
     parser = build_parser()
     tag_subcommands(parser)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not getattr(args, "func", None):
         parser.print_help()
         sys.exit(0)
-    sys.exit(dispatch(args, RUN_MANIFESTS, module="sealed"))
+    sys.exit(dispatch(args, RUN_MANIFESTS, module="sealed", argv=argv))

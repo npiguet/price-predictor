@@ -25,7 +25,7 @@ def _generate(set_code, pool_count, pools_path):
 
 def _run_cli_generate_pools(monkeypatch, tmp_path, argv):
     """Run ``generate-pools`` with a fake connector; return ``(rc, captured)``."""
-    from sealed.infrastructure import cli, cli_generate_pools
+    from sealed.infrastructure.command_line import build_parser
 
     monkeypatch.chdir(tmp_path)
 
@@ -45,8 +45,8 @@ def _run_cli_generate_pools(monkeypatch, tmp_path, argv):
         FakeConnector,
     )
 
-    parser = cli.build_parser()
-    rc = cli_generate_pools.run_generate_pools(parser.parse_args(argv))
+    args = build_parser().parse_args(argv)
+    rc = args.func(args)
     return rc, captured
 
 

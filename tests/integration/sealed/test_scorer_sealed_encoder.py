@@ -22,7 +22,7 @@ from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCas
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
 from sealed.infrastructure.checkpoints import ScorerStore, SealedEncoderStore
-from sealed.infrastructure.cli_encode_cards import run_encode_cards
+from tests.unit.sealed.commands import handler
 
 _ENCODER_D_MODEL = 16
 _EXPECTED_EMB_DIM = _ENCODER_D_MODEL + FEATURE_COUNT  # attn pool: pooled_dim == d_model
@@ -61,7 +61,7 @@ def test_train_scorer_with_attn_sealed_encoder(tmp_path: Path):
         )
 
     # --- encode-cards: should produce d_model + FEATURE_COUNT wide .npz ------
-    rc = run_encode_cards(Namespace(
+    rc = handler("encode-cards")(Namespace(
         encoder_checkpoint=str(encoder_ckpt), scorer_checkpoint=None,
         vocab_path=str(encoder_dir / "vocab.txt"), cards_path=str(cards_dir),
         card_embeddings_path=None, clean=True,

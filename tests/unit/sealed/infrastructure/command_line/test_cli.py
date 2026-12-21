@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 from argparse import Namespace
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -12,17 +11,31 @@ import torch
 
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.checkpoints import ScorerSnapshot, ScorerStore
-from sealed.infrastructure.cli_decks import _parse_restarts
-from sealed.infrastructure.cli_encode_cards import run_encode_cards
-from sealed.infrastructure.cli_match_outcomes import run_match_outcomes
-from sealed.infrastructure.cli_playtest_scorer import run_playtest_scorer
-from sealed.infrastructure.cli_train_scorer import run_train_scorer
+from sealed.infrastructure.command_line import build_parser
 from sealed.infrastructure.forge_workers import WorkerDecks
+from tests.unit.sealed.commands import handler
+
+
+def run_encode_cards(args: Namespace) -> int:
+    return handler("encode-cards")(args)
+
+
+def run_match_outcomes(args: Namespace) -> int:
+    return handler("match-outcomes")(args)
+
+
+def run_playtest_scorer(args: Namespace) -> int:
+    return handler("playtest-scorer")(args)
+
+
+def run_train_scorer(args: Namespace) -> int:
+    return handler("train-scorer")(args)
+
 
 #: Where the worker prerequisites check looks the JAR and ``java`` up.
 CONNECTOR_JAR = "price_predictor.infrastructure.forge_classpath.resolve_connector_jar"
 WHICH = "price_predictor.infrastructure.forge_classpath.shutil.which"
-#: The supervisor ``run_match_outcomes`` starts.
+#: The supervisor ``match-outcomes`` starts.
 SUPERVISOR = "sealed.application.match_outcomes.MatchOutcomeSupervisor"
 
 
@@ -463,29 +476,38 @@ class TestEncodeCardsPhaseARejected:
 class TestParseRestarts:
     """``--restarts`` accepts a positive int or the literal 'color-pairs'."""
 
+    @staticmethod
+    def _restarts(value: str):
+        return build_parser().parse_args([
+            "build-decks", "--pools-path", "p.txt", "--label", "x", "--cards-path", "cards",
+            "--checkpoint", "s.pt", "--output", "d.txt", "--restarts", value,
+        ]).restarts
+
+    def _refusal(self, capsys, value: str) -> str:
+        with pytest.raises(SystemExit) as stopped:
+            self._restarts(value)
+        assert stopped.value.code == 2
+        return capsys.readouterr().err
+
     def test_positive_integer(self):
-        assert _parse_restarts("1") == 1
-        assert _parse_restarts("4") == 4
-        assert _parse_restarts("100") == 100
+        assert self._restarts("1") == 1
+        assert self._restarts("4") == 4
+        assert self._restarts("100") == 100
 
     def test_color_pairs_literal(self):
-        assert _parse_restarts("color-pairs") == "color-pairs"
+        assert self._restarts("color-pairs") == "color-pairs"
 
-    def test_zero_rejected(self):
-        with pytest.raises(argparse.ArgumentTypeError, match=">= 1"):
-            _parse_restarts("0")
+    def test_zero_rejected(self, capsys):
+        assert ">= 1" in self._refusal(capsys, "0")
 
-    def test_negative_rejected(self):
-        with pytest.raises(argparse.ArgumentTypeError, match=">= 1"):
-            _parse_restarts("-3")
+    def test_negative_rejected(self, capsys):
+        assert ">= 1" in self._refusal(capsys, "-3")
 
-    def test_unknown_string_rejected(self):
-        with pytest.raises(argparse.ArgumentTypeError, match="positive integer"):
-            _parse_restarts("foo")
+    def test_unknown_string_rejected(self, capsys):
+        assert "positive integer" in self._refusal(capsys, "foo")
 
-    def test_unknown_string_includes_value_in_message(self):
-        with pytest.raises(argparse.ArgumentTypeError, match="'random-init'"):
-            _parse_restarts("random-init")
+    def test_unknown_string_includes_value_in_message(self, capsys):
+        assert "'random-init'" in self._refusal(capsys, "random-init")
 
 
 class TestMatchOutcomesWorkerPrerequisites:

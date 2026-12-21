@@ -4,6 +4,11 @@
 collectors where collection is the whole point. That asymmetry is the contract
 (FR-031): on this command the flag is an opt-in, and a default would quietly
 turn every sealed self-play run into a collection run.
+
+The flag checks' first refusal is read from the package's private
+``_match_outcomes._checks.checked_collection_caps``, and the run-manifest
+table from ``_main``: through ``main`` a set of flags that passes would go on
+to start a supervisor.
 """
 
 from __future__ import annotations
@@ -14,12 +19,15 @@ import pytest
 
 from sealed.domain.collection_caps import DEFAULT_PROBE_KEYWORDS as EFFECT_PROBE_KEYWORDS
 from sealed.domain.collection_caps import CollectionCaps
-from sealed.infrastructure.cli import build_parser
-from sealed.infrastructure.cli_match_outcomes import (
-    checked_collection_caps,
-    run_match_outcomes,
-)
 from sealed.infrastructure.collection_flags import collection_caps
+from sealed.infrastructure.command_line import build_parser
+from sealed.infrastructure.command_line._main import RUN_MANIFESTS
+from sealed.infrastructure.command_line._match_outcomes._checks import checked_collection_caps
+
+
+def run_match_outcomes(args) -> int:
+    """Run the parsed ``match-outcomes`` command, without its run manifest."""
+    return args.func(args)
 
 #: The converted tree a collection run names; its conversion check is the
 #: subject of ``test_cli_match_outcomes_conversion.py`` and stood in here.
@@ -68,9 +76,14 @@ def probe_line(keywords: str, budget: int) -> str:
 
 @pytest.fixture(autouse=True)
 def _conversion_checked(monkeypatch):
-    import sealed.infrastructure.cli_match_outcomes as cli_match_outcomes
-
-    monkeypatch.setattr(cli_match_outcomes, "check_conversion", lambda *_: None)
+    monkeypatch.setattr(
+        "price_predictor.infrastructure.converted_provenance.collection_conversion",
+        lambda _trees: None,
+    )
+    monkeypatch.setattr(
+        "price_predictor.infrastructure.records_conversion.record_collection",
+        lambda *_: None,
+    )
 
 
 class TestEffectRecordsOptIn:
@@ -473,10 +486,8 @@ class TestWhereTheTwoSealedCorporaGo:
     def test_the_run_directory_follows(self, argv, expected):
         from pathlib import Path
 
-        from sealed.infrastructure import cli
-
         args = parse("match-outcomes", *argv)
-        assert cli.RUN_MANIFESTS["match-outcomes"].run_dir(args) == Path(expected)
+        assert RUN_MANIFESTS["match-outcomes"].run_dir(args) == Path(expected)
 
     @staticmethod
     def _made(monkeypatch, *argv):

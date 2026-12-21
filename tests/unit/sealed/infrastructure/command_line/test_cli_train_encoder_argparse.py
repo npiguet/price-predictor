@@ -7,7 +7,7 @@ import io
 
 import pytest
 
-from sealed.infrastructure.cli import build_parser
+from sealed.infrastructure.command_line import build_parser
 
 _PATHS = [
     "--cards-played-path", "played.txt", "--cards-folder", "cards",
@@ -113,9 +113,9 @@ class TestWhereTheWinnabilityLabelsGo:
         from pathlib import Path
 
         import sealed.application.train_encoder as module
-        from sealed.infrastructure.cli_train_encoder import run_train_encoder
 
         seen = {}
         monkeypatch.setattr(module, "run", lambda config: seen.setdefault("config", config))
-        assert run_train_encoder(_parse(["train-encoder", *argv])) == 0
+        args = _parse(["train-encoder", *argv])
+        assert args.func(args) == 0
         assert seen["config"].winnability_labels_path == Path(expected)

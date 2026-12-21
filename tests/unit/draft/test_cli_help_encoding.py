@@ -14,7 +14,7 @@ import pytest
 
 from draft.infrastructure.cli import build_parser as draft_build_parser
 from effects.infrastructure.cli import build_parser as effects_build_parser
-from sealed.infrastructure.cli import build_parser as sealed_build_parser
+from sealed.infrastructure.command_line import build_parser as sealed_build_parser
 
 _BUILDERS = {
     "draft": draft_build_parser,

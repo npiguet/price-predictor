@@ -23,8 +23,8 @@ from effects.infrastructure.cli import (
 from price_predictor.infrastructure.forge_classpath import (
     check_worker_prerequisites as real_check_worker_prerequisites,
 )
-from sealed.infrastructure.cli import build_parser as sealed_parser
 from sealed.infrastructure.collection_flags import collection_caps
+from sealed.infrastructure.command_line import build_parser as sealed_parser
 from tests.unit.conversion_fixtures import STAND_IN_CONVERSION, TREES_CONVERSION
 
 #: Every cap and its default, read off the dataclass the workers receive.

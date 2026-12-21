@@ -11,8 +11,8 @@ import json
 import pytest
 
 from sealed.domain.directed_fork_needs import DirectedForkNeeds, DirectedRuleNeed
-from sealed.infrastructure.cli import build_parser
 from sealed.infrastructure.collection_flags import collection_caps, directed_fork_needs
+from sealed.infrastructure.command_line import build_parser
 
 RULES = ("704.5f", "118.12b")
 
@@ -90,8 +90,6 @@ def test_the_flag_is_on_match_outcomes_and_its_probabilities_become_properties()
 
 def test_a_bad_file_exits_2_before_any_supervisor(tmp_path, monkeypatch, capsys):
     import sealed.application.match_outcomes as module
-    from sealed.infrastructure.cli_match_outcomes import run_match_outcomes
-
     def no_supervisor(*args, **kwargs):
         raise AssertionError("a refused run must not start a supervisor")
 
@@ -99,18 +97,16 @@ def test_a_bad_file_exits_2_before_any_supervisor(tmp_path, monkeypatch, capsys)
     path = _write(tmp_path, _document({"999.9z": {"fires": 0}}))
     args = build_parser().parse_args(
         ["match-outcomes", "--outcomes-dir", "out", "--directed-fork-probabilities", str(path)])
-    assert run_match_outcomes(args) == 2
+    assert args.func(args) == 2
     assert "999.9z" in capsys.readouterr().err
 
 
 def test_a_two_sided_rule_exits_2_at_start(tmp_path, monkeypatch, capsys):
-    from sealed.infrastructure.cli_match_outcomes import run_match_outcomes
-
     path = _write(tmp_path, _document({"704.5f": {"fires": 3, "does_not_fire": 5}}))
     args = build_parser().parse_args(
         ["match-outcomes", "--outcomes-dir", "out", "--directed-fork-rules", "704.5f",
          "--directed-fork-probabilities", str(path)])
-    assert run_match_outcomes(args) == 2
+    assert args.func(args) == 2
     assert "two polarities" in capsys.readouterr().err
 
 
@@ -121,7 +117,6 @@ def test_the_supervisor_starts_from_the_file_and_is_steered_by_it(tmp_path, monk
     from unittest.mock import MagicMock
 
     import sealed.application.match_outcomes as module
-    import sealed.infrastructure.cli_match_outcomes as cli_match_outcomes
     from price_predictor.infrastructure import forge_classpath
 
     built = {}
@@ -140,7 +135,13 @@ def test_the_supervisor_starts_from_the_file_and_is_steered_by_it(tmp_path, monk
             returncode=0, stdout="\n".join(RULES), stderr="",
         ),
     )
-    monkeypatch.setattr(cli_match_outcomes, "check_conversion", lambda *_: None)
+    monkeypatch.setattr(
+        "price_predictor.infrastructure.converted_provenance.collection_conversion",
+        lambda _trees: None,
+    )
+    monkeypatch.setattr(
+        "price_predictor.infrastructure.records_conversion.record_collection", lambda *_: None,
+    )
     path = _write(tmp_path, _document({"704.5f": {"does_not_fire": 40},
                                        "118.12b": {"fires": 0}}))
     args = build_parser().parse_args([
@@ -148,7 +149,7 @@ def test_the_supervisor_starts_from_the_file_and_is_steered_by_it(tmp_path, monk
         "--cards-folder", str(tmp_path / "converted" / "cardsfolder"),
         "--directed-fork-rules", "704.5f,118.12b", "--directed-fork-probabilities", str(path)])
 
-    assert cli_match_outcomes.run_match_outcomes(args) == 0
+    assert args.func(args) == 0
     caps = built["options"].collection_caps
     assert caps["effect.directed.probability.704.5f"] == "0.6"
     assert caps["effect.directed.probability.118.12b"] == "1.0"
