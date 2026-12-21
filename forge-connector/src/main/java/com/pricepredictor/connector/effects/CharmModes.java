@@ -148,7 +148,29 @@ final class CharmModes {
     /** The clone's 0-based position in the charm's {@code Choices$}, or null. */
     private static Integer optionWithin(SpellAbility charm, SpellAbility clone) {
         List<AbilitySub> choices = charm.getAdditionalAbilityList(CHOICES);
-        Map<String, String> want = clone.getOriginalMapParams();
+        Integer fingerprinted = onlyMatch(choices, clone.getOriginalMapParams());
+        if (fingerprinted != null) {
+            return fingerprinted;
+        }
+        // Two modes with one fingerprint: fall back to the order the chain was
+        // built in, which is the sorted chosen list's. The chosen entries are
+        // the charm's own Choices objects, or the original ability's where the
+        // stack copied an activated charm (its copy of the lists is fresh, but
+        // the copied chosen list still points at the originals).
+        AbilitySub picked = chosenInOrder(charm, clone);
+        if (picked == null) {
+            return null;
+        }
+        Integer index = indexByIdentity(choices, picked);
+        if (index == null && charm.getOriginalAbility() != null) {
+            index = indexByIdentity(
+                    charm.getOriginalAbility().getAdditionalAbilityList(CHOICES), picked);
+        }
+        return index;
+    }
+
+    /** The position of the one choice whose parameters are {@code want}, or null for none or several. */
+    private static Integer onlyMatch(List<AbilitySub> choices, Map<String, String> want) {
         int hit = -1;
         int hits = 0;
         for (int i = 0; i < choices.size(); i++) {
@@ -157,26 +179,17 @@ final class CharmModes {
                 hits++;
             }
         }
-        if (hits == 1) {
-            return hit;
-        }
-        // Two modes with one fingerprint: fall back to the order the chain was
-        // built in, which is the sorted chosen list's. The chosen entries are
-        // the charm's own Choices objects, or the original ability's where the
-        // stack copied an activated charm (its copy of the lists is fresh, but
-        // the copied chosen list still points at the originals).
+        return hits == 1 ? hit : null;
+    }
+
+    /** The chosen mode the clone's chain order names, or null when it names none. */
+    private static AbilitySub chosenInOrder(SpellAbility charm, SpellAbility clone) {
         Integer order = clone.getSVarInt(CHARM_ORDER);
         List<AbilitySub> chosen = charm.getChosenList();
-        if (order == null || chosen == null || order < 1 || order > chosen.size()) {
+        if (order == null || chosen == null) {
             return null;
         }
-        AbilitySub picked = chosen.get(order - 1);
-        Integer index = indexByIdentity(choices, picked);
-        if (index == null && charm.getOriginalAbility() != null) {
-            index = indexByIdentity(
-                    charm.getOriginalAbility().getAdditionalAbilityList(CHOICES), picked);
-        }
-        return index;
+        return order >= 1 && order <= chosen.size() ? chosen.get(order - 1) : null;
     }
 
     private static Integer indexByIdentity(List<AbilitySub> choices, AbilitySub wanted) {
