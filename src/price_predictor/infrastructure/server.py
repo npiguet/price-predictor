@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import time
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any
 
@@ -115,6 +115,73 @@ def _build_response(
     )
 
 
+def _log_request(start: float, status_code: int, **extra: Any) -> None:
+    """Log the structured entry of a request that started at *start*."""
+    latency_ms = (time.perf_counter() - start) * 1000
+    logger.info(json.dumps(_build_log_entry(
+        status_code=status_code,
+        latency_ms=latency_ms,
+        **extra,
+    )))
+
+
+@dataclass(frozen=True)
+class _CardRequest:
+    """A predict request's converted card: its text, parsed card and printing data."""
+
+    body: str
+    converted: ConvertedCardText
+    card: Card
+    printing_data: PrintingData | None
+
+
+def _parse_request(body: str, printing_data: PrintingData | None) -> _CardRequest:
+    """Parse a request body into its card; ValueError or TypeError when it does not parse."""
+    converted = ConvertedCardText(body)
+    card = parse_converted_text(converted)
+    if printing_data is not None:
+        card = replace(card, printing_data=printing_data)
+    return _CardRequest(body, converted, card, printing_data)
+
+
+def _prediction_log_fields(
+    card_request: _CardRequest,
+    sklearn_price: float,
+    sklearn_version: str,
+    transformer_result: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """The fields a successful prediction adds to its request log entry."""
+    card = card_request.card
+    log_extra: dict[str, Any] = {
+        "card_name": card.name,
+        "card_types": list(card.types),
+        "card_mana_cost": card_request.converted.mana_cost_line(),
+        "sklearn_predicted_price_eur": sklearn_price,
+        "sklearn_model_version": sklearn_version,
+    }
+    if transformer_result:
+        log_extra["transformer_predicted_price_eur"] = transformer_result["predicted_price_eur"]
+        log_extra["transformer_model_version"] = transformer_result["model_version"]
+    return log_extra
+
+
+def _predict_response(state: Any, card_request: _CardRequest, start: float) -> JSONResponse:
+    """Run every loaded model on the card, log the request and build the response."""
+    sklearn_price, sklearn_version = _run_sklearn_prediction(
+        state.model_artifact, card_request.card,
+    )
+    transformer_result = _run_transformer_prediction(
+        state.transformer_artifact,
+        card_request.body,
+        card_request.printing_data,
+        state.tokenizer,
+    )
+    _log_request(start, 200, **_prediction_log_fields(
+        card_request, sklearn_price, sklearn_version, transformer_result,
+    ))
+    return _build_response(sklearn_price, sklearn_version, transformer_result)
+
+
 def create_app(
     model_artifact: dict[str, Any],
     transformer_artifact: dict[str, Any] | None = None,
@@ -144,69 +211,22 @@ def create_app(
     async def predict(request: Request) -> Response:
         start = time.perf_counter()
         body = (await request.body()).decode("utf-8")
-
-        printing_data = _resolve_printing_data(
-            body, request.app.state.card_name_resolver,
-        )
-
-        converted = ConvertedCardText(body)
+        state = request.app.state
+        printing_data = _resolve_printing_data(body, state.card_name_resolver)
 
         try:
-            card = parse_converted_text(converted)
-            if printing_data is not None:
-                card = replace(card, printing_data=printing_data)
+            card_request = _parse_request(body, printing_data)
         except (ValueError, TypeError) as e:
-            latency_ms = (time.perf_counter() - start) * 1000
-            logger.info(json.dumps(_build_log_entry(
-                status_code=400,
-                latency_ms=latency_ms,
-                error=str(e),
-            )))
+            _log_request(start, 400, error=str(e))
             return JSONResponse(
                 status_code=400,
                 content={"error": f"Failed to parse converted card text: {e}"},
             )
 
         try:
-            sklearn_price, sklearn_version = _run_sklearn_prediction(
-                request.app.state.model_artifact, card,
-            )
-            transformer_result = _run_transformer_prediction(
-                request.app.state.transformer_artifact,
-                body,
-                printing_data,
-                request.app.state.tokenizer,
-            )
-
-            latency_ms = (time.perf_counter() - start) * 1000
-            log_extra: dict[str, Any] = {
-                "card_name": card.name,
-                "card_types": list(card.types),
-                "card_mana_cost": converted.mana_cost_line(),
-                "sklearn_predicted_price_eur": sklearn_price,
-                "sklearn_model_version": sklearn_version,
-            }
-            if transformer_result:
-                log_extra["transformer_predicted_price_eur"] = (
-                    transformer_result["predicted_price_eur"]
-                )
-                log_extra["transformer_model_version"] = (
-                    transformer_result["model_version"]
-                )
-            logger.info(json.dumps(_build_log_entry(
-                status_code=200,
-                latency_ms=latency_ms,
-                **log_extra,
-            )))
-
-            return _build_response(sklearn_price, sklearn_version, transformer_result)
+            return _predict_response(state, card_request, start)
         except Exception as e:
-            latency_ms = (time.perf_counter() - start) * 1000
-            logger.info(json.dumps(_build_log_entry(
-                status_code=500,
-                latency_ms=latency_ms,
-                error=str(e),
-            )))
+            _log_request(start, 500, error=str(e))
             logger.exception("Prediction failed")
             return JSONResponse(
                 status_code=500,
