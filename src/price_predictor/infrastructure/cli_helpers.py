@@ -13,22 +13,15 @@ def add_dataclass_arg(
     dataclass_cls: type,
     field_name: str,
     help_text: str,
-    *,
-    cli_name: str | None = None,
-    type_override: typing.Callable | None = None,
 ) -> None:
     """Register an argparse option whose default is pulled from a dataclass field.
 
-    The CLI flag name defaults to ``--{field_name.replace('_', '-')}``; pass
-    ``cli_name`` to override (e.g. ``--set`` for ``set_code``). Boolean fields
-    become ``store_true`` flags and the dataclass default must be ``False``.
+    The CLI flag is ``--{field_name.replace('_', '-')}``. Boolean fields become
+    ``store_true`` flags and the dataclass default must be ``False``.
     """
     field = dataclass_cls.__dataclass_fields__[field_name]  # type: ignore[attr-defined]
     default = field_default(field)
-    cli_flag = (
-        cli_name if cli_name is not None
-        else f"--{field_name.replace('_', '-')}"
-    )
+    cli_flag = f"--{field_name.replace('_', '-')}"
 
     if field.type is bool or field.type == "bool":
         if default is not False:
@@ -41,7 +34,7 @@ def add_dataclass_arg(
         )
         return
 
-    arg_type = type_override or _infer_type(field.type)
+    arg_type = _infer_type(field.type)
     parser.add_argument(
         cli_flag,
         dest=field_name,
