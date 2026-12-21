@@ -17,7 +17,7 @@ from sealed.infrastructure.cli_encode_cards import run_encode_cards
 from sealed.infrastructure.cli_match_outcomes import run_match_outcomes
 from sealed.infrastructure.cli_playtest_scorer import run_playtest_scorer
 from sealed.infrastructure.cli_train_scorer import run_train_scorer
-from sealed.infrastructure.match_worker_connector import DEFAULT_SIDE_B_DECKS_WEIGHT
+from sealed.infrastructure.forge_workers import WorkerDecks
 
 #: Where the worker prerequisites check looks the JAR and ``java`` up.
 CONNECTOR_JAR = "price_predictor.infrastructure.forge_classpath.resolve_connector_jar"
@@ -83,7 +83,7 @@ class TestMatchOutcomesSideDecks:
         decks = _forwarded_decks()
         assert decks.side_a is None
         assert decks.side_b is None
-        assert decks.side_b_weight == DEFAULT_SIDE_B_DECKS_WEIGHT
+        assert decks.side_b_weight == WorkerDecks().side_b_weight
 
     def test_side_a_path_forwarded(self, tmp_path):
         side_a = tmp_path / "side-a.txt"

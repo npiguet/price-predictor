@@ -1,4 +1,5 @@
-"""The dropped-event counts every collecting supervisor prints when its run ends.
+"""The dropped-event counts the match workers leave beside their shards, and
+the table every collecting supervisor prints of them when its run ends.
 
 Shared by ``sealed match-outcomes`` and the ``effects`` collectors. Loads no
 torch.
@@ -12,7 +13,7 @@ from pathlib import Path
 #: The file each worker lifetime appends its games' dropped-event counts to,
 #: beside its shard: ``{run_id}.{worker}-{lifetime}`` then this. The JVM's
 #: ``DroppedEvents.SUFFIX``; a test pins the two.
-DROPPED_EVENTS_SUFFIX = ".dropped-events.tsv"
+_SUFFIX = ".dropped-events.tsv"
 
 
 def _count_line(line: str) -> tuple[tuple[str, str], int] | None:
@@ -40,7 +41,7 @@ def _lifetime_counts(path: Path) -> Counter[tuple[str, str]]:
     return counts
 
 
-def sum_dropped_events(records_dir: Path, run_id: str) -> tuple[Counter[tuple[str, str]], int]:
+def _sum_dropped_events(records_dir: Path, run_id: str) -> tuple[Counter[tuple[str, str]], int]:
     """The run's dropped-event counts summed over its worker lifetimes, and
     how many lifetimes' files they came from.
 
@@ -51,7 +52,7 @@ def sum_dropped_events(records_dir: Path, run_id: str) -> tuple[Counter[tuple[st
     partial line is; a terminated line that does not parse is skipped too.
     """
     counts: Counter[tuple[str, str]] = Counter()
-    files = sorted(Path(records_dir).glob(f"{run_id}.*{DROPPED_EVENTS_SUFFIX}"))
+    files = sorted(Path(records_dir).glob(f"{run_id}.*{_SUFFIX}"))
     for path in files:
         counts.update(_lifetime_counts(path))
     return counts, len(files)
@@ -83,7 +84,7 @@ def _table(counts: Counter[tuple[str, str]], lifetimes: int) -> str:
 def dropped_events_report(records_dir: Path, run_id: str) -> str:
     """The table a run under ``--count-dropped-events`` prints when it ends
     (FR-041): every (event type, engine phase) pair, most dropped first."""
-    counts, lifetimes = sum_dropped_events(records_dir, run_id)
+    counts, lifetimes = _sum_dropped_events(records_dir, run_id)
     if not counts:
         return (
             f"Dropped events: none counted over {lifetimes} worker lifetime"

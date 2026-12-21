@@ -25,8 +25,7 @@ from sealed.domain.round_robin_scheduling import row_major_pairings, split_evenl
 from sealed.infrastructure.card_files import ConvertedCardLocator
 from sealed.infrastructure.checkpoints import ScorerStore
 from sealed.infrastructure.corpus_files import read_pools
-from sealed.infrastructure.playtest_connector import PlaytestConnector
-from sealed.infrastructure.pool_connector import PoolConnector
+from sealed.infrastructure.forge_workers import PlaytestConnector
 
 
 @dataclass
@@ -156,7 +155,7 @@ class ScorerPlaytestUseCase:
         pools_path = work_dir / "pools"
         pools_path.mkdir(exist_ok=True)
         print(f"Generating pools from set: {set_code or 'one random sealed-legal set'}")
-        PoolConnector().generate(
+        PlaytestConnector().generate_pools(
             set_code, n_pools, pools_path, one_random_set=set_code is None,
         )
         pools = read_pools(pools_path / "pools.txt")

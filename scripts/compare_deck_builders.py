@@ -49,8 +49,7 @@ from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.card_files import ConvertedCardLocator
 from sealed.infrastructure.checkpoints import PickerStore, ScorerStore
 from sealed.infrastructure.corpus_files import read_pools
-from sealed.infrastructure.playtest_connector import PlaytestConnector
-from sealed.infrastructure.pool_connector import PoolConnector
+from sealed.infrastructure.forge_workers import PlaytestConnector
 
 
 def _log(msg: str) -> None:
@@ -94,7 +93,7 @@ def _load_pools(args: argparse.Namespace) -> tuple[Path, list[SealedPool]]:
     pools_dir = args.output_dir / "pools"
     pools_dir.mkdir(parents=True, exist_ok=True)
     _log(f"Generating {args.size} pools (set={args.set_code or 'random'})...")
-    PoolConnector().generate(args.set_code, args.size, pools_dir)
+    PlaytestConnector().generate_pools(args.set_code, args.size, pools_dir)
     pools_file = pools_dir / "pools.txt"
     return pools_file, read_pools(pools_file)
 

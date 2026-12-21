@@ -1,39 +1,16 @@
-"""MatchWorkerConnector: launches a Java MatchWorkerMain subprocess, as a
-:class:`WorkerLaunch` describes it."""
+"""What a MatchWorkerMain worker is started with: its decks, what it records,
+its stop protocol and its run, as :class:`WorkerLaunch` gathers them."""
 
 from __future__ import annotations
 
 import dataclasses
-import subprocess
 from collections.abc import Mapping
 from pathlib import Path
-from typing import IO
 
-from price_predictor.infrastructure.forge_classpath import build_forge_classpath
-from price_predictor.infrastructure.jvm_processes import JvmOptions, build_jvm_command
-from price_predictor.infrastructure.worker_stops import (
-    RECYCLE_SECONDS_PROPERTY,
-    STOP_FILE_PROPERTY,
-    graceful_popen_options,
-)
-
-# Default weight of the file-sampled side-B method relative to the 4 Forge
-# methods (combined weight 10). Single source of truth: the supervisor
-# default, the connector default, the CLI fallback, and the CLI help text
-# all reference this value.
-DEFAULT_SIDE_B_DECKS_WEIGHT = 4
-
-#: The worker's ``-Xmx``. 1200m is containment, not a memory budget. Forge
-#: misbehaves late in a JVM's life — runaway allocation, loops that do not
-#: terminate — and a small heap turns that into an early, cheap death that
-#: ForgeWorkerPool restarts, instead of one worker dragging the machine down
-#: hours into a run. The price is a handful of GC crashes per overnight run,
-#: which is accepted: a crashed worker costs the game it was playing (cut, no
-#: game-end marker) and nothing else. Raising it hides the pathology rather
-#: than containing it, and it is paired with the pool's recycle
-#: (ForgeWorkerPool._kill_oldest_worker, and with a stop file
-#: recycle_seconds) — the two are one measure, not two knobs.
-WORKER_XMX = "1200m"
+#: Default weight of the file-sampled side-B method relative to the 4 Forge
+#: methods (combined weight 10): ``WorkerDecks().side_b_weight``, which the
+#: supervisor, the CLI fallback and the CLI help text read.
+_DEFAULT_SIDE_B_DECKS_WEIGHT = 4
 
 
 @dataclasses.dataclass(frozen=True)
@@ -65,24 +42,9 @@ class WorkerDecks:
 
     side_a: Path | None = None
     side_b: Path | None = None
-    side_b_weight: int = DEFAULT_SIDE_B_DECKS_WEIGHT
+    side_b_weight: int = _DEFAULT_SIDE_B_DECKS_WEIGHT
     decks_only: bool = False
     exclude_cards: Path | None = None
-
-    def put_pool_rules(self, properties: dict[str, str]) -> None:
-        """Add the exclusion and the decks-only switch."""
-        if self.exclude_cards is not None:
-            properties["sealed.exclude.cards"] = str(self.exclude_cards)
-        if self.decks_only:
-            properties["sealed.decks.only"] = "true"
-
-    def put_sides(self, properties: dict[str, str]) -> None:
-        """Add the decks files of each side."""
-        if self.side_a is not None:
-            properties["side.a.decks.file"] = str(self.side_a)
-        if self.side_b is not None:
-            properties["side.b.decks.file"] = str(self.side_b)
-            properties["side.b.decks.weight"] = str(self.side_b_weight)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -122,22 +84,6 @@ class WorkerRecords:
     altered_card_scripts: Path | None = None
     allow_degraded: bool = False
 
-    def put_records(self, properties: dict[str, str]) -> None:
-        """Add the records directory, the slot and the caps."""
-        if self.directory is None:
-            return
-        properties["effect.records.dir"] = str(self.directory)
-        properties["effect.worker.index"] = str(self.worker_index)
-        if self.allow_degraded:
-            properties["worker.allow.degraded"] = "true"
-        for key, value in (self.collection_caps or {}).items():
-            properties[key] = str(value)
-
-    def put_altered_cards(self, properties: dict[str, str]) -> None:
-        """Add the altered-card scripts directory."""
-        if self.altered_card_scripts is not None:
-            properties["effect.altered.card.scripts"] = str(self.altered_card_scripts)
-
 
 @dataclasses.dataclass(frozen=True)
 class WorkerStopProtocol:
@@ -155,13 +101,6 @@ class WorkerStopProtocol:
 
     stop_file: Path | None = None
     recycle_seconds: int | None = None
-
-    def put(self, properties: dict[str, str]) -> None:
-        """Add the stop file and the recycle age."""
-        if self.stop_file is not None:
-            properties[STOP_FILE_PROPERTY] = str(self.stop_file)
-        if self.recycle_seconds is not None:
-            properties[RECYCLE_SECONDS_PROPERTY] = str(self.recycle_seconds)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -209,56 +148,3 @@ class WorkerLaunch:
                 "the worker needs an output file, effect records, or both; "
                 "with neither it would play matches and record nothing"
             )
-
-    def system_properties(self) -> dict[str, str]:
-        """The worker's ``-D`` properties, in the order the command passes
-        them (a collection cap that names a property set later is replaced
-        by it)."""
-        properties: dict[str, str] = {
-            "match.run.id": self.run_id,
-            "match.best.of": str(self.best_of),
-        }
-        if self.output_file is not None:
-            properties["output.file"] = str(self.output_file)
-        self.records.put_records(properties)
-        self.decks.put_pool_rules(properties)
-        if self.progress_file is not None:
-            properties["sealed.progress.file"] = str(self.progress_file)
-        self.records.put_altered_cards(properties)
-        self.stop.put(properties)
-        self.decks.put_sides(properties)
-        return properties
-
-
-class MatchWorkerConnector:
-    """Spawns a single Java MatchWorkerMain process.
-
-    The returned Popen handle can be waited on and terminated by the supervisor.
-    """
-
-    def start(
-        self, launch: WorkerLaunch, *, log_file: IO[bytes] | None = None,
-    ) -> subprocess.Popen:
-        """Spawn a MatchWorkerMain Java subprocess as ``launch`` describes
-        it and return its Popen handle. ``log_file``: an open binary file
-        for the worker's stdout and stderr; None discards them.
-
-        A worker under the stop protocol (a stop file) runs in a process
-        group of its own, so the console's Ctrl-C reaches the supervisor
-        alone, which asks it to stop at its game's end; one without keeps
-        the console's signal.
-
-        Raises:
-            ValueError: For a launch :meth:`WorkerLaunch.check` refuses.
-            FileNotFoundError: If the JAR is not found or java is not on PATH.
-        """
-        launch.check()
-        cmd = build_jvm_command(
-            main_class="com.pricepredictor.connector.MatchWorkerMain",
-            classpath=build_forge_classpath(),
-            options=JvmOptions(system_properties=launch.system_properties(), xmx=WORKER_XMX),
-        )
-        stdio = log_file if log_file is not None else subprocess.DEVNULL
-        group = (graceful_popen_options() if launch.stop.stop_file is not None
-                 else {"start_new_session": True})
-        return subprocess.Popen(cmd, stdout=stdio, stderr=stdio, **group)

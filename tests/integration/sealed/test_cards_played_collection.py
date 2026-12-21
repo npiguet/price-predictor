@@ -44,7 +44,7 @@ def _forge_available() -> bool:
 
 def _run_worker(output_file: Path, run_id: str, log_path: Path) -> None:
     """Start the worker and wait for ~2 matches (Bo3), capped at 3 minutes; then stop it."""
-    from sealed.infrastructure.match_worker_connector import MatchWorkerConnector, WorkerLaunch
+    from sealed.infrastructure.forge_workers import MatchWorkerConnector, WorkerLaunch
 
     connector = MatchWorkerConnector()
     with log_path.open("wb") as log:

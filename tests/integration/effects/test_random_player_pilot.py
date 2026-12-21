@@ -47,7 +47,7 @@ from effects.infrastructure.shard_io import ended_games, iter_shard_lines, iter_
 from price_predictor.infrastructure.forge_classpath import resolve_connector_jar
 from price_predictor.infrastructure.jvm_processes import kill_process_tree
 from price_predictor.infrastructure.worker_stops import STOPPED_LINE
-from sealed.infrastructure.match_worker_connector import (
+from sealed.infrastructure.forge_workers import (
     MatchWorkerConnector,
     WorkerDecks,
     WorkerLaunch,

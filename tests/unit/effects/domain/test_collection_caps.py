@@ -32,11 +32,11 @@ from effects.domain.collection_caps import (
 )
 from effects.domain.damage_step_keywords import KEYWORDS_BY_NAME
 from sealed.infrastructure.cli_match_outcomes import _effect_collection_caps
-from sealed.infrastructure.dropped_events import DROPPED_EVENTS_SUFFIX
 from sealed.infrastructure.effect_collection_flags import (
     add_cap_flags,
     announce_probe_state,
 )
+from sealed.infrastructure.forge_workers import dropped_events_report
 
 
 class TestTheProbeKeywordDefault:
@@ -184,11 +184,12 @@ class TestTheDroppedEventCount:
     @pytest.mark.skipif(
         not _JAVA_CAPS.exists(), reason="the connector source is not checked out"
     )
-    def test_the_counts_file_suffix_is_the_jvms(self):
+    def test_the_report_reads_the_counts_files_the_jvm_names(self, tmp_path):
         source = (_JAVA_CAPS.parent / "DroppedEvents.java").read_text(encoding="utf-8")
-        assert re.search(
-            r'static final String SUFFIX = "([^"]+)";', source
-        ).group(1) == DROPPED_EVENTS_SUFFIX
+        suffix = re.search(r'static final String SUFFIX = "([^"]+)";', source).group(1)
+        (tmp_path / f"run.0-aaa{suffix}").write_text("zone_change\tmain1\t2\n", encoding="utf-8")
+
+        assert "summed over 1 worker lifetime:" in dropped_events_report(tmp_path, "run")
 
 
 class TestDecisionSampling:

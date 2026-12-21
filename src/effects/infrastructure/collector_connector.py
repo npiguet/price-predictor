@@ -27,13 +27,13 @@ from price_predictor.infrastructure.run_manifest import annotate_run
 from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
 from price_predictor.infrastructure.worker_log_scan import WorkerLogReport
 from price_predictor.infrastructure.worker_stops import WorkerStops, WorkerStopSettings
-from sealed.infrastructure.dropped_events import dropped_events_report
-from sealed.infrastructure.match_worker_connector import (
+from sealed.infrastructure.forge_workers import (
     MatchWorkerConnector,
     WorkerDecks,
     WorkerLaunch,
     WorkerRecords,
     WorkerStopProtocol,
+    dropped_events_report,
 )
 
 logger = logging.getLogger(__name__)

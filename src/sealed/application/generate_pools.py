@@ -22,7 +22,7 @@ class GeneratePoolsUseCase:
                 worker selects a random sealed-legal set per pool.
             pool_count: Number of sealed pools to generate.
             pools_path: Directory where pools.txt will be written.
-            connector: PoolConnector (or compatible) instance, holding any
+            connector: PlaytestConnector (or compatible) instance, holding any
                 card names no booster may hold.
 
         Raises:
@@ -30,4 +30,4 @@ class GeneratePoolsUseCase:
             RuntimeError: If the connector subprocess fails.
         """
         pools_path.mkdir(parents=True, exist_ok=True)
-        connector.generate(set_code, pool_count, pools_path)
+        connector.generate_pools(set_code, pool_count, pools_path)

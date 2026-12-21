@@ -12,7 +12,7 @@ from sealed.application.generate_pools import GeneratePoolsUseCase
 
 def _mock_connector():
     connector = MagicMock()
-    connector.generate = MagicMock(return_value=0)
+    connector.generate_pools = MagicMock(return_value=None)
     return connector
 
 
@@ -35,13 +35,13 @@ def _run_cli_generate_pools(monkeypatch, tmp_path, argv):
         def __init__(self, exclude_cards=None):
             captured["exclude_cards"] = exclude_cards
 
-        def generate(self, set_code, pool_count, pools_path):
+        def generate_pools(self, set_code, pool_count, pools_path):
             captured["set_code"] = set_code
             captured["pools_path"] = pools_path
             return 0
 
     monkeypatch.setattr(
-        "sealed.infrastructure.pool_connector.PoolConnector",
+        "sealed.infrastructure.forge_workers.PlaytestConnector",
         FakeConnector,
     )
 
@@ -60,27 +60,27 @@ class TestGeneratePoolsDirectoryCreation:
         pools_path = tmp_path / "pools"
         pools_path.mkdir(parents=True)
         connector = _generate("RVR", 10, pools_path)
-        connector.generate.assert_called_once()
+        connector.generate_pools.assert_called_once()
 
 
 class TestGeneratePoolsConnectorArgs:
     def test_connector_called_with_correct_set_code(self, tmp_path):
         pools_path = tmp_path / "pools"
         connector = _generate("MH3", 5, pools_path)
-        connector.generate.assert_called_once()
-        args = connector.generate.call_args[0]
+        connector.generate_pools.assert_called_once()
+        args = connector.generate_pools.call_args[0]
         assert args[0] == "MH3"
 
     def test_connector_called_with_correct_pool_count(self, tmp_path):
         pools_path = tmp_path / "pools"
         connector = _generate("RVR", 42, pools_path)
-        args = connector.generate.call_args[0]
+        args = connector.generate_pools.call_args[0]
         assert args[1] == 42
 
     def test_connector_called_with_pools_path(self, tmp_path):
         pools_path = tmp_path / "pools"
         connector = _generate("RVR", 10, pools_path)
-        args = connector.generate.call_args[0]
+        args = connector.generate_pools.call_args[0]
         assert args[2] == pools_path
 
 
@@ -88,7 +88,7 @@ class TestGeneratePoolsErrorPropagation:
     def test_connector_error_propagates(self, tmp_path):
         pools_path = tmp_path / "pools"
         connector = _mock_connector()
-        connector.generate.side_effect = RuntimeError("JAR failed")
+        connector.generate_pools.side_effect = RuntimeError("JAR failed")
         use_case = GeneratePoolsUseCase()
         with pytest.raises(RuntimeError, match="JAR failed"):
             use_case.execute("RVR", 10, pools_path, connector)
@@ -98,8 +98,8 @@ class TestGeneratePoolsRandomSet:
     def test_set_code_none_passed_through_to_connector(self, tmp_path):
         pools_path = tmp_path / "pools"
         connector = _generate(None, 10, pools_path)
-        connector.generate.assert_called_once()
-        args = connector.generate.call_args[0]
+        connector.generate_pools.assert_called_once()
+        args = connector.generate_pools.call_args[0]
         assert args[0] is None
         assert args[1] == 10
         assert args[2] == pools_path

@@ -243,7 +243,7 @@ class TestGeneratePools:
 
     def test_no_set_asks_the_worker_for_one_random_set(self, tmp_path):
         with patch(
-            "sealed.application.playtest_scorer.PoolConnector.generate",
+            "sealed.application.playtest_scorer.PlaytestConnector.generate_pools",
             side_effect=self._fake_generate,
         ) as generate:
             pools = ScorerPlaytestUseCase()._generate_pools(2, tmp_path, None)
@@ -254,7 +254,7 @@ class TestGeneratePools:
 
     def test_a_named_set_reaches_the_worker_as_given(self, tmp_path):
         with patch(
-            "sealed.application.playtest_scorer.PoolConnector.generate",
+            "sealed.application.playtest_scorer.PlaytestConnector.generate_pools",
             side_effect=self._fake_generate,
         ) as generate:
             ScorerPlaytestUseCase()._generate_pools(1, tmp_path, "RVR")

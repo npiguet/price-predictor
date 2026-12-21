@@ -96,7 +96,6 @@ _ALLOWED: dict[str, set[str] | None] = {
         "positive_int", "non_negative_int",
     },
     "sealed.infrastructure.directed_fork_check": {"directed_fork_error"},
-    "sealed.infrastructure.dropped_events": {"dropped_events_report"},
     # The caps' one definition, which ``sealed`` reads too.
     "sealed.domain.collection_caps": {
         "DEFAULT_DIRECTED_FORK_PROBABILITY", "DEFAULT_DIRECTED_FORKS_PER_GAME",
@@ -107,10 +106,11 @@ _ALLOWED: dict[str, set[str] | None] = {
         "DEFAULT_ZONE_CANDIDATE_RATE", "DIRECTED_RULE_PROBABILITY_PREFIX",
         "CollectionCaps",
     },
-    # The connector and the launch its ``start`` takes, with its three parts.
-    "sealed.infrastructure.match_worker_connector": {
+    # The match worker's connector and the launch its ``start`` takes, with its
+    # three parts; the dropped-event table the collectors print.
+    "sealed.infrastructure.forge_workers": {
         "MatchWorkerConnector", "WorkerLaunch", "WorkerDecks", "WorkerRecords",
-        "WorkerStopProtocol",
+        "WorkerStopProtocol", "dropped_events_report",
     },
     "sealed.infrastructure.corpus_files": {"format_generated_deck"},
 }

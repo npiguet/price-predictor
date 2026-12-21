@@ -27,7 +27,7 @@ from effects.infrastructure.deck_file import write_deck_file
 from effects.infrastructure.one_shot_workers import write_altered_card_sidecars
 from effects.infrastructure.shard_io import read_records
 from price_predictor.infrastructure.jvm_processes import kill_process_tree
-from sealed.infrastructure.match_worker_connector import (
+from sealed.infrastructure.forge_workers import (
     MatchWorkerConnector,
     WorkerDecks,
     WorkerLaunch,

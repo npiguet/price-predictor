@@ -9,23 +9,31 @@ collectors.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from effects.domain.collection_caps import CollectionCaps
 from effects.infrastructure.collector_connector import CollectorRun, CollectorSupervisor
 from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions
-from sealed.infrastructure.dropped_events import (
-    DROPPED_EVENTS_SUFFIX,
-    dropped_events_report,
-    sum_dropped_events,
-)
+from sealed.infrastructure.forge_workers import dropped_events_report
 
 
 def _lifetime(directory: Path, run_id: str, shard: str, *lines: str) -> Path:
-    """One worker lifetime's counts file, as the JVM appends it."""
-    path = directory / f"{run_id}.{shard}{DROPPED_EVENTS_SUFFIX}"
+    """One worker lifetime's counts file, as the JVM appends it
+    (``DroppedEvents.SUFFIX``)."""
+    path = directory / f"{run_id}.{shard}.dropped-events.tsv"
     path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
     return path
+
+
+def sum_dropped_events(
+    directory: Path, run_id: str,
+) -> tuple[dict[tuple[str, str], int], int]:
+    """The counts and the lifetime count the run's report prints, read back."""
+    lines = dropped_events_report(directory, run_id).splitlines()
+    lifetimes = int(re.search(r"over (\d+) worker", lines[0]).group(1))
+    rows = (line.split() for line in lines[2:-1])
+    return {(event_type, phase): int(count) for event_type, phase, count in rows}, lifetimes
 
 
 class TestSummingAcrossWorkers:

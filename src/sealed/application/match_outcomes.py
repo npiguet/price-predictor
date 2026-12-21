@@ -27,13 +27,13 @@ from sealed.domain.collection_caps import (
     directed_rule_probability_properties,
 )
 from sealed.domain.directed_fork_needs import DirectedForkNeeds
-from sealed.infrastructure.dropped_events import dropped_events_report
-from sealed.infrastructure.match_worker_connector import (
+from sealed.infrastructure.forge_workers import (
     MatchWorkerConnector,
     WorkerDecks,
     WorkerLaunch,
     WorkerRecords,
     WorkerStopProtocol,
+    dropped_events_report,
 )
 
 #: Under the run directory: every worker log.

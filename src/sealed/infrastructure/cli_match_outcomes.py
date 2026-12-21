@@ -35,7 +35,7 @@ from sealed.infrastructure.effect_collection_flags import (
     random_player_error,
     worker_cap_properties,
 )
-from sealed.infrastructure.match_worker_connector import DEFAULT_SIDE_B_DECKS_WEIGHT, WorkerDecks
+from sealed.infrastructure.forge_workers import WorkerDecks
 
 
 def _build_match_outcomes_parser(subparsers) -> None:
@@ -105,7 +105,7 @@ def _add_side_deck_flags(match_parser: argparse.ArgumentParser) -> None:
         help=(
             "Weight of the file-sampled side-B build method relative to the 4 Forge"
             f" build methods (which carry weights 4:3:2:1, total 10). Default:"
-            f" {DEFAULT_SIDE_B_DECKS_WEIGHT}. Set higher to oversample"
+            f" {WorkerDecks().side_b_weight}. Set higher to oversample"
             " generated decks against Forge build methods (e.g. 8 for a gen3 run"
             " that needs strong gen1+gen2 representation on side B). Only"
             " meaningful when --side-b-decks is given; supplying it without"
@@ -301,7 +301,7 @@ def run_match_outcomes(args: argparse.Namespace) -> int:
     # --side-b-decks-weight uses argparse.SUPPRESS so the attribute is absent
     # from `args` when the user doesn't pass the flag. This lets us reject
     # "weight without --side-b-decks" while still supplying the runtime
-    # default (DEFAULT_SIDE_B_DECKS_WEIGHT) when only --side-b-decks is set.
+    # default (WorkerDecks().side_b_weight) when only --side-b-decks is set.
     explicit_side_b_weight = getattr(args, "side_b_decks_weight", None)
     if args.side_b_decks is None and explicit_side_b_weight is not None:
         print(
@@ -343,7 +343,7 @@ def _supervise_match_outcomes(
     side_b_decks_weight = (
         explicit_side_b_weight
         if explicit_side_b_weight is not None
-        else DEFAULT_SIDE_B_DECKS_WEIGHT
+        else WorkerDecks().side_b_weight
     )
     # Absent, the supervisor and its workers behave exactly as they do today:
     # no shard is opened and match-outcomes.txt and cards-played.txt keep their

@@ -656,7 +656,7 @@ class TestTheCapsReachTheJavaCommandLine:
             worker_count=1, effect_records=config.effect_records, run_id="run",
             caps=config.caps, stop=_QUICK_STOP,
         ))
-        with patch("sealed.infrastructure.match_worker_connector.build_forge_classpath",
+        with patch("price_predictor.infrastructure.forge_classpath.build_forge_classpath",
                    return_value="cp"), patch("subprocess.Popen") as popen:
             popen.return_value = MagicMock()
             supervisor.start_worker(0, tmp_path / "decks.txt")

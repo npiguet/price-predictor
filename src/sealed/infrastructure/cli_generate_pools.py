@@ -52,14 +52,14 @@ def _build_generate_pools_parser(subparsers) -> None:
 def run_generate_pools(args: argparse.Namespace) -> int:
     """Execute the generate-pools command."""
     from sealed.application.generate_pools import GeneratePoolsUseCase
-    from sealed.infrastructure.pool_connector import PoolConnector
+    from sealed.infrastructure.forge_workers import PlaytestConnector
 
     set_code = args.set_code
     pool_count = args.size
 
     pools_path = _pools_dir(args)
 
-    connector = PoolConnector(
+    connector = PlaytestConnector(
         exclude_cards=Path(args.exclude_cards) if args.exclude_cards else None,
     )
     use_case = GeneratePoolsUseCase()

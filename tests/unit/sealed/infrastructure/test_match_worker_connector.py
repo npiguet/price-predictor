@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from sealed.infrastructure.match_worker_connector import (
+from sealed.infrastructure.forge_workers import (
     MatchWorkerConnector,
     WorkerDecks,
     WorkerLaunch,
@@ -23,14 +23,29 @@ def _plain(output_file, best_of=BEST_OF) -> WorkerLaunch:
     return WorkerLaunch(output_file, run_id=RUN_ID, best_of=best_of)
 
 
+#: The Forge classpath a worker's command carries.
+CLASSPATH = "price_predictor.infrastructure.forge_classpath.build_forge_classpath"
+
+
 @pytest.fixture
 def stub_classpath():
-    """Stub build_forge_classpath at the consumer site."""
-    with patch(
-        "sealed.infrastructure.match_worker_connector.build_forge_classpath",
-        return_value="fake-classpath",
-    ):
+    """Stub the Forge classpath the worker's command carries."""
+    with patch(CLASSPATH, return_value="fake-classpath"):
         yield
+
+
+def _started_properties(launch: WorkerLaunch) -> dict[str, str]:
+    """The JVM system properties a ``MatchWorkerConnector`` starts ``launch`` with."""
+    with patch(
+        "price_predictor.infrastructure.jvm_processes.build_jvm_command",
+        return_value=["java"],
+    ) as build, patch(
+        CLASSPATH,
+        return_value="cp",
+    ), patch("subprocess.Popen"):
+        MatchWorkerConnector().start(launch=launch)
+
+    return build.call_args.kwargs["options"].system_properties
 
 
 class TestMatchWorkerConnectorCommandConstruction:
@@ -492,3 +507,29 @@ class TestEveryPropertyTheWorkerReadsIsOneTheLauncherWrites:
         assert written == java
         assert f"-Dsealed.exclude.cards={tmp_path / 'holdout.txt'}" in cmd
         assert f"-Deffect.altered.card.scripts={tmp_path / 'altered-cards'}" in cmd
+
+
+class TestDepletedCollection:
+    """`match-outcomes --exclude-cards` reaches the worker.
+
+    `generate-pools --exclude-cards` does not cover the collection path:
+    `MatchGenerator` opens its own pool per match rather than reading a pools
+    file, so without this flag a "depleted" collection run quietly plays
+    full-strength pools and every game it writes holds excluded cards.
+    """
+
+    def test_the_exclusion_reaches_the_match_worker(self, tmp_path):
+        listed = tmp_path / "holdout-cards.txt"
+        props = _started_properties(WorkerLaunch(
+            run_id="r", best_of=7, output_file=tmp_path / "out.txt",
+            decks=WorkerDecks(exclude_cards=listed),
+        ))
+
+        assert props["sealed.exclude.cards"] == str(listed)
+
+    def test_an_ordinary_run_sets_no_exclusion_property(self, tmp_path):
+        props = _started_properties(WorkerLaunch(
+            run_id="r", best_of=7, output_file=tmp_path / "out.txt",
+        ))
+
+        assert "sealed.exclude.cards" not in props
