@@ -35,15 +35,6 @@ public record CardFace(
         abilities = List.copyOf(abilities);
     }
 
-    /**
-     * A face whose colors are its mana cost's: what the face parser builds,
-     * the stated colors being added after ({@link StatedColors}).
-     */
-    public CardFace(String name, String manaCost, String types, String powerToughness,
-                    String loyalty, String defense, String text, List<Ability> abilities) {
-        this(name, manaCost, types, powerToughness, loyalty, defense, text, abilities, null);
-    }
-
     /** This face with its abilities replaced. */
     public CardFace withAbilities(List<Ability> replacement) {
         return new CardFace(name, manaCost, types, powerToughness, loyalty, defense,

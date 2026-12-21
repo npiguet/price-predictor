@@ -15,7 +15,7 @@ class CardFaceRenderingTest {
     void vanillaCreatureFormatsCorrectly() {
         CardFace card = new CardFace(
                 "grizzly bears", "{1}{G}", "creature bear",
-                "2/2", null, null, null, List.of());
+                "2/2", null, null, null, List.of(), null);
         String output = RenderedLine.join(card.renderLines(0));
         assertEquals("""
                 name: grizzly bears
@@ -30,7 +30,7 @@ class CardFaceRenderingTest {
                 "lightning bolt", "{R}", "instant",
                 null, null, null, null,
                 List.of(new TextAbility(AbilityType.SPELL,
-                        "CARDNAME deals 3 damage to any target.")));
+                        "CARDNAME deals 3 damage to any target.")), null);
         String output = RenderedLine.join(card.renderLines(0));
         assertFalse(output.contains("power toughness:"));
         assertFalse(output.contains("loyalty:"));
@@ -48,7 +48,7 @@ class CardFaceRenderingTest {
                         new TextAbility(AbilityType.STATIC, "flying"),
                         new TextAbility(AbilityType.ACTIVATED, "{T}: add {W}."),
                         new TextAbility(AbilityType.TRIGGERED, "when test card enters, draw a card.")
-                ));
+                ), null);
         String output = RenderedLine.join(card.renderLines(0));
         int staticPos = output.indexOf("static: flying");
         int actPos = output.indexOf("activated[1]: {T}: add {W}.");
@@ -62,7 +62,7 @@ class CardFaceRenderingTest {
         CardFace card = new CardFace(
                 "test card", "{G}", "creature", "1/1", null, null, null,
                 List.of(new TextAbility(AbilityType.ACTIVATED, "{T}: add {G}."),
-                        new TextAbility(AbilityType.ACTIVATED, "kicker {2}")));
+                        new TextAbility(AbilityType.ACTIVATED, "kicker {2}")), null);
         List<String> lines = card.renderLines(0).stream().map(RenderedLine::text).toList();
 
         assertTrue(lines.contains("activated[1]: {T}: add {G}."), lines.toString());
@@ -84,10 +84,10 @@ class CardFaceRenderingTest {
     void multiFaceCardWithLayout() {
         CardFace front = new CardFace(
                 "daring sleuth", "{1}{U}", "creature human rogue",
-                "2/1", null, null, null, List.of());
+                "2/1", null, null, null, List.of(), null);
         CardFace back = new CardFace(
                 "bearer of overwhelming truths", null, "creature human wizard",
-                "3/2", null, null, null, List.of());
+                "3/2", null, null, null, List.of(), null);
         MultiCard multi = MultiCard.multiFace("transform", List.of(front, back));
         String output = RenderedLine.join(multi.renderLines());
 
@@ -101,7 +101,7 @@ class CardFaceRenderingTest {
     void singleFaceCardNoLayoutLine() {
         CardFace card = new CardFace(
                 "grizzly bears", "{1}{G}", "creature bear",
-                "2/2", null, null, null, List.of());
+                "2/2", null, null, null, List.of(), null);
         MultiCard single = MultiCard.singleFace(card);
         String output = RenderedLine.join(single.renderLines());
         assertFalse(output.contains("layout:"));
@@ -112,7 +112,7 @@ class CardFaceRenderingTest {
         CardFace card = new CardFace(
                 "jace beleren", "{1}{U}{U}", "legendary planeswalker jace",
                 null, "3", null, null,
-                List.of(new TextAbility(AbilityType.PLANESWALKER, "[+2]: each player draws a card.")));
+                List.of(new TextAbility(AbilityType.PLANESWALKER, "[+2]: each player draws a card.")), null);
         String output = RenderedLine.join(card.renderLines(0));
         assertTrue(output.contains("loyalty: 3"));
         assertTrue(output.contains("planeswalker[1]: [+2]: each player draws a card."));

@@ -779,7 +779,8 @@ final class FaceParser {
         }
         if (text != null) text = AbilityDescription.lowerCase(text);
 
-        return new CardFace(name, manaCostStr, typeLine, pt, loyalty, defense, text, abilities);
+        // The colors are the mana cost's until StatedColors adds the stated ones.
+        return new CardFace(name, manaCostStr, typeLine, pt, loyalty, defense, text, abilities, null);
     }
 
     private static String formatTypeLine(ICardFace face) {
