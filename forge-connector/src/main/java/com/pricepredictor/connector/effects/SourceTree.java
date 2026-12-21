@@ -129,8 +129,12 @@ public enum SourceTree implements WireNamed {
      * card came from the tree never builds this at all.
      */
     public Optional<String> directoryOf(String stem) {
-        if (flat || stem == null || stem.isEmpty()) return Optional.empty();
+        if (flat || isEmpty(stem)) return Optional.empty();
         return Optional.ofNullable(exceptions(this).get(stem));
+    }
+
+    private static boolean isEmpty(String stem) {
+        return stem == null || stem.isEmpty();
     }
 
     /** Guarded by the class lock, which also keeps a tree from being walked twice. */

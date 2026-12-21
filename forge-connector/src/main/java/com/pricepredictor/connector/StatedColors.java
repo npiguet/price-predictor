@@ -83,12 +83,16 @@ final class StatedColors {
             Map<String, String> params =
                     FileSection.parseToMap(ability, FileSection.DOLLAR_SIGN_KV_SEPARATOR);
             String set = params.get(SET_COLOR);
-            if (set == null || set.equals(CHOSEN_COLOR) || !statesOwnColor(params)) {
-                continue;
+            if (setsNamedColors(set) && statesOwnColor(params)) {
+                return set.equals(ALL) ? ColorSet.WUBRG : ColorSet.fromNames(set.split(" & "));
             }
-            return set.equals(ALL) ? ColorSet.WUBRG : ColorSet.fromNames(set.split(" & "));
         }
         return source.getColor();
+    }
+
+    /** Whether a {@code SetColor$} value names its colors rather than leaving them to a choice. */
+    private static boolean setsNamedColors(String set) {
+        return set != null && !set.equals(CHOSEN_COLOR);
     }
 
     /**

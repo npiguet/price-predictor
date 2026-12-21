@@ -56,7 +56,7 @@ record ConditionsMet(String segment, boolean met) {
      *            ({@link PatchHooks#clauseRunName}), or null
      */
     static ConditionsMet of(SpellAbility clause, String run) {
-        if (clause == null || run == null || !isConditional(clause.getMapParams())) {
+        if (run == null || !isConditionalClause(clause)) {
             return null;
         }
         Boolean met = switch (run) {
@@ -72,6 +72,10 @@ record ConditionsMet(String segment, boolean met) {
             return null;
         }
         return new ConditionsMet(segment, met);
+    }
+
+    private static boolean isConditionalClause(SpellAbility clause) {
+        return clause != null && isConditional(clause.getMapParams());
     }
 
     static boolean isConditional(Map<String, String> params) {
