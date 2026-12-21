@@ -242,10 +242,22 @@ def _mode_features(pairs: dict[str, str], kind: str) -> dict[str, object]:
     }
 
 
-def _text_features(pairs: dict[str, str], api: str, script: str, text: str,
-                   ) -> dict[str, float | str]:
+@dataclass(frozen=True)
+class ScriptLine:
+    """One text's row of the table: its line's parsed script parameters, API
+    type, line kind and script, and the text it is encoded from."""
+
+    pairs: dict[str, str]
+    api: str
+    kind: str
+    script: str
+    text: str
+
+
+def _text_features(line: ScriptLine) -> dict[str, float | str]:
     """Duration, head and parameter-key presence of a line's script, and the
     length of the text it is encoded from."""
+    pairs, api, script, text = line.pairs, line.api, line.script, line.text
     return {
         "dur_eot": float("until end of turn" in text.lower()
                          or pairs.get("Duration") == "UntilEndOfTurn"),
@@ -262,24 +274,23 @@ def _text_features(pairs: dict[str, str], api: str, script: str, text: str,
     }
 
 
-def _script_features(pairs: dict[str, str], api: str, kind: str, script: str, text: str,
-                     ) -> dict:
+def _script_features(line: ScriptLine) -> dict:
     """One text's hand-parsed script features."""
+    pairs, api = line.pairs, line.api
     row: dict[str, object] = {}
     row.update(cost_features(pairs.get("Cost")))
     row["target"] = target_type(pairs)
     row.update(affected_features(pairs, api))
     row.update(count_amounts(pairs, api))
-    row.update(_mode_features(pairs, kind))
-    row.update(_text_features(pairs, api, script, text))
+    row.update(_mode_features(pairs, line.kind))
+    row.update(_text_features(line))
     return row
 
 
 def add_features(table: pd.DataFrame) -> pd.DataFrame:
     feats = [
-        _script_features(pairs, api, kind, script, text)
-        for pairs, api, kind, script, text in zip(
-            table.pairs, table.api, table.line_kind, table.script, table.text)
+        _script_features(ScriptLine(*fields))
+        for fields in zip(table.pairs, table.api, table.line_kind, table.script, table.text)
     ]
     feats = pd.DataFrame(feats, index=table.index)
     return pd.concat([table.drop(columns=["facts"]), _add_card_features(table, feats)], axis=1)
