@@ -12,6 +12,7 @@ from draft.infrastructure.cli_common import (
     _load_resumed_run,
     _require_trainer_paths,
 )
+from sealed.infrastructure.cli_resume import ResumableFlags
 
 # RL trainer resumable scalar flags (resolved CLI > resumed training_config >
 # dataclass default). learner_agents / critic_corpus / paths handled specially.
@@ -29,6 +30,8 @@ _RL_TRAIN_PATH_FIELDS = frozenset({
     "drafts_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
 })
 
+_RL_RESUMABLE_FLAGS = ResumableFlags(_RL_RESUMABLE_TRAIN_FLAGS, _RL_TRAIN_PATH_FIELDS)
+
 
 def _resolve_train_agent_rl_config(
     args: argparse.Namespace, resumed_training_config: dict | None,
@@ -39,9 +42,8 @@ def _resolve_train_agent_rl_config(
 
     resolved = resolve_resumable_args(
         args,
-        flag_names=_RL_RESUMABLE_TRAIN_FLAGS,
+        _RL_RESUMABLE_FLAGS,
         config_cls=TrainDraftAgentRLConfig,
-        path_fields=_RL_TRAIN_PATH_FIELDS,
         resumed_config=resumed_training_config,
     )
 

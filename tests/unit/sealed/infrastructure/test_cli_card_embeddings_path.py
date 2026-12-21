@@ -87,8 +87,8 @@ def test_a_resumed_trainer_keeps_the_embeddings_it_ran_on():
 
     args = cli.build_parser().parse_args(["train-scorer"])
     resolved = resolve_resumable_args(
-        args, flag_names=cli_train_scorer._RESUMABLE_FLAG_NAMES, config_cls=TrainScorerConfig,
-        path_fields=cli_train_scorer._PATH_FIELDS, resumed_config={"card_embeddings_path": _CACHE},
+        args, cli_train_scorer._RESUMABLE_FLAGS, config_cls=TrainScorerConfig,
+        resumed_config={"card_embeddings_path": _CACHE},
     )
     assert resolved["card_embeddings_path"] == Path(_CACHE)
     assert "card_embeddings_path" in cli_train_picker._RESUMABLE_PICKER_FLAG_NAMES

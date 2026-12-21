@@ -10,6 +10,7 @@ from pathlib import Path
 from sealed.infrastructure.cli_common import _add_card_embeddings_path, _missing_paths_error
 from sealed.infrastructure.cli_resume import (
     RESUMED_ENTRIES,
+    ResumableFlags,
     require_resumed_training_config,
     resolve_resumable_args,
 )
@@ -242,6 +243,8 @@ _PICKER_PATH_FIELDS: frozenset[str] = frozenset({
     "cards_path", "card_embeddings_path", "checkpoint_dir", "picker_checkpoint",
 })
 
+_RESUMABLE_PICKER_FLAGS = ResumableFlags(_RESUMABLE_PICKER_FLAG_NAMES, _PICKER_PATH_FIELDS)
+
 
 #: The path flags a fresh run must give: a resumed run inherits them from its checkpoint.
 _PICKER_REQUIRED_PATHS: tuple[str, ...] = (
@@ -379,9 +382,8 @@ def _resolve_picker_args(args: argparse.Namespace, resumed: _ResumedPicker) -> d
 
     return resolve_resumable_args(
         args,
-        flag_names=_RESUMABLE_PICKER_FLAG_NAMES,
+        _RESUMABLE_PICKER_FLAGS,
         config_cls=TrainPickerConfig,
-        path_fields=_PICKER_PATH_FIELDS,
         resumed_config=resumed.training_config,
     )
 

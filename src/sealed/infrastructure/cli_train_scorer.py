@@ -11,6 +11,7 @@ from sealed.application.train_scorer import TrainScorerConfig
 from sealed.infrastructure.cli_common import _add_card_embeddings_path, _missing_paths_error
 from sealed.infrastructure.cli_resume import (
     RESUMED_ENTRIES,
+    ResumableFlags,
     require_resumed_training_config,
     resolve_resumable_args,
 )
@@ -220,6 +221,9 @@ _PATH_FIELDS: frozenset[str] = frozenset({
     "outcomes_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
     "encoder_checkpoint", "scorer_checkpoint", "resume",
 })
+
+_RESUMABLE_FLAGS = ResumableFlags(_RESUMABLE_FLAG_NAMES, _PATH_FIELDS)
+
 #: The path flags a fresh run must give: a resumed run inherits them from its checkpoint.
 _SCORER_REQUIRED_PATHS: tuple[str, ...] = ("outcomes_path", "cards_path", "checkpoint_dir")
 
@@ -241,17 +245,24 @@ def _validate_scorer_exclusive_flags(args: argparse.Namespace) -> int | None:
         return 2
 
     if args.resume is not None or args.scorer_checkpoint is not None:
-        trigger = "--resume" if args.resume is not None else "--scorer-checkpoint"
-        for flag in _TRAIN_SCORER_ARCHITECTURE_FLAGS:
-            if getattr(args, flag) is not None:
-                print(
-                    f"Error: architecture flag --{flag.replace('_', '-')} "
-                    f"conflicts with {trigger}; architecture is "
-                    "inherited from the checkpoint's stored config. "
-                    "Omit the flag.",
-                    file=sys.stderr,
-                )
-                return 2
+        return _reject_architecture_flags(args)
+    return None
+
+
+def _reject_architecture_flags(args: argparse.Namespace) -> int | None:
+    """Exit code 2 when an architecture flag is given beside the checkpoint
+    the architecture comes from, else ``None``."""
+    trigger = "--resume" if args.resume is not None else "--scorer-checkpoint"
+    for flag in _TRAIN_SCORER_ARCHITECTURE_FLAGS:
+        if getattr(args, flag) is not None:
+            print(
+                f"Error: architecture flag --{flag.replace('_', '-')} "
+                f"conflicts with {trigger}; architecture is "
+                "inherited from the checkpoint's stored config. "
+                "Omit the flag.",
+                file=sys.stderr,
+            )
+            return 2
     return None
 
 
@@ -480,9 +491,8 @@ def run_train_scorer(args: argparse.Namespace) -> int:
 
     resolved = resolve_resumable_args(
         args,
-        flag_names=_RESUMABLE_FLAG_NAMES,
+        _RESUMABLE_FLAGS,
         config_cls=TrainScorerConfig,
-        path_fields=_PATH_FIELDS,
         resumed_config=resumed.training_config,
     )
 

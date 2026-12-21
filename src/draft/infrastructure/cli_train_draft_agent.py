@@ -12,6 +12,7 @@ from draft.infrastructure.cli_common import (
     _load_resumed_run,
     _require_trainer_paths,
 )
+from sealed.infrastructure.cli_resume import ResumableFlags
 
 # Architecture flags forbidden alongside --resume / --checkpoint (SC-006); they
 # register with default=None so "was it supplied?" is detectable.
@@ -37,6 +38,8 @@ _TRAIN_PATH_FIELDS = frozenset({
     "drafts_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
 })
 
+_RESUMABLE_FLAGS = ResumableFlags(_RESUMABLE_TRAIN_FLAGS, _TRAIN_PATH_FIELDS)
+
 
 def _resolve_train_agent_config(
     args: argparse.Namespace, resumed_training_config: dict | None,
@@ -47,9 +50,8 @@ def _resolve_train_agent_config(
 
     resolved = resolve_resumable_args(
         args,
-        flag_names=_RESUMABLE_TRAIN_FLAGS,
+        _RESUMABLE_FLAGS,
         config_cls=TrainDraftAgentConfig,
-        path_fields=_TRAIN_PATH_FIELDS,
         resumed_config=resumed_training_config,
     )
 
