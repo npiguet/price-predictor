@@ -241,26 +241,42 @@ def count_text_shard(
     ))
 
 
-def _count_fresh(
-    ledger: ShardLedger, records_dir: Path, how: ShardPass,
-    add: Callable[[Any], None],
-) -> int:
-    """``add`` the count of each shard under ``records_dir`` the ledger has
-    not read, warning of each damaged one; returns how many. Adding sums, so
-    the order shards finish in cannot matter."""
-    fresh = ledger.fresh(records_dir)
+class _FreshShardCounter(ShardLedger):
+    """A ledger counting each fresh shard once, through the converted trees'
+    sidecar ``roots``, leaving the ``excluded`` cards out, with a progress
+    line every ``progress_every`` shards."""
 
-    def take(part: ShardCoverage | TextShardCoverage) -> None:
-        add(part)
-        for message in part.damaged:
-            logger.warning("%s; its %d records before the damage are counted, and "
-                           "the shard is not read again", message, part.records)
+    def __init__(
+        self, roots: dict[str, Path] | None, progress_every: int, excluded: ExcludedCards,
+    ) -> None:
+        super().__init__()
+        self._roots = roots
+        self._excluded = excluded
+        self._progress_every = progress_every
+        #: Every card the shards of the last ``update`` showed.
+        self.seen: set[str] = set()
 
-    ledger.count(fresh, how, take)
-    return len(fresh)
+    def _count_fresh(
+        self, records_dir: Path, count: Callable[..., Any], workers: int | None,
+        add: Callable[[Any], None],
+    ) -> int:
+        """``add`` the ``count`` of each shard under ``records_dir`` this
+        ledger has not read, in ``workers`` processes, warning of each
+        damaged one; returns how many. Adding sums, so the order shards
+        finish in cannot matter."""
+        fresh = self.fresh(records_dir)
+
+        def take(part: ShardCoverage | TextShardCoverage) -> None:
+            add(part)
+            for message in part.damaged:
+                logger.warning("%s; its %d records before the damage are counted, and "
+                               "the shard is not read again", message, part.records)
+
+        self.count(fresh, ShardPass(count, workers, self._progress_every), take)
+        return len(fresh)
 
 
-class CoverageCounter(ShardLedger):
+class CoverageCounter(_FreshShardCounter):
     """Each card's qualifying records, each shard counted once across the run.
     ``CardCoverage.records`` is accumulated, so nothing else may overwrite it.
 
@@ -274,12 +290,7 @@ class CoverageCounter(ShardLedger):
         progress_every: int = PROGRESS_EVERY_SHARDS,
         excluded: ExcludedCards = ExcludedCards(),
     ) -> None:
-        super().__init__()
-        self._roots = dict(roots) if roots else None
-        self._excluded = excluded
-        self._progress_every = progress_every
-        #: Every card the shards of the last ``update`` showed.
-        self.seen: set[str] = set()
+        super().__init__(dict(roots) if roots else None, progress_every, excluded)
 
     def update(
         self,
@@ -298,12 +309,11 @@ class CoverageCounter(ShardLedger):
                 if card is not None:
                     card.records += records
 
-        how = ShardPass(partial(count_shard, roots=self._roots, excluded=self._excluded),
-                        workers, self._progress_every)
-        return _count_fresh(self, records_dir, how, add)
+        count = partial(count_shard, roots=self._roots, excluded=self._excluded)
+        return self._count_fresh(records_dir, count, workers, add)
 
 
-class TextCoverageCounter(ShardLedger):
+class TextCoverageCounter(_FreshShardCounter):
     """Each held-out text's games, each shard counted once across the run.
 
     A game credited to a held-out text that is no unit of the round, such as
@@ -316,13 +326,8 @@ class TextCoverageCounter(ShardLedger):
         progress_every: int = PROGRESS_EVERY_SHARDS,
         excluded: ExcludedCards = ExcludedCards(),
     ) -> None:
-        super().__init__()
-        self._roots = dict(roots)
+        super().__init__(dict(roots), progress_every, excluded)
         self._held_out = held_out
-        self._excluded = excluded
-        self._progress_every = progress_every
-        #: Every card the shards of the last ``update`` showed.
-        self.seen: set[str] = set()
 
     def update(
         self, coverage: Mapping[str, TextCoverage], records_dir: Path,
@@ -339,4 +344,4 @@ class TextCoverageCounter(ShardLedger):
 
         count = partial(count_text_shard, roots=self._roots, held_out=self._held_out,
                         excluded=self._excluded)
-        return _count_fresh(self, records_dir, ShardPass(count, workers, self._progress_every), add)
+        return self._count_fresh(records_dir, count, workers, add)
