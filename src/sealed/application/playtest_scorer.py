@@ -117,11 +117,9 @@ class ScorerPlaytestUseCase:
 
             pools = self._generate_pools(config.pools, work_dir, config.set_code)
 
-            a_decks, b_decks = build_deck_pairs(
-                model, pools, locator, playtest_connector,
-            )
-
-            self._dump_decks(work_dir, model, a_decks, b_decks, locator)
+            deck_pairs = build_deck_pairs(model, pools, locator, playtest_connector)
+            self._dump_decks(work_dir, model, deck_pairs, locator)
+            a_decks, b_decks = deck_pairs
 
             n = len(a_decks)
             print(f"Writing {n}² = {n * n} round-robin match pairings...")
@@ -171,10 +169,12 @@ class ScorerPlaytestUseCase:
         self,
         work_dir: Path,
         model: DeckScorer,
-        a_decks: list[list[str]],
-        b_decks: list[list[str]],
+        deck_pairs: tuple[list[list[str]], list[list[str]]],
         locator: ConvertedCardLocator,
     ) -> None:
+        """Write the scorer decks (A) and the forge-best decks (B), each deck
+        with its score, beside the matches."""
+        a_decks, b_decks = deck_pairs
         a_scores = score_decks(model, a_decks, locator)
         b_scores = score_decks(model, b_decks, locator)
         write_decks_file(work_dir / "decks-scorer.txt", a_decks, locator, a_scores)
