@@ -147,6 +147,12 @@ public final class TestCaps {
         return this;
     }
 
+    /** At most {@code max} records a game (FR-041a). */
+    public TestCaps maxRecordsPerGame(int max) {
+        maxRecordsPerGame = max;
+        return this;
+    }
+
     public CollectionCaps build() {
         return new CollectionCaps(manaCap, playabilityRate, zoneCandidateRate,
                 plainCandidateRate, interventions, probes,

@@ -29,11 +29,9 @@ class CollectionCapsTest {
         // Two-stage decision sampling (FR-033b): one candidate in a hundred
         // evaluated, one in ten thousand failing only zone written, one in a
         // thousand plain candidates.
-        assertEquals(0.01, defaults.playabilityRate());
-        assertEquals(0.0001, defaults.zoneCandidateRate());
-        assertEquals(0.001, defaults.plainCandidateRate());
-        assertEquals(2, defaults.interventionsPerGame());
-        assertEquals(2, defaults.probesPerGame());
+        assertEquals(List.of(0.01, 0.0001, 0.001), samplingRates(defaults));
+        // Two interventions and two probes a game.
+        assertEquals(List.of(2, 2), forksPerGame(defaults));
         // A worker started without the property probes what a supervisor's
         // default run sends: all eight damage-step keywords, in gate 2's order.
         assertEquals(List.of("first_strike", "double_strike", "deathtouch", "lifelink",
@@ -63,15 +61,16 @@ class CollectionCapsTest {
                 "effect.max.records.per.game", "12");
         properties.forEach(System::setProperty);
         try {
-            CollectionCaps caps = CollectionCaps.fromSystemProperties();
-            assertEquals(7, caps.manaCap());
-            assertEquals(0.5, caps.playabilityRate());
-            assertEquals(0.125, caps.zoneCandidateRate());
-            assertEquals(0.25, caps.plainCandidateRate());
-            assertEquals(3, caps.interventionsPerGame());
-            assertEquals(4, caps.probesPerGame());
-            assertEquals(List.of("wither", "infect"), caps.probeKeywords());
-            assertEquals(12, caps.maxRecordsPerGame());
+            assertEquals(TestCaps.caps()
+                            .manaCap(7)
+                            .playabilityRate(0.5)
+                            .candidateRates(new TestCaps.CandidateRates(0.125, 0.25))
+                            .interventions(3)
+                            .probes(4)
+                            .probeKeywords("wither", "infect")
+                            .maxRecordsPerGame(12)
+                            .build(),
+                    CollectionCaps.fromSystemProperties());
         } finally {
             properties.keySet().forEach(System::clearProperty);
         }
@@ -184,9 +183,7 @@ class CollectionCapsTest {
     @Test
     void theDirectedForkCapsAreReadFromSystemProperties() {
         CollectionCaps defaults = CollectionCaps.defaults();
-        assertEquals(List.of(), defaults.directedForkRules());
-        assertEquals(2, defaults.directedForksPerGame());
-        assertEquals(0.25, defaults.directedForkProbability());
+        assertEquals(List.of(List.of(), 2, 0.25), directedForks(defaults));
         assertFalse(defaults.directedForksEnabled());
         assertEquals(defaults, CollectionCaps.fromSystemProperties());
         Map<String, String> properties = Map.of(
@@ -196,9 +193,7 @@ class CollectionCapsTest {
         properties.forEach(System::setProperty);
         try {
             CollectionCaps caps = CollectionCaps.fromSystemProperties();
-            assertEquals(List.of("704.5f", "702.19b"), caps.directedForkRules());
-            assertEquals(3, caps.directedForksPerGame());
-            assertEquals(1.0, caps.directedForkProbability());
+            assertEquals(List.of(List.of("704.5f", "702.19b"), 3, 1.0), directedForks(caps));
             assertTrue(caps.directedForksEnabled());
         } finally {
             properties.keySet().forEach(System::clearProperty);
@@ -249,5 +244,21 @@ class CollectionCapsTest {
     void anEventBeforeAnyPhaseIsCountedUnderNone() {
         assertEquals(DroppedEvents.NO_PHASE, DroppedEvents.phaseOf(null));
         assertEquals("none", DroppedEvents.NO_PHASE);
+    }
+
+    /** The decision-sampling rates: playability, zone candidates, plain candidates. */
+    private static List<Double> samplingRates(CollectionCaps caps) {
+        return List.of(caps.playabilityRate(), caps.zoneCandidateRate(), caps.plainCandidateRate());
+    }
+
+    /** The interventions and the probes a game may take. */
+    private static List<Integer> forksPerGame(CollectionCaps caps) {
+        return List.of(caps.interventionsPerGame(), caps.probesPerGame());
+    }
+
+    /** The directed forks' rules, their number a game and their probability. */
+    private static List<Object> directedForks(CollectionCaps caps) {
+        return List.of(caps.directedForkRules(), caps.directedForksPerGame(),
+                caps.directedForkProbability());
     }
 }
