@@ -154,12 +154,20 @@ final class CastsUnderWay {
      */
     private Card pushedUnannounced(SpellAbility acting) {
         SpellAbility pushed = StackActions.topAbility(game.getStack());
-        if (acting != null && pushed != null && pushed.getHostCard() != null
-                && !announced.test(pushed.getId())
-                && (pushed == acting || pushed.getOriginalAbility() == acting)) {
-            return pushed.getHostCard();
+        if (acting == null || !hostedUnannounced(pushed)) {
+            return null;
         }
-        return null;
+        return isPushOf(pushed, acting) ? pushed.getHostCard() : null;
+    }
+
+    /** Whether {@code pushed} is an ability with a host whose cast is not yet announced. */
+    private boolean hostedUnannounced(SpellAbility pushed) {
+        return pushed != null && pushed.getHostCard() != null && !announced.test(pushed.getId());
+    }
+
+    /** Whether {@code pushed} is {@code acting} itself or an ability whose original it is. */
+    private static boolean isPushOf(SpellAbility pushed, SpellAbility acting) {
+        return pushed == acting || pushed.getOriginalAbility() == acting;
     }
 
     /** The card on its way, its arrival not yet published — the newest move — or null. */
@@ -167,7 +175,7 @@ final class CastsUnderWay {
         Set<Integer> held = heldHostIds();
         for (Card card : zone) {
             int id = card.getId();
-            if (!held.contains(id) && !abandoned.contains(id) && !arrived.contains(id)) {
+            if (unmarked(held, id) && !arrived.contains(id)) {
                 return card;
             }
         }
@@ -180,11 +188,16 @@ final class CastsUnderWay {
         List<Card> cards = new ArrayList<>();
         for (Card card : zone) {
             int id = card.getId();
-            if (!held.contains(id) && !abandoned.contains(id)) {
+            if (unmarked(held, id)) {
                 cards.add(card);
             }
         }
         return cards;
+    }
+
+    /** Whether no stack item holds the card {@code id} and no mark gives it up. */
+    private boolean unmarked(Set<Integer> held, int id) {
+        return !held.contains(id) && !abandoned.contains(id);
     }
 
     /** A card that has left the stack zone keeps no mark: back in it, it is a new attempt. */
