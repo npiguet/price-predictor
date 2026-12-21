@@ -153,41 +153,81 @@ def _fits(measured_run: MeasuredRun, ready: StepReady, step: int, memory: CudaMe
     return False
 
 
-def measure_steps(
-    measured_run: MeasuredRun, shards: list[Path], *, steps_per_shard: int, warmup: int,
-    memory: CudaMemory,
-) -> list[dict]:
+@dataclass(frozen=True)
+class ShardPlan:
+    """The shards to measure, the steps read from each, and how many of the
+    first steps are warm-up (they compile)."""
+
+    shards: list[Path]
+    steps_per_shard: int
+    warmup: int
+
+
+def _step_row(measured_run: MeasuredRun, ready: StepReady, step: int, memory: CudaMemory) -> dict:
+    """One step trained and measured: its drivers, estimate and peaks, and
+    whether it ran out of memory."""
+    before = memory.start_step()
+    fitted = _fits(measured_run, ready, step, memory)
+    allocated, reserved = memory.peaks()
+    size = StepSize.of(ready.prepared)
+    encoder = EncoderShape.of(measured_run.run.spec.config)
+    return {
+        "step": step, "records": int(ready.prepared.targets.mask.shape[0]),
+        **size.terms(), "estimate_gib": size.estimate(encoder),
+        "before_gib": before / GIB, "peak_allocated_gib": allocated / GIB,
+        "peak_reserved_gib": reserved / GIB, "out_of_memory": not fitted,
+    }
+
+
+def measure_steps(measured_run: MeasuredRun, plan: ShardPlan, memory: CudaMemory) -> list[dict]:
     """One row per step of each shard: its drivers, estimate and peaks, and
     whether it ran out of memory (its peak then the allocator's at the
     failure, short of what the step needs)."""
     rows = []
     preparer = measured_run.run.preparer
-    for position, shard in enumerate(shards, start=1):
-        task = ShardTask(shard=shard, epoch=1, position=position, budget=steps_per_shard,
+    for position, shard in enumerate(plan.shards, start=1):
+        task = ShardTask(shard=shard, epoch=1, position=position, budget=plan.steps_per_shard,
                          fields=measured_run.fields)
         started = time.perf_counter()
         pin = memory.device.type == "cuda"
-        for ready in preparer.shard_steps(task, load_shard(shard), pin=pin):
-            if not isinstance(ready, StepReady):
-                continue
-            before = memory.start_step()
-            fitted = _fits(measured_run, ready, len(rows), memory)
-            allocated, reserved = memory.peaks()
-            size = StepSize.of(ready.prepared)
-            encoder = EncoderShape.of(measured_run.run.spec.config)
-            rows.append({
-                "step": len(rows), "shard": shard.name, "warmup": len(rows) < warmup,
-                "records": int(ready.prepared.targets.mask.shape[0]),
-                **size.terms(), "estimate_gib": size.estimate(encoder),
-                "before_gib": before / GIB, "peak_allocated_gib": allocated / GIB,
-                "peak_reserved_gib": reserved / GIB, "out_of_memory": not fitted,
-            })
+        steps = preparer.shard_steps(task, load_shard(shard), pin=pin)
+        for ready in (ready for ready in steps if isinstance(ready, StepReady)):
+            row = _step_row(measured_run, ready, len(rows), memory)
+            rows.append({"step": row.pop("step"), "shard": shard.name,
+                         "warmup": len(rows) < plan.warmup, **row})
         memory.after_shard()
-        print(f"{shard.name}: {steps_per_shard} steps in {time.perf_counter() - started:.0f}s, "
+        print(f"{shard.name}: {plan.steps_per_shard} steps in "
+              f"{time.perf_counter() - started:.0f}s, "
               f"largest peak so far {max(r['peak_allocated_gib'] for r in rows):.2f} GiB, "
               f"{sum(r['out_of_memory'] for r in rows)} out of memory",
               flush=True)
     return rows
+
+
+def _line_fit(estimate: np.ndarray, peak: np.ndarray) -> dict:
+    """The least-squares line of ``peak`` against ``estimate``, its r² and
+    its largest residual."""
+    slope, intercept = np.polyfit(estimate, peak, 1)
+    residual = peak - (intercept + slope * estimate)
+    total = float(((peak - peak.mean()) ** 2).sum())
+    return {"intercept_gib": float(intercept), "slope": float(slope),
+            "r_squared": 1.0 - float((residual ** 2).sum()) / total if total else None,
+            "largest_residual_gib": float(residual.max())}
+
+
+def _per_driver_fit(kept: list[dict], peak: np.ndarray) -> dict:
+    """The least-squares fit of ``peak`` against each memory driver."""
+    names = list(StepSize.__dataclass_fields__)
+    terms = np.array([[row[name] for name in names] for row in kept], dtype=float)
+    coefficients, *_ = np.linalg.lstsq(
+        np.column_stack([np.ones(len(kept)), terms]), peak, rcond=None)
+    return {"intercept_gib": float(coefficients[0]),
+            "bytes_per_unit": {name: float(value) * GIB for name, value
+                               in zip(names, coefficients[1:])}}
+
+
+def _smallest(values: list[float]) -> float | None:
+    return min(values) if values else None
 
 
 def fit(rows: list[dict], *, cap_gib: float, target_share: float) -> dict:
@@ -200,30 +240,20 @@ def fit(rows: list[dict], *, cap_gib: float, target_share: float) -> dict:
     kept = [row for row in rows if not row["warmup"] and not row["out_of_memory"]]
     estimate = np.array([row["estimate_gib"] for row in kept])
     peak = np.array([row["peak_allocated_gib"] for row in kept])
-    slope, intercept = np.polyfit(estimate, peak, 1)
-    residual = peak - (intercept + slope * estimate)
-    total = float(((peak - peak.mean()) ** 2).sum())
+    line = _line_fit(estimate, peak)
     target = target_share * cap_gib
-    names = list(StepSize.__dataclass_fields__)
-    terms = np.array([[row[name] for name in names] for row in kept], dtype=float)
-    coefficients, *_ = np.linalg.lstsq(
-        np.column_stack([np.ones(len(kept)), terms]), peak, rcond=None)
-    margin = float(residual.max())
+    intercept, slope, margin = line["intercept_gib"], line["slope"], line["largest_residual_gib"]
     return {
         "steps": len(kept),
         "cap_gib": cap_gib,
         "target_share": target_share,
-        "line": {"intercept_gib": float(intercept), "slope": float(slope),
-                 "r_squared": 1.0 - float((residual ** 2).sum()) / total if total else None,
-                 "largest_residual_gib": margin},
-        "per_driver_fit": {"intercept_gib": float(coefficients[0]),
-                           "bytes_per_unit": {name: float(value) * GIB for name, value
-                                              in zip(names, coefficients[1:])}},
+        "line": line,
+        "per_driver_fit": _per_driver_fit(kept, peak),
         "largest_estimate_gib": float(estimate.max()),
         "largest_peak_allocated_gib": float(peak.max()),
         "largest_peak_reserved_gib": max(row["peak_reserved_gib"] for row in kept),
         "out_of_memory_steps": len(failed),
-        "smallest_out_of_memory_estimate_gib": min(failed) if failed else None,
+        "smallest_out_of_memory_estimate_gib": _smallest(failed),
         "halve_steps_over_gib": (target - intercept - margin) / slope,
         "halve_steps_over_gib_line_only": (target - intercept) / slope,
     }
@@ -291,8 +321,8 @@ def _run(args: argparse.Namespace) -> int:
         torch.cuda.set_per_process_memory_fraction(CUDA_MEMORY_FRACTION)
     memory = CudaMemory(device)
     measured_run = open_run(args, device)
-    rows = measure_steps(measured_run, list(args.shard), steps_per_shard=args.steps_per_shard,
-                         warmup=args.warmup, memory=memory)
+    rows = measure_steps(measured_run, ShardPlan(list(args.shard), args.steps_per_shard,
+                                                 args.warmup), memory)
     summary = with_split_share(fit(rows, cap_gib=memory.cap() / GIB,
                                    target_share=args.target_share), rows)
     write_outputs(args.output, rows, summary)

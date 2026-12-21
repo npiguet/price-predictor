@@ -49,26 +49,36 @@ def measured(corpus, records, tmp_path_factory):  # noqa: F811
     return msm.ready_to_measure(run, torch.device("cpu"))
 
 
+def _weights(measured):
+    return {name: value.detach().clone()
+            for name, value in measured.run.predictor.state_dict().items()}
+
+
+def _assert_estimates_match_drivers(rows, measured):
+    encoder = EncoderShape.of(measured.run.spec.config)
+    for row in rows:
+        terms = {name: row[name] for name in StepSize.__dataclass_fields__}
+        assert row["encoder_positions"] > 0
+        assert row["slots"] > 0
+        assert row["estimate_gib"] == pytest.approx(StepSize(**terms).estimate(encoder))
+
+
 def test_each_step_is_measured_and_trains_nothing(measured, corpus):  # noqa: F811
-    before = {name: value.detach().clone()
-              for name, value in measured.run.predictor.state_dict().items()}
+    before = _weights(measured)
     counters = _Counters()
-    rows = msm.measure_steps(measured, corpus.shards[:2], steps_per_shard=3, warmup=2,
-                             memory=counters)
+    rows = msm.measure_steps(measured, msm.ShardPlan(corpus.shards[:2], steps_per_shard=3,
+                                                     warmup=2), counters)
     assert [row["step"] for row in rows] == list(range(6))
     assert [row["warmup"] for row in rows] == [True, True, False, False, False, False]
     assert [row["shard"] for row in rows] == [corpus.shards[0].name] * 3 + [
         corpus.shards[1].name] * 3
     assert counters.shards == 2
     assert [row["peak_allocated_gib"] for row in rows] == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
-    assert all(row["before_gib"] == 0.5 for row in rows)
-    for row in rows:
-        terms = {name: row[name] for name in StepSize.__dataclass_fields__}
-        assert row["encoder_positions"] > 0 and row["slots"] > 0
-        assert row["estimate_gib"] == pytest.approx(
-            StepSize(**terms).estimate(EncoderShape.of(measured.run.spec.config)))
-    for name, value in measured.run.predictor.state_dict().items():
-        assert torch.equal(value, before[name]), name
+    assert [row["before_gib"] for row in rows] == [0.5] * 6
+    _assert_estimates_match_drivers(rows, measured)
+    after = _weights(measured)
+    assert list(after) == list(before)
+    assert [name for name in before if not torch.equal(after[name], before[name])] == []
 
 
 def _rows(estimates, peaks, warmup=0):
@@ -122,8 +132,8 @@ def test_a_step_out_of_memory_is_recorded_and_passed_over(measured, corpus, monk
 
     monkeypatch.setattr(msm, "_train", fails_second)
     counters = _Counters()
-    rows = msm.measure_steps(measured, corpus.shards[:1], steps_per_shard=3, warmup=0,
-                             memory=counters)
+    rows = msm.measure_steps(measured, msm.ShardPlan(corpus.shards[:1], steps_per_shard=3,
+                                                     warmup=0), counters)
     assert [row["out_of_memory"] for row in rows] == [False, True, False]
     assert counters.released
 
