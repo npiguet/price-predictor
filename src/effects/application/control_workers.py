@@ -163,11 +163,16 @@ class StratumWorkers:
             elif isinstance(message, _Failed):
                 raise message.exception()
             else:
-                for text, keys in message.truncated:
-                    self.truncations.note(text, keys)
-                with (directory / f"{message.stratum}.pickle").open("rb") as file:
-                    caches[message.stratum] = pickle.load(file)
+                caches[message.stratum] = self._received(message, directory)
         return caches
+
+    def _received(self, message: _Prepared, directory: Path) -> StratumCache:
+        """A worker's announced stratum: its truncated texts noted, its cache
+        read back from its file under ``directory``."""
+        for text, keys in message.truncated:
+            self.truncations.note(text, keys)
+        with (directory / f"{message.stratum}.pickle").open("rb") as file:
+            return pickle.load(file)
 
 
 def _entry_key(recipe: StepScoringRecipe, selection: SelectionSet, plan: StratumPlan) -> dict:
@@ -296,14 +301,21 @@ def _next_message(messages, processes: dict, caches: dict):
             return messages.get(timeout=POLL_SECONDS)
         except queue.Empty:
             pass
-        for stratum, process in processes.items():
-            if stratum not in caches and not process.is_alive():
-                try:
-                    return messages.get(timeout=LAST_MESSAGE_SECONDS)
-                except queue.Empty:
-                    raise RuntimeError(
-                        f"control-score worker for {stratum} died (exit code "
-                        f"{process.exitcode}) without its stratum") from None
+        dead = next(((stratum, process) for stratum, process in processes.items()
+                     if stratum not in caches and not process.is_alive()), None)
+        if dead is not None:
+            return _last_message(messages, *dead)
+
+
+def _last_message(messages, stratum: str, process):
+    """A dead worker's last message; raises when it died with its stratum
+    unsent."""
+    try:
+        return messages.get(timeout=LAST_MESSAGE_SECONDS)
+    except queue.Empty:
+        raise RuntimeError(
+            f"control-score worker for {stratum} died (exit code "
+            f"{process.exitcode}) without its stratum") from None
 
 
 def _prepare(job: _Job, messages) -> None:

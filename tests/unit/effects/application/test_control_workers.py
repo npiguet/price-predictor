@@ -6,6 +6,8 @@ from __future__ import annotations
 import logging
 import math
 import pickle
+from dataclasses import dataclass
+from pathlib import Path
 
 import pytest
 
@@ -49,20 +51,39 @@ def shards(records, tmp_path_factory):
 NO_GRIDS = HalfScope(components=(PROBES, RULE_TESTS, DEVIANCE))
 
 
-def _prepared(run, records, shards, *, workers: bool):
-    selection = _selection(records)
-    recipe = StepScoringRecipe(run.preparer.settings, tuple(run.fields.values()),
-                               RULE_OUTPUTS)
-    return ControlScorer.prepare(
-        FrozenSelection(selection, dict.fromkeys(STRATA, stratum_reader(shards))),
-        recipe.source(run.preparer), ControlFlags("hard", 0.3, 0.0), NO_GRIDS,
-        workers=StratumWorkers(recipe, run.preparer.truncations) if workers else None)
+@dataclass(frozen=True)
+class _Scene:
+    """The fixture run and records, and the records as two shards."""
+
+    run: object
+    records: object
+    shards: tuple[Path, Path]
+
+    def recipe(self) -> StepScoringRecipe:
+        return StepScoringRecipe(self.run.preparer.settings,
+                                 tuple(self.run.fields.values()), RULE_OUTPUTS)
+
+    def prepared(self, workers: StratumWorkers | None) -> ControlScorer:
+        """The control score prepared from the two shards, in process when
+        ``workers`` is None."""
+        readers = dict.fromkeys(STRATA, stratum_reader(self.shards))
+        return ControlScorer.prepare(
+            FrozenSelection(_selection(self.records), readers, workers),
+            self.recipe().source(self.run.preparer), ControlFlags("hard", 0.3, 0.0),
+            NO_GRIDS)
+
+    def workers(self, cache: Path | None = None) -> StratumWorkers:
+        return StratumWorkers(self.recipe(), self.run.preparer.truncations, cache=cache)
 
 
 @pytest.fixture(scope="module")
-def both(run, records, shards):
-    return (_prepared(run, records, shards, workers=False),
-            _prepared(run, records, shards, workers=True))
+def scene(run, records, shards):
+    return _Scene(run, records, shards)
+
+
+@pytest.fixture(scope="module")
+def both(scene):
+    return scene.prepared(None), scene.prepared(scene.workers())
 
 
 class TestStratumWorkers:
@@ -83,10 +104,9 @@ class TestStratumWorkers:
                 assert math.isfinite(value)
                 assert math.isclose(got[component], value, rel_tol=1e-9), component
 
-    def test_a_workers_log_reaches_the_training_process(self, run, records, shards,
-                                                         caplog):
+    def test_a_workers_log_reaches_the_training_process(self, scene, caplog):
         with caplog.at_level(logging.INFO):
-            _prepared(run, records, shards, workers=True)
+            scene.prepared(scene.workers())
         for stratum in STRATA:
             assert any(f"Control score, {stratum} selection: reading 2 shard(s)" in m
                        for m in caplog.messages)
@@ -131,11 +151,11 @@ def test_a_stratum_that_cannot_be_sent_raises_its_own_error(run, records):
     recipe = StepScoringRecipe(run.preparer.settings, tuple(run.fields.values()),
                                RULE_OUTPUTS)
     unsendable = dict.fromkeys(STRATA, lambda: [list(records)])
+    workers = StratumWorkers(recipe, run.preparer.truncations)
     with pytest.raises(pickle.PicklingError):
         ControlScorer.prepare(
-            FrozenSelection(_selection(records), unsendable), recipe.source(run.preparer),
-            ControlFlags("hard", 0.3, 0.0), NO_GRIDS,
-            workers=StratumWorkers(recipe, run.preparer.truncations))
+            FrozenSelection(_selection(records), unsendable, workers),
+            recipe.source(run.preparer), ControlFlags("hard", 0.3, 0.0), NO_GRIDS)
 
 
 @pytest.mark.parametrize("name", sorted(READOUTS))
@@ -158,35 +178,26 @@ def test_every_probe_readout_pickles_and_reads_alike(name):
 class TestTheKeptControlScore:
     """``--control-score-cache``: a start that matches a kept entry loads it."""
 
-    def _prepared(self, run, records, shards, cache, recipe=None):
-        recipe = recipe or StepScoringRecipe(run.preparer.settings, tuple(run.fields.values()),
-                                             RULE_OUTPUTS)
-        return ControlScorer.prepare(
-            FrozenSelection(_selection(records), dict.fromkeys(STRATA, stratum_reader(shards))),
-            recipe.source(run.preparer), ControlFlags("hard", 0.3, 0.0), NO_GRIDS,
-            workers=StratumWorkers(recipe, run.preparer.truncations, cache=cache))
-
-    def test_a_second_start_loads_what_the_first_kept(self, run, records, shards, tmp_path,
-                                                      caplog, both):
+    def test_a_second_start_loads_what_the_first_kept(self, scene, tmp_path, caplog, both):
         with caplog.at_level(logging.INFO):
-            self._prepared(run, records, shards, tmp_path)
+            scene.prepared(scene.workers(tmp_path))
             caplog.clear()
-            loaded = self._prepared(run, records, shards, tmp_path)
+            loaded = scene.prepared(scene.workers(tmp_path))
         assert any("loaded from" in m for m in caplog.messages)
         assert not any("side by side" in m for m in caplog.messages)
         assert loaded.describe() == both[0].describe()
         assert loaded.host_bytes() == both[0].host_bytes()
 
     def test_a_new_preparation_version_prepares_it_again_and_drops_the_old(
-            self, run, records, shards, tmp_path, caplog, monkeypatch):
+            self, scene, tmp_path, caplog, monkeypatch):
         from effects.application import control_workers
 
-        self._prepared(run, records, shards, tmp_path)
+        scene.prepared(scene.workers(tmp_path))
         (old,) = (p for p in tmp_path.iterdir() if p.is_dir())
         monkeypatch.setattr(control_workers, "PREPARATION_VERSION",
                             control_workers.PREPARATION_VERSION + 1)
         with caplog.at_level(logging.INFO):
-            self._prepared(run, records, shards, tmp_path)
+            scene.prepared(scene.workers(tmp_path))
         assert any("side by side" in m for m in caplog.messages)
         (new,) = (p for p in tmp_path.iterdir() if p.is_dir())
         assert new != old
@@ -233,27 +244,50 @@ PREPARED_FINGERPRINTS = {
 
 def _tensor_fingerprint(value, digest) -> None:
     """Every tensor in ``value`` fed to ``digest``, in a fixed walk order."""
-    import dataclasses
+    leaf = _leaf_bytes(value)
+    if leaf is not None:
+        for chunk in leaf:
+            digest.update(chunk)
+        return
+    for child in _children(value):
+        _tensor_fingerprint(child, digest)
 
+
+def _leaf_bytes(value) -> list[bytes] | None:
+    """A tensor's shape, type and bytes, or an array's bytes; None for
+    anything else."""
     import numpy as np
     import torch
 
     if isinstance(value, torch.Tensor):
-        digest.update(str((tuple(value.shape), value.dtype)).encode())
-        digest.update(value.detach().cpu().contiguous().view(torch.uint8).numpy().tobytes())
-    elif isinstance(value, np.ndarray):
-        digest.update(np.ascontiguousarray(value).tobytes())
-    elif dataclasses.is_dataclass(value) and not isinstance(value, type):
-        for field in dataclasses.fields(value):
-            _tensor_fingerprint(getattr(value, field.name), digest)
-    elif isinstance(value, dict):
-        for key in sorted(value, key=str):
-            _tensor_fingerprint(value[key], digest)
-    elif isinstance(value, (list, tuple)):
-        for item in value:
-            _tensor_fingerprint(item, digest)
-    elif hasattr(value, "__dict__") and not callable(value):
-        _tensor_fingerprint(vars(value), digest)
+        return [str((tuple(value.shape), value.dtype)).encode(),
+                value.detach().cpu().contiguous().view(torch.uint8).numpy().tobytes()]
+    if isinstance(value, np.ndarray):
+        return [np.ascontiguousarray(value).tobytes()]
+    return None
+
+
+def _field_values(value) -> list:
+    """A dataclass instance's field values, in field order."""
+    import dataclasses
+
+    return [getattr(value, field.name) for field in dataclasses.fields(value)]
+
+
+def _children(value) -> list:
+    """What the walk visits inside ``value``, in order; nothing for a leaf
+    that holds no tensor."""
+    import dataclasses
+
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return _field_values(value)
+    if isinstance(value, dict):
+        return [value[key] for key in sorted(value, key=str)]
+    if isinstance(value, (list, tuple)):
+        return list(value)
+    if hasattr(value, "__dict__") and not callable(value):
+        return [vars(value)]
+    return []
 
 
 def test_the_preparation_version_is_bumped_with_what_it_prepares(both):

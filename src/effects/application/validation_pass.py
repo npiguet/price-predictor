@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, Protocol
 
@@ -78,14 +78,16 @@ class HostSteps:
     the epochs hand it the one list the corpus was read into.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, size: int, device: torch.device) -> None:
+        #: Records per scoring step, and the device the steps are staged for.
+        self.size = size
+        self.device = device
         self._preparer: object = None
         self._fields: tuple[FieldSpec, ...] | None = None
         self._held: list[tuple[list, list[DeviceStep]]] = []
 
     def steps(
-        self, records: list, preparer, fields: tuple[FieldSpec, ...], size: int,
-        device: torch.device,
+        self, records: list, preparer, fields: tuple[FieldSpec, ...],
     ) -> list[DeviceStep]:
         """``records`` as host-half scoring steps of ``size`` records each,
         staged for ``device`` (:func:`staged_for`)."""
@@ -94,8 +96,8 @@ class HostSteps:
         for held, steps in self._held:
             if held is records:
                 return steps
-        steps = [staged_for(step, device)
-                 for step in scoring_steps(records, preparer, fields, size)]
+        steps = [staged_for(step, self.device)
+                 for step in scoring_steps(records, preparer, fields, self.size)]
         self._held.append((records, steps))
         return steps
 
@@ -293,7 +295,7 @@ class Validator:
         self.losses = losses
         self.floor = FloorCache()
         #: The samples' host halves for the field set last scored.
-        self._host = HostSteps()
+        self._host = HostSteps(self.batch_size, device)
         #: The control score's cache; :meth:`prepare` builds it.
         self.scorer: ControlScorer | None = None
 
@@ -320,10 +322,9 @@ class Validator:
                                   cache=self.config.control_score_cache)
                    if self.config.prefetch_workers > 0 else None)
         self.scorer = ControlScorer.prepare(
-            selection, recipe.source(run.preparer),
+            replace(selection, workers=workers), recipe.source(run.preparer),
             ControlFlags(self.config.rule_mask, self.config.stratum_weight,
                          self.config.deviance_floor),
-            workers=workers,
         )
 
     def control(self, run: RunContext, fields: tuple[FieldSpec, ...]) -> ControlScore:
@@ -383,7 +384,7 @@ class Validator:
         """
         if not records:
             return float("nan")
-        prepared = self._host.steps(records, run.preparer, fields, self.batch_size, self.device)
+        prepared = self._host.steps(records, run.preparer, fields)
         scoring = StepScoring(
             RecordForward(run.encoder, run.predictor, run.scoring), self.losses, self.device,
         )

@@ -250,14 +250,27 @@ class ControlScore:
 @dataclass(frozen=True)
 class FrozenSelection:
     """What a training run's control score is built from: the corpus's
-    frozen selection set, and a reader of each validation stratum it halves."""
+    frozen selection set, a reader of each validation stratum it halves and,
+    where the run prepares its strata side by side, the ``workers`` that
+    prepare each in a process of its own (None prepares them in process)."""
 
     selection: SelectionSet
     strata: Mapping[str, StratumReader]
+    workers: StratumWorkers | None = None
 
     @property
     def digest(self) -> str:
         return self.selection.digest
+
+    def prepared(self, plan: StratumPlan) -> dict[str, StratumCache]:
+        """Each stratum's cache under ``plan``: in process, or through
+        ``workers``, which build the same source."""
+        selection = self.selection
+        if self.workers is None:
+            return {stratum: prepare_stratum(selection, stratum, self.strata[stratum], plan)
+                    for stratum in sorted(selection.halves)}
+        return self.workers.prepare(
+            selection, {stratum: self.strata[stratum] for stratum in selection.halves}, plan)
 
 
 @dataclass(frozen=True)
@@ -289,12 +302,11 @@ class ControlScorer:
 
     @classmethod
     def prepare(cls, frozen: FrozenSelection, source: ScoringSource, flags: ControlFlags,
-                scope: HalfScope = HalfScope(), *,
-                workers: StratumWorkers | None = None) -> ControlScorer:
+                scope: HalfScope = HalfScope()) -> ControlScorer:
         """Read each stratum's ``scope.half`` once, through ``source``, and
         prepare every item's host half (research E2): in process, or each
-        stratum in a process of its own through ``workers``, which build the
-        same source.
+        stratum in a process of its own through ``frozen.workers``, which
+        build the same source.
 
         ``scope.half`` is the selection half for a training run, which never
         reads the reporting half; ``scope.components`` narrows what is
@@ -305,15 +317,7 @@ class ControlScorer:
         wanted = tuple(name for name in COMPONENTS if name in set(scope.components))
         plan = StratumPlan(source, union, flags.mask or "hard",
                            HalfScope(str(scope.half), wanted, scope.strict))
-        selection = frozen.selection
-        if workers is None:
-            strata = {stratum: prepare_stratum(selection, stratum, frozen.strata[stratum], plan)
-                      for stratum in sorted(selection.halves)}
-        else:
-            strata = workers.prepare(
-                selection, {stratum: frozen.strata[stratum] for stratum in selection.halves},
-                plan)
-        scorer = cls(strata, stratum_weight=flags.stratum_weight,
+        scorer = cls(frozen.prepared(plan), stratum_weight=flags.stratum_weight,
                      deviance_floor=flags.deviance_floor, strict=scope.strict)
         logger.info("Control score (%s half): %s, %.1f MB on the host.", scope.half,
                     scorer.describe(), scorer.host_bytes() / 2**20)
