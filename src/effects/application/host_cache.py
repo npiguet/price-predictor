@@ -450,6 +450,40 @@ class _Raised(NamedTuple):
     error: BaseException
 
 
+#: What :class:`_DrawnAhead` offers after its last item.
+_END = object()
+
+
+class _DrawnAhead:
+    """The thread side of :func:`drawn_ahead`: draws ``items`` into ``held``
+    until they end or ``stop`` is set."""
+
+    def __init__(self, items: Iterable, depth: int) -> None:
+        self.items = items
+        self.held: queue.Queue = queue.Queue(maxsize=depth)
+        self.stop = threading.Event()
+
+    def offer(self, item) -> bool:
+        """``item`` queued once there is room; False once stopped first."""
+        while not self.stop.is_set():
+            try:
+                self.held.put(item, timeout=0.1)
+                return True
+            except queue.Full:
+                continue
+        return False
+
+    def draw(self) -> None:
+        try:
+            for item in self.items:
+                if not self.offer(item):
+                    return
+        except BaseException as error:  # noqa: BLE001 - raised again in the caller
+            self.offer(_Raised(error))
+            return
+        self.offer(_END)
+
+
 def drawn_ahead(items: Iterable[T], depth: int = 2) -> Iterator[T]:
     """``items``, in order, drawn by a thread up to ``depth`` ahead: the host
     unpacks and pins the next chunks while the caller issues the current
@@ -457,35 +491,14 @@ def drawn_ahead(items: Iterable[T], depth: int = 2) -> Iterator[T]:
     torch runs without the interpreter lock. An exception drawing an item is
     raised where the caller would have received it; a caller that stops
     early stops the thread."""
-    held: queue.Queue = queue.Queue(maxsize=depth)
-    stop, end = threading.Event(), object()
-
-    def offer(item) -> bool:
-        while not stop.is_set():
-            try:
-                held.put(item, timeout=0.1)
-                return True
-            except queue.Full:
-                continue
-        return False
-
-    def draw() -> None:
-        try:
-            for item in items:
-                if not offer(item):
-                    return
-        except BaseException as error:  # noqa: BLE001 - raised again in the caller
-            offer(_Raised(error))
-            return
-        offer(end)
-
-    thread = threading.Thread(target=draw, name="drawn-ahead", daemon=True)
+    ahead = _DrawnAhead(items, depth)
+    thread = threading.Thread(target=ahead.draw, name="drawn-ahead", daemon=True)
     thread.start()
     try:
-        while (item := held.get()) is not end:
+        while (item := ahead.held.get()) is not _END:
             if isinstance(item, _Raised):
                 raise item.error
             yield item
     finally:
-        stop.set()
+        ahead.stop.set()
         thread.join()

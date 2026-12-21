@@ -257,15 +257,13 @@ class StepPreparer:
 
     def prepare_training_step(
         self, records: Sequence[EffectRecord], *, fields: tuple[FieldSpec, ...],
-        rng: random.Random, pin: bool = False, halve_steps_over_gib: float | None = None,
+        rng: random.Random, halve_steps_over_gib: float | None = None,
     ) -> TrainingStep:
         """One training step's host half over its planned ``records``.
 
         The step is drawn whole, and a step of two rows or more whose memory
         estimate exceeds ``halve_steps_over_gib`` is then cut into pieces
-        (``step_split``), so no draw depends on the threshold. ``pin`` is for
-        the training process only: page-locked memory does not survive a trip
-        between processes.
+        (``step_split``), so no draw depends on the threshold.
         """
         batcher = self.training_batcher(rng)
         records = list(records)
@@ -277,11 +275,8 @@ class StepPreparer:
         drawn = self._drawn(rows.with_copies(copies), fields, batcher)
         prepared = whole = self._whole(drawn)
         estimate = StepSize.of(whole).estimate(EncoderShape.of(self.config))
-        if (halve_steps_over_gib is not None and estimate > halve_steps_over_gib
-                and len(drawn.rows.records) > 1):
+        if _exceeds(estimate, halve_steps_over_gib) and len(drawn.rows.records) > 1:
             prepared = split_step(drawn, batcher, self.head_builder.api)
-        if pin:
-            prepared.pin()
         return TrainingStep(prepared, len(copies), estimate)
 
     def prepare_scoring_step(
@@ -377,10 +372,14 @@ class StepPreparer:
             planned = next(batches)
             buckets, families = plan.shares(planned.records)
             step, copies, estimate = self.prepare_training_step(
-                planned.records, fields=task.fields, pin=pin,
+                planned.records, fields=task.fields,
                 halve_steps_over_gib=task.halve_steps_over_gib,
                 rng=step_rng(self.seed, task.epoch, task.position, index),
             )
+            if pin:
+                # The training process's alone: page-locked memory does not
+                # survive a trip between processes.
+                step.pin()
             if copies:
                 families[COUNTERFACTUAL_FAMILY] += copies
             yield StepReady(step, dict(buckets), dict(families), estimate)
@@ -406,6 +405,12 @@ class StepPreparer:
         unresolved = dict(self.sidecars.join_gaps().unresolved - before)
         truncated, self.truncated = tuple(self.truncated), []
         yield ShardClosed(unresolved=unresolved, truncated=truncated)
+
+
+def _exceeds(estimate: float, threshold: float | None) -> bool:
+    """Whether a step's memory ``estimate`` exceeds ``--halve-steps-over-gib``;
+    None exceeds nothing."""
+    return threshold is not None and estimate > threshold
 
 
 def scoring_step(

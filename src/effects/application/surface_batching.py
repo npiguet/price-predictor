@@ -168,8 +168,7 @@ class Materializer:
         encoded in the same passes: the batch, and the copy's token outputs
         at its masked positions."""
         matrix, masked_hidden = encode_with_copy(
-            encoder, prepared.staged.encoder_inputs, masked.inputs, masked.positions,
-            self.device)
+            encoder, prepared.staged.encoder_inputs, masked, self.device)
         return self._assembled(prepared, matrix, step), masked_hidden
 
     def _assembled(self, prepared: PreparedBatch, matrix, step: int | None) -> Materialized:

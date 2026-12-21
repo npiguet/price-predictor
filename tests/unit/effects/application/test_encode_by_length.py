@@ -14,6 +14,7 @@ import torch
 
 from effects.application import text_staging
 from effects.application.line_preparation import EncodedLine, collate_lines
+from effects.application.mlm_masking import MaskedTokens
 from effects.application.text_staging import encode_by_length
 from effects.domain.ability_encoder import AbilityEncoder, AbilityEncoderConfig, EncoderInputs
 
@@ -113,6 +114,12 @@ def _masked_copy(inputs: dict, seed: int = 5) -> dict:
     return copy
 
 
+def _mlm(copy: dict, positions: torch.Tensor) -> MaskedTokens:
+    """``copy`` masked at ``positions``; the targets, which encoding never
+    reads, are the copy's own ids there."""
+    return MaskedTokens(copy, positions, copy["token_ids"].flatten()[positions])
+
+
 def _positions(inputs: dict, share: float = 1.0, seed: int = 7) -> torch.Tensor:
     """Flat indices of a ``share`` of ``inputs``' real tokens, as the MLM
     pass's masked positions."""
@@ -127,7 +134,7 @@ def test_a_copy_shares_the_passes_and_reads_as_two_passes_would(encoder, small_c
     inputs = collate_lines(_lines(_LENGTHS), _PAD)
     copy = _masked_copy(inputs)
     vectors, copy_tokens = text_staging.encode_with_copy(
-        encoder, inputs, copy, _positions(inputs), torch.device("cpu"))
+        encoder, inputs, _mlm(copy, _positions(inputs)), torch.device("cpu"))
     whole, _ = encoder(EncoderInputs(**inputs))
     _, copy_whole = encoder(EncoderInputs(**copy))
     torch.testing.assert_close(vectors, whole, rtol=1e-5, atol=1e-5)
@@ -143,7 +150,7 @@ def test_the_copy_s_outputs_come_back_at_the_positions_asked_for(encoder, small_
     shuffle = torch.randperm(positions.numel(), generator=torch.Generator().manual_seed(2))
     positions = positions[shuffle]
     _, copy_tokens = text_staging.encode_with_copy(
-        encoder, inputs, copy, positions, torch.device("cpu"))
+        encoder, inputs, _mlm(copy, positions), torch.device("cpu"))
     _, copy_whole = encoder(EncoderInputs(**copy))
     expected = copy_whole.reshape(-1, copy_whole.shape[-1]).index_select(0, positions)
     torch.testing.assert_close(copy_tokens, expected, rtol=1e-5, atol=1e-5)
@@ -166,7 +173,7 @@ def test_a_shared_pass_trains_as_the_two_passes_did(encoder, small_chunks):
     encoder.zero_grad()
 
     loss(*text_staging.encode_with_copy(
-        encoder, inputs, copy, _positions(inputs), torch.device("cpu"))).backward()
+        encoder, inputs, _mlm(copy, _positions(inputs)), torch.device("cpu"))).backward()
     for name, grad in expected.items():
         # Summation order differs between the passes, so float32 noise scales
         # with the gradient's own size.
@@ -185,7 +192,7 @@ def test_a_copy_of_the_first_rows_alone_reads_as_its_own_pass(encoder, small_chu
     copy = {key: value[:first] for key, value in _masked_copy(inputs).items()}
     positions = _positions(copy, share=0.5)
     vectors, copy_tokens = text_staging.encode_with_copy(
-        encoder, inputs, copy, positions, torch.device("cpu"))
+        encoder, inputs, _mlm(copy, positions), torch.device("cpu"))
     whole, _ = encoder(EncoderInputs(**inputs))
     _, copy_whole = encoder(EncoderInputs(**copy))
     torch.testing.assert_close(vectors, whole, rtol=1e-5, atol=1e-5)

@@ -69,49 +69,74 @@ def split_step(drawn: DrawnStep, batcher: SurfaceBatcher, api: ApiTargetBuilder)
     lines again and draws nothing."""
     count = len(drawn.rows.records)
     half = -(-count // PIECES)
-    scored = _Scored()
+    splitter = _Splitter(drawn, batcher, api)
     return SplitStep(tuple(
-        _piece(drawn, slice(start, min(start + half, count)), batcher, api, scored)
+        splitter.piece(slice(start, min(start + half, count)))
         for start in range(0, count, half)
     ))
 
 
-def _piece(
-    drawn: DrawnStep, rows: slice, batcher: SurfaceBatcher, api: ApiTargetBuilder,
-    scored: _Scored,
-) -> Piece:
-    """One piece: the step's ``rows``, the texts its surfaces read, and the
-    text-head targets of the texts and lines no earlier piece scores."""
-    records = drawn.rows.records[rows]
-    weights = drawn.rows.weights[rows]
-    surfaces = drawn.batch.surfaces[rows]
-    whole = drawn.batch.staged.rows
-    found = batcher.batch_lines(records)
-    texts = sorted(found.texts, key=whole.__getitem__)
-    owned = [text for text in texts if text not in scored.texts]
-    order = owned + [text for text in texts if text in scored.texts]
-    lines = [line for line in found.value_lines() if line not in scored.lines]
-    scored.texts.update(owned)
-    scored.lines.update(lines)
+@dataclass
+class _Splitter:
+    """Cuts pieces out of ``drawn``, in order, through the step's own
+    ``batcher`` and ``api`` builder; ``scored`` is what earlier pieces
+    score."""
 
-    pick = torch.tensor([whole[text] for text in order], dtype=torch.long)
-    staged = _staged(drawn.batch.staged, order, pick)
-    targets = entity_target_tensors(surfaces, drawn.rows.targets[rows], drawn.fields, weights)
-    heads = shipped_head_targets(records, weights)
-    heads.update(_text_heads(drawn, staged, owned, lines, api))
-    return Piece(DeviceStep(
-        batch=PreparedBatch(
-            texts={}, staged=staged, surfaces=[],
-            inputs=_inputs(surfaces, pick, len(whole), batcher),
-        ),
-        fields=drawn.fields, targets=targets, heads=heads,
-        loss_plan=EntityLossPlan.of(targets, drawn.fields),
-    ), PieceShare(
-            records=len(records) / len(drawn.rows.records),
-            texts=len(owned) / max(len(whole), 1),
-            value_lines=len(lines) / max(len(drawn.batch.value_lines), 1),
-    ))
+    drawn: DrawnStep
+    batcher: SurfaceBatcher
+    api: ApiTargetBuilder
+    scored: _Scored = field(default_factory=_Scored)
 
+    def piece(self, rows: slice) -> Piece:
+        """One piece: the step's ``rows``, the texts its surfaces read, and the
+        text-head targets of the texts and lines no earlier piece scores."""
+        drawn, scored = self.drawn, self.scored
+        records = drawn.rows.records[rows]
+        weights = drawn.rows.weights[rows]
+        surfaces = drawn.batch.surfaces[rows]
+        whole = drawn.batch.staged.rows
+        found = self.batcher.batch_lines(records)
+        texts = sorted(found.texts, key=whole.__getitem__)
+        owned = [text for text in texts if text not in scored.texts]
+        order = owned + [text for text in texts if text in scored.texts]
+        lines = [line for line in found.value_lines() if line not in scored.lines]
+        scored.texts.update(owned)
+        scored.lines.update(lines)
+
+        pick = torch.tensor([whole[text] for text in order], dtype=torch.long)
+        staged = _staged(drawn.batch.staged, order, pick)
+        targets = entity_target_tensors(surfaces, drawn.rows.targets[rows], drawn.fields, weights)
+        heads = shipped_head_targets(records, weights)
+        heads.update(self._text_heads(staged, owned, lines))
+        return Piece(DeviceStep(
+            batch=PreparedBatch(
+                texts={}, staged=staged, surfaces=[],
+                inputs=_inputs(surfaces, pick, len(whole), self.batcher),
+            ),
+            fields=drawn.fields, targets=targets, heads=heads,
+            loss_plan=EntityLossPlan.of(targets, drawn.fields),
+        ), PieceShare(
+                records=len(records) / len(drawn.rows.records),
+                texts=len(owned) / max(len(whole), 1),
+                value_lines=len(lines) / max(len(drawn.batch.value_lines), 1),
+        ))
+
+    def _text_heads(
+        self, staged: StagedTexts, owned: list[str], lines: Sequence[ValueLine],
+    ) -> HeadTargets:
+        """The text heads' targets the piece scores: its ``owned`` texts (its
+        matrix's first rows) and its value ``lines``, under the heads the
+        whole step has targets for."""
+        drawn = self.drawn
+        heads = HeadTargets()
+        if Head.VALUE in drawn.heads and lines:
+            heads[Head.VALUE] = value_batch(lines, staged.rows)
+        if Head.API in drawn.heads and owned:
+            heads[Head.API] = self.api.batch(owned, drawn.batch.texts)
+        copy = _mlm_copy(drawn, staged, owned)
+        if copy is not None:
+            heads[Head.MLM] = copy
+        return heads
 
 def _staged(whole: StagedTexts, order: list[str], pick: torch.Tensor) -> StagedTexts:
     """The piece's texts in ``order``, cut out of the step's staged texts at
@@ -152,28 +177,17 @@ def _inputs(surfaces: list, pick: torch.Tensor, texts: int, batcher: SurfaceBatc
     return apply_masks(inputs, spec.masks)
 
 
-def _text_heads(
-    drawn: DrawnStep, staged: StagedTexts, owned: list[str], lines: Sequence[ValueLine],
-    api: ApiTargetBuilder,
-) -> HeadTargets:
-    """The text heads' targets the piece scores: its ``owned`` texts (its
-    matrix's first rows) and its value ``lines``, under the heads the whole
-    step has targets for."""
-    heads = HeadTargets()
-    if Head.VALUE in drawn.heads and lines:
-        heads[Head.VALUE] = value_batch(lines, staged.rows)
-    if Head.API in drawn.heads and owned:
-        heads[Head.API] = api.batch(owned, drawn.batch.texts)
+def _mlm_copy(drawn: DrawnStep, staged: StagedTexts, owned: list[str]) -> MaskedTokens | None:
+    """The step's MLM copy at the piece's ``owned`` texts, as wide as its
+    ``staged`` inputs; None where the step has none, the piece owns no text or
+    the copy masks none of them."""
     masked = drawn.heads.get(Head.MLM)
-    if masked is not None and owned:
-        copy = _masked_rows(
-            masked, torch.tensor([drawn.batch.staged.rows[text] for text in owned]),
-            width=staged.encoder_inputs["attention_mask"].shape[1],
-        )
-        if copy is not None:
-            heads[Head.MLM] = copy
-    return heads
-
+    if masked is None or not owned:
+        return None
+    return _masked_rows(
+        masked, torch.tensor([drawn.batch.staged.rows[text] for text in owned]),
+        width=staged.encoder_inputs["attention_mask"].shape[1],
+    )
 
 def _masked_rows(masked: MaskedTokens, rows: torch.Tensor, *, width: int) -> MaskedTokens | None:
     """The step's MLM copy at its ``rows``, in that order and as wide as the

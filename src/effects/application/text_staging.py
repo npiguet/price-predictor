@@ -21,6 +21,7 @@ from effects.application.line_preparation import (
     collate_lines,
     prepare_line,
 )
+from effects.application.mlm_masking import MaskedTokens
 from effects.domain.ability_encoder import AbilityEncoder, EncoderInputs
 from effects.domain.ability_tokenizer import (
     INFERENCE_KEYWORD_EXPAND_P,
@@ -137,15 +138,15 @@ def _in_groups(
 
 
 def encode_with_copy(
-    encoder: AbilityEncoder, inputs: dict[str, torch.Tensor],
-    copy: dict[str, torch.Tensor], positions: torch.Tensor, device,
+    encoder: AbilityEncoder, inputs: dict[str, torch.Tensor], masked: MaskedTokens,
+    device,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """``encoder`` over a batch's ``inputs`` and a ``copy`` of their first
-    rows, as wide (the MLM pass's, some tokens masked; a whole step's copies
-    every row, a split step's piece the rows whose texts it scores), each
-    length-sorted group of texts in one pass with its copies: the texts'
-    vectors in row order, and the copy's token outputs at ``positions`` (flat
-    indices into the copy's ``(rows, width)``, real tokens only).
+    """``encoder`` over a batch's ``inputs`` and the ``masked`` copy of their
+    first rows, as wide (the MLM pass's, some tokens masked; a whole step's
+    copies every row, a split step's piece the rows whose texts it scores),
+    each length-sorted group of texts in one pass with its copies: the texts'
+    vectors in row order, and the copy's token outputs at its ``positions``
+    (flat indices into the copy's ``(rows, width)``, real tokens only).
 
     One pass where two passes would do the same work: a pass costs the host
     the same whatever its size, and the GPU waits on the host. The positions
@@ -153,6 +154,7 @@ def encode_with_copy(
     padded to the batch's width, every group's backward copied that whole
     tensor's gradient.
     """
+    copy, positions = masked.inputs, masked.positions
     mask = inputs["attention_mask"]
     chunks = _length_chunks(mask)
     rows = _device_rows(chunks, device)

@@ -130,12 +130,15 @@ def summed_parts(parts: Sequence[LossParts]) -> LossParts:
     if not held:
         return LossParts()
     names = tuple(dict.fromkeys(name for part in held for name in part.names))
-    rows = [{name: row for row, name in enumerate(part.names)} for part in held]
-    return LossParts(names, torch.stack([
-        reduce(operator.add, (part.values[index[name]] for part, index in zip(held, rows)
-                              if name in index))
-        for name in names
-    ]))
+    indexed = [(part, {name: row for row, name in enumerate(part.names)}) for part in held]
+    return LossParts(names, torch.stack([_summed_by_name(indexed, name) for name in names]))
+
+
+def _summed_by_name(indexed: list[tuple[LossParts, dict[str, int]]], name: str) -> torch.Tensor:
+    """``name``'s value summed over every part holding it, in part order;
+    each part comes with its row of each name."""
+    return reduce(operator.add, (part.values[index[name]] for part, index in indexed
+                                 if name in index))
 
 
 @dataclass(frozen=True)
