@@ -89,18 +89,24 @@ def end_tree(owner: subprocess.Popen) -> None:
     process while a handle to it is open. A tree kill reaches a grandchild
     whose PID the test never learned, or learned and could not own."""
     if owner.poll() is None:
-        if os.name == "nt":
-            subprocess.run(
-                ["taskkill", "/F", "/T", "/PID", str(owner.pid)],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
-            )
-        else:
-            try:
-                os.killpg(os.getpgid(owner.pid), 9)
-            except (ProcessLookupError, PermissionError):
-                pass
+        _kill_tree(owner.pid)
     owner.kill()
     owner.wait()
+
+
+def _kill_tree(pid: int) -> None:
+    """Kill the process ``pid`` and every process it started (its process group
+    off Windows)."""
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(pid)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+        )
+        return
+    try:
+        os.killpg(os.getpgid(pid), 9)
+    except (ProcessLookupError, PermissionError):
+        pass
 
 
 def wait_for_file(path: Path, owner: subprocess.Popen, *, seconds: float = 30) -> str:
