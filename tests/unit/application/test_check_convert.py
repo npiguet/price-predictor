@@ -12,28 +12,101 @@ from price_predictor.application.check_convert import (
 )
 
 
+def _forge_script(name: str, types: str, oracle: str, *headers: str) -> str:
+    """A Forge card script: its name, any further header lines, its types and Oracle text."""
+    return "\n".join([f"Name:{name}", *headers, f"Types:{types}", f"Oracle:{oracle}"]) + "\n"
+
+
+def _converted_card(name: str, types: str, *lines: str) -> str:
+    """A converted card: its name and types header lines, then the given lines."""
+    return "\n".join([f"name: {name}", f"types: {types}", *lines]) + "\n"
+
+
+# Cards whose converted text says what their Oracle text says, with the floor
+# their similarity must clear.
+_MATCHING_CARDS = [
+    pytest.param(
+        _forge_script(
+            "Laboratory Maniac", "Creature Human Wizard",
+            "If you would draw a card while your library has no cards "
+            "in it, you win the game instead.",
+            "ManaCost:2 U",
+        ),
+        _converted_card(
+            "laboratory maniac", "creature human wizard",
+            "mana cost: {2}{U}",
+            "power toughness: 2/2",
+            "replacement: if you would draw a card while your library has "
+            "no cards in it, you win the game instead.",
+        ),
+        0.8,
+        id="matching_card",
+    ),
+    pytest.param(
+        _forge_script(
+            "Test Creature", "Creature",
+            "Trample (This creature can deal excess combat damage "
+            "to the player it's attacking.)",
+        ),
+        _converted_card("test creature", "creature", "keyword: trample"),
+        0.8,
+        id="reminder_text_stripped_from_oracle",
+    ),
+    pytest.param(
+        _forge_script(
+            "Labyrinth Champion", "Creature Human Warrior",
+            "Heroic \u2014 Whenever you cast a spell that targets "
+            "Labyrinth Champion, Labyrinth Champion deals 2 damage to any target.",
+        ),
+        _converted_card(
+            "labyrinth champion", "creature human warrior",
+            "triggered: heroic \u2014 whenever you cast a spell that targets "
+            "CARDNAME, CARDNAME deals 2 damage to any target.",
+        ),
+        0.8,
+        id="cardname_replacement_in_oracle",
+    ),
+    # Converted has abilities in reverse order
+    pytest.param(
+        _forge_script("Test Card", "Creature", "Flying\\nVigilance"),
+        _converted_card("test card", "creature", "keyword: vigilance", "keyword: flying"),
+        0.9,
+        id="order_independent_comparison",
+    ),
+    # Oracle text that is all reminder text still has Oracle: the land's mana ability.
+    pytest.param(
+        _forge_script("Forest", "Basic Land Forest", "({T}: Add {G}.)", "ManaCost:no cost"),
+        _converted_card("forest", "basic land forest", "activated[1]: {T}: add {G}"),
+        0.7,
+        id="land_intrinsic_mana_included",
+    ),
+    pytest.param(
+        _forge_script("Bayou", "Land Swamp Forest", "({T}: Add {B} or {G}.)", "ManaCost:no cost"),
+        _converted_card("bayou", "land swamp forest", "activated[1]: {T}: add {B} or {G}"),
+        0.7,
+        id="dual_land_intrinsic_mana",
+    ),
+    pytest.param(
+        _forge_script(
+            "Test Flyer", "Creature",
+            "Flying (This creature can deal excess combat damage.)\\n"
+            "Trample (It can trample.)",
+        ),
+        _converted_card("test flyer", "creature", "keyword: flying", "keyword: trample"),
+        0.9,
+        id="reminder_text_stripped_from_oracle_lines",
+    ),
+]
+
+
 class TestCheckCard:
     """Tests for check_card()."""
 
-    def test_high_similarity_for_matching_card(self):
-        forge = (
-            "Name:Laboratory Maniac\n"
-            "ManaCost:2 U\n"
-            "Types:Creature Human Wizard\n"
-            "PT:2/2\n"
-            "Oracle:If you would draw a card while your library has no cards "
-            "in it, you win the game instead.\n"
-        )
-        converted = (
-            "name: laboratory maniac\n"
-            "mana cost: {2}{U}\n"
-            "types: creature human wizard\n"
-            "power toughness: 2/2\n"
-            "replacement: if you would draw a card while your library has "
-            "no cards in it, you win the game instead.\n"
-        )
+    @pytest.mark.parametrize("forge,converted,floor", _MATCHING_CARDS)
+    def test_matching_card_scores_high(self, forge, converted, floor):
         result = check_card(converted, forge)
-        assert result.similarity > 0.8
+        assert result.similarity > floor
+        assert result.has_oracle
         assert not result.duplicate_lines
         assert not result.empty_lines
 
@@ -54,19 +127,9 @@ class TestCheckCard:
         assert result.similarity < 0.5
 
     def test_detects_duplicate_lines(self):
-        forge = (
-            "Name:Test Card\n"
-            "Types:Creature\n"
-            "Oracle:Flying\n"
-        )
-        converted = (
-            "name: test card\n"
-            "types: creature\n"
-            "keyword: flying\n"
-            "keyword: flying\n"
-        )
-        result = check_card(converted, forge)
-        assert len(result.duplicate_lines) == 1
+        forge = _forge_script("Test Card", "Creature", "Flying")
+        converted = _converted_card("test card", "creature", "keyword: flying", "keyword: flying")
+        assert len(check_card(converted, forge).duplicate_lines) == 1
 
     def test_no_oracle_text_passes(self):
         forge = (
@@ -99,100 +162,6 @@ class TestCheckCard:
         result = check_card(converted, forge)
         assert result.similarity == 0.0
         assert result.converted_lines == 0
-
-    def test_reminder_text_stripped_from_oracle(self):
-        forge = (
-            "Name:Test Creature\n"
-            "Types:Creature\n"
-            "Oracle:Trample (This creature can deal excess combat damage "
-            "to the player it's attacking.)\n"
-        )
-        converted = (
-            "name: test creature\n"
-            "types: creature\n"
-            "keyword: trample\n"
-        )
-        result = check_card(converted, forge)
-        assert result.similarity > 0.8
-
-    def test_cardname_replacement_in_oracle(self):
-        forge = (
-            "Name:Labyrinth Champion\n"
-            "Types:Creature Human Warrior\n"
-            "Oracle:Heroic \u2014 Whenever you cast a spell that targets "
-            "Labyrinth Champion, Labyrinth Champion deals 2 damage to any target.\n"
-        )
-        converted = (
-            "name: labyrinth champion\n"
-            "types: creature human warrior\n"
-            "triggered: heroic \u2014 whenever you cast a spell that targets "
-            "CARDNAME, CARDNAME deals 2 damage to any target.\n"
-        )
-        result = check_card(converted, forge)
-        assert result.similarity > 0.8
-
-    def test_order_independent_comparison(self):
-        forge = (
-            "Name:Test Card\n"
-            "Types:Creature\n"
-            "Oracle:Flying\\nVigilance\n"
-        )
-        # Converted has abilities in reverse order
-        converted = (
-            "name: test card\n"
-            "types: creature\n"
-            "keyword: vigilance\n"
-            "keyword: flying\n"
-        )
-        result = check_card(converted, forge)
-        assert result.similarity > 0.9
-
-    def test_land_intrinsic_mana_included(self):
-        forge = (
-            "Name:Forest\n"
-            "ManaCost:no cost\n"
-            "Types:Basic Land Forest\n"
-            "Oracle:({T}: Add {G}.)\n"
-        )
-        converted = (
-            "name: forest\n"
-            "types: basic land forest\n"
-            "activated[1]: {T}: add {G}\n"
-        )
-        result = check_card(converted, forge)
-        assert result.similarity > 0.7
-        assert result.has_oracle
-
-    def test_dual_land_intrinsic_mana(self):
-        forge = (
-            "Name:Bayou\n"
-            "ManaCost:no cost\n"
-            "Types:Land Swamp Forest\n"
-            "Oracle:({T}: Add {B} or {G}.)\n"
-        )
-        converted = (
-            "name: bayou\n"
-            "types: land swamp forest\n"
-            "activated[1]: {T}: add {B} or {G}\n"
-        )
-        result = check_card(converted, forge)
-        assert result.similarity > 0.7
-
-    def test_reminder_text_stripped_from_oracle_lines(self):
-        forge = (
-            "Name:Test Flyer\n"
-            "Types:Creature\n"
-            "Oracle:Flying (This creature can deal excess combat damage.)\\n"
-            "Trample (It can trample.)\n"
-        )
-        converted = (
-            "name: test flyer\n"
-            "types: creature\n"
-            "keyword: flying\n"
-            "keyword: trample\n"
-        )
-        result = check_card(converted, forge)
-        assert result.similarity > 0.9
 
     @pytest.mark.parametrize("oracle_word,converted_word", [
         ("Swampwalk", "landwalk swamp"),
@@ -506,56 +475,43 @@ class TestCheckCard:
         assert result.similarity > 0.8, f"Got {result.similarity:.2%}"
 
 
+def _bolt_trees(tmp_path: Path, spell_line: str | None) -> tuple[Path, Path]:
+    """A converted tree and a Forge card tree under *tmp_path*, each with a letter
+    folder; Lightning Bolt's script is in the card tree, and its converted card,
+    with *spell_line*, in the converted tree unless *spell_line* is None."""
+    out = tmp_path / "output" / "a"
+    cards = tmp_path / "cards" / "a"
+    out.mkdir(parents=True)
+    cards.mkdir(parents=True)
+    (cards / "bolt.txt").write_text(
+        _forge_script(
+            "Lightning Bolt", "Instant", "Lightning Bolt deals 3 damage to any target.",
+            "ManaCost:R",
+        )
+    )
+    if spell_line is not None:
+        (out / "bolt.txt").write_text(
+            _converted_card("lightning bolt", "instant", "mana cost: {R}", spell_line)
+        )
+    return out.parent, cards.parent
+
+
 class TestCheckAll:
     """Tests for check_all() with filesystem."""
 
     def test_flags_low_similarity(self, tmp_path: Path):
-        out = tmp_path / "output" / "a"
-        cards = tmp_path / "cards" / "a"
-        out.mkdir(parents=True)
-        cards.mkdir(parents=True)
-
-        (cards / "bolt.txt").write_text(
-            "Name:Lightning Bolt\nManaCost:R\nTypes:Instant\n"
-            "Oracle:Lightning Bolt deals 3 damage to any target.\n"
-        )
-        (out / "bolt.txt").write_text(
-            "name: lightning bolt\nmana cost: {R}\ntypes: instant\n"
-            "spell[1]: something totally wrong.\n"
-        )
-
-        results = check_all(out.parent, cards.parent, threshold=0.5)
-        assert len(results) == 1
-        assert results[0].similarity < 0.5
+        out, cards = _bolt_trees(tmp_path, "spell[1]: something totally wrong.")
+        results = check_all(out, cards, threshold=0.5)
+        assert [r.similarity < 0.5 for r in results] == [True]
 
     def test_passes_good_cards(self, tmp_path: Path):
-        out = tmp_path / "output" / "a"
-        cards = tmp_path / "cards" / "a"
-        out.mkdir(parents=True)
-        cards.mkdir(parents=True)
-
-        (cards / "bolt.txt").write_text(
-            "Name:Lightning Bolt\nManaCost:R\nTypes:Instant\n"
-            "Oracle:Lightning Bolt deals 3 damage to any target.\n"
-        )
-        (out / "bolt.txt").write_text(
-            "name: lightning bolt\nmana cost: {R}\ntypes: instant\n"
-            "spell[1]: CARDNAME deals 3 damage to any target.\n"
-        )
-
-        results = check_all(out.parent, cards.parent, threshold=0.5)
-        assert len(results) == 0
+        out, cards = _bolt_trees(tmp_path, "spell[1]: CARDNAME deals 3 damage to any target.")
+        assert check_all(out, cards, threshold=0.5) == []
 
     def test_skips_missing_forge_file(self, tmp_path: Path):
-        out = tmp_path / "output" / "a"
-        cards = tmp_path / "cards" / "a"
-        out.mkdir(parents=True)
-        cards.mkdir(parents=True)
-
-        (out / "missing.txt").write_text("name: missing\ntypes: creature\n")
-
-        results = check_all(out.parent, cards.parent, threshold=0.5)
-        assert len(results) == 0
+        out, cards = _bolt_trees(tmp_path, None)
+        (out / "a" / "missing.txt").write_text("name: missing\ntypes: creature\n")
+        assert check_all(out, cards, threshold=0.5) == []
 
 
 class TestFormatReport:
