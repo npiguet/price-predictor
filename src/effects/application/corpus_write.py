@@ -28,7 +28,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from effects.application.corpus_survey import ReadConfig, ReadGaps, RefusalTally, WorkerContext
-from effects.application.parallel_map import run_parallel
+from effects.application.parallel_map import ParallelPass, run_parallel
 from effects.domain.corpus_curation import CopyPlan
 from effects.domain.corpus_manifest import SourceShard
 from effects.domain.corpus_plan import Cell, GameStrata, Keys, planned_copies
@@ -365,8 +365,9 @@ def run_write_pass(
     """Write every shard's output parts, in parallel, reporting progress."""
     total = WriteResult()
     for part in run_parallel(
-        tasks, WriteWorker.write, context=functools.partial(WriteWorker, config),
-        workers=workers, label="Wrote", progress_every=progress_every,
+        tasks, WriteWorker.write,
+        ParallelPass(workers, "Wrote", progress_every,
+                     context=functools.partial(WriteWorker, config)),
     ):
         merge_into(total, part)
     return total

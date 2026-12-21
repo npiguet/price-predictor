@@ -44,7 +44,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from effects.application.parallel_map import run_parallel
+from effects.application.parallel_map import ParallelPass, run_parallel
 from effects.domain.game_ends import GameEnds
 from effects.domain.keyword_names import normalize_keyword
 from effects.domain.provenance import ProvenanceKey, SidecarLookup
@@ -446,8 +446,9 @@ def count(config: RuleCountsConfig) -> tuple[RuleCounts, CatalogueStanding]:
     logger.info("Counting %d gen-3 shard(s) under %s", len(shards), config.records_dir)
     total = RuleCounts(generation=str(ShardGeneration.GEN_3))
     for found in run_parallel(
-        shards, count_shard, workers=config.workers, label="Counted",
-        progress_every=50, context=CountContext(config.rules_dir, config.sidecar_roots),
+        shards, count_shard,
+        ParallelPass(config.workers, "Counted", 50,
+                     context=CountContext(config.rules_dir, config.sidecar_roots)),
     ):
         merge_into(total, found)
     return total, CatalogueStanding.of(load_scenarios(config.rules_dir))

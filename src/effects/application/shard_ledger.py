@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
-from effects.application.parallel_map import run_parallel
+from effects.application.parallel_map import ParallelPass, run_parallel
 from effects.domain.game_ends import GameEnds
 
 if TYPE_CHECKING:
@@ -114,8 +114,8 @@ class ShardLedger:
         ``take``, in shard order, noting its records, cut games and damage."""
         self.last_cut = 0
         for shard, part in zip(shards, run_parallel(
-            shards, how.count, workers=how.workers, label=how.label,
-            progress_every=how.progress_every, context=how.context,
+            shards, how.count,
+            ParallelPass(how.workers, how.label, how.progress_every, how.context),
         ), strict=True):
             take(part)
             self._records[shard] = part.records

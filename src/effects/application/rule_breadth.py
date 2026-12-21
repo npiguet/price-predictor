@@ -16,7 +16,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from effects.application.parallel_map import run_parallel
+from effects.application.parallel_map import ParallelPass, run_parallel
 from effects.application.rule_counts import CountContext
 from effects.domain.rule_breadth import BreadthPlan, BreadthRow, breadth_rows
 from effects.domain.rule_detectors import DetectorIndex
@@ -58,8 +58,8 @@ def breadth(records_dir: Path, rules_dir: Path, sidecar_roots: dict,
     logger.info("Breadth over %d gen-3 shard(s) under %s", len(shards), records_dir)
     total = BreadthTally()
     for found in run_parallel(
-        shards, breadth_shard, workers=workers, label="Breadth", progress_every=20,
-        context=CountContext(rules_dir, sidecar_roots),
+        shards, breadth_shard,
+        ParallelPass(workers, "Breadth", 20, context=CountContext(rules_dir, sidecar_roots)),
     ):
         merge_into(total, found)
     return breadth_rows(DetectorIndex.of(load_scenarios(rules_dir)), total.counts), total.records

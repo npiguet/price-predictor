@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import sys
 
 import pytest
@@ -24,6 +23,35 @@ def pytest_configure(config):
     )
 
 
+def _refused(workers: int | None, size: int) -> bool:
+    """Whether a pool of ``size`` processes from ``workers`` is one a test
+    did not size: one per core, or wider than four."""
+    return size > 1 and (workers is None or size > _WIDEST_POOL)
+
+
+def _guarded(items, task, how):
+    """``run_parallel``, failing the test before a pool it did not size
+    exists."""
+    size = how.pool_size(len(items))
+    if _refused(how.workers, size):
+        pytest.fail(
+            f"run_parallel would start {size} processes from workers={how.workers!r}; "
+            f"pass workers=1 (or an explicit count up to {_WIDEST_POOL}), or mark "
+            "the test wide_process_pool",
+            pytrace=False,
+        )
+    return _REAL_RUN_PARALLEL(items, task, how)
+
+
+def _run_parallel_holders():
+    """Every ``(module, name)`` an effects module imported ``run_parallel``
+    under."""
+    for name, module in list(sys.modules.items()):
+        if module is not None and name.split(".")[0] == "effects":
+            yield from ((module, attr) for attr, value in list(vars(module).items())
+                        if value is _REAL_RUN_PARALLEL)
+
+
 @pytest.fixture(autouse=True)
 def _no_accidental_process_pool(request, monkeypatch):
     """Fail a test whose ``run_parallel`` would start a pool it did not size.
@@ -38,22 +66,5 @@ def _no_accidental_process_pool(request, monkeypatch):
     """
     if request.node.get_closest_marker("wide_process_pool"):
         return
-
-    def guarded(items, task, *, workers, **kwargs):
-        cores = os.process_cpu_count() or 1
-        size = min(cores if workers is None else workers, len(items))
-        if size > 1 and (workers is None or size > _WIDEST_POOL):
-            pytest.fail(
-                f"run_parallel would start {size} processes from workers={workers!r}; "
-                f"pass workers=1 (or an explicit count up to {_WIDEST_POOL}), or mark "
-                "the test wide_process_pool",
-                pytrace=False,
-            )
-        return _REAL_RUN_PARALLEL(items, task, workers=workers, **kwargs)
-
-    for name, module in list(sys.modules.items()):
-        if module is None or name.split(".")[0] != "effects":
-            continue
-        for attr, value in list(vars(module).items()):
-            if value is _REAL_RUN_PARALLEL:
-                monkeypatch.setattr(module, attr, guarded)
+    for module, attr in list(_run_parallel_holders()):
+        monkeypatch.setattr(module, attr, _guarded)

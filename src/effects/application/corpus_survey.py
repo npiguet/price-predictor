@@ -50,7 +50,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from effects.application.parallel_map import run_parallel
+from effects.application.parallel_map import ParallelPass, run_parallel
 from effects.application.rule_counts import RuleCounts
 from effects.domain.card_printings import ExcludedCards
 from effects.domain.closed_list_misses import closed_list_misses
@@ -617,8 +617,13 @@ class _ShardSurveyor:
         if excluded:
             self.out.excluded_card_records += 1
             return
-        if klass is None:
-            return
+        if klass is not None:
+            self._keep(reading, klass, found)
+
+    def _keep(self, reading: RecordReading, klass: SamplingClass, found: TagResult) -> None:
+        """Count a record ``admit`` kept as ``klass``, with the tags
+        ``found`` on it, and hold it for the game split."""
+        record = reading.record
         self.out.kept[klass] += 1
         self.out.flags.update((str(klass), flag) for flag in record_flags(record))
         if self._runtime_only(record):
@@ -887,8 +892,9 @@ def run_survey(
     logger.info("Surveying %d shard(s) under %s", len(shards), root)
     return merge_surveys(
         run_parallel(
-            shards, SurveyWorker.survey, context=functools.partial(SurveyWorker, config),
-            workers=workers, label="Surveyed", progress_every=progress_every,
+            shards, SurveyWorker.survey,
+            ParallelPass(workers, "Surveyed", progress_every,
+                         context=functools.partial(SurveyWorker, config)),
         ),
         heap_cap=config.heap_cap,
     )

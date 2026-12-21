@@ -17,14 +17,13 @@ import sys
 import pytest
 
 from effects.application import parallel_map, shard_ledger
+from effects.application.parallel_map import ParallelPass
 
 _REAL = parallel_map.__dict__["run_parallel"]
 
 
 def _call(workers, items=("a", "b", "c", "d", "e", "f")):
-    return shard_ledger.run_parallel(
-        list(items), str, workers=workers, label="Counted", progress_every=0,
-    )
+    return shard_ledger.run_parallel(list(items), str, ParallelPass(workers, "Counted", 0))
 
 
 def test_every_name_run_parallel_is_imported_under_is_guarded():
