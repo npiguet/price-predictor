@@ -107,3 +107,28 @@ class TestDeckLabel:
     def test_tab_rejected(self):
         with pytest.raises(argparse.ArgumentTypeError, match="whitespace"):
             deck_label("has\ttab")
+
+
+class TestGeneratedDeckRule:
+    """A steered deck's fourth column is the rule it is aimed at, as the
+    connector's ``GeneratedDecksIndex.GeneratedDeck.parse`` reads it: never part
+    of the last card's name."""
+
+    def _read(self, tmp_path, line: str):
+        path = tmp_path / "decks.txt"
+        path.write_text(line + "\n", encoding="utf-8")
+        (deck,) = read_generated_decks(path)
+        return deck
+
+    def test_a_fourth_column_is_the_decks_rule(self, tmp_path):
+        deck = self._read(tmp_path, "altered-card;COVERAGE;a|b;702.2b")
+        assert deck.cards == ("a", "b")
+        assert deck.rule == "702.2b"
+
+    def test_a_deck_without_one_has_no_rule(self, tmp_path):
+        assert self._read(tmp_path, "gen-2;MH3;a|b").rule is None
+
+    def test_an_empty_fourth_column_is_no_rule(self, tmp_path):
+        deck = self._read(tmp_path, "altered-card;COVERAGE;a|b;")
+        assert deck.cards == ("a", "b")
+        assert deck.rule is None

@@ -6,7 +6,10 @@ random sealed pool per line in the format ``SET_CODE;Card1|Card2|...|CardN``.
 Generated-deck files (written by ``build-decks`` and ``pick-decks``, read by
 ``match-outcomes`` self-play) hold one finished 40-card deck per line in the
 format ``LABEL;SET_CODE;Card1|Card2|...|Card40``, where ``LABEL`` is the deck
-label passed to ``--label``.
+label passed to ``--label``. A steered altered-card round's deck (written by
+the ``effects`` collectors) adds a fourth column, the rule the deck is aimed
+at: ``LABEL;SET_CODE;Card1|...|Card40;RULE``. A card name never holds ``;``, so
+the column cannot be read as part of the card list.
 """
 
 from __future__ import annotations
@@ -57,21 +60,25 @@ def format_generated_deck(label: str, set_code: str, cards: Sequence[str]) -> st
 
 
 def read_generated_decks(decks_file: Path, limit: int | None = None) -> list[GeneratedDeck]:
-    """Every deck of a generated-decks file, one ``LABEL;SET_CODE;Card1|...|Card40``
-    per non-blank line, or its first ``limit`` decks. ``ValueError`` names a line
-    missing the label or set-code separator.
+    """Every deck of a generated-decks file, one
+    ``LABEL;SET_CODE;Card1|...|Card40[;RULE]`` per non-blank line, or its first
+    ``limit`` decks. ``ValueError`` names a line missing the label or set-code
+    separator.
     """
     return _parse_head(decks_file, _parse_generated_deck, limit)
 
 
 def _parse_generated_deck(line: str) -> GeneratedDeck:
-    parts = line.split(";", 2)
-    if len(parts) < 3:
+    """One line, split into at most four fields as the connector's
+    ``GeneratedDecksIndex`` splits it; an empty fourth field is no rule."""
+    fields = line.split(";", 3)
+    if len(fields) < 3:
         raise ValueError(
             f"Generated-decks line missing label/set-code separators: {line!r}"
         )
-    label, set_code, names_field = parts
-    return GeneratedDeck(label=label, set_code=set_code, deck=Deck.of(parse_pipe_list(names_field)))
+    label, set_code, names_field = fields[:3]
+    rule = fields[3].strip() if len(fields) == 4 else ""
+    return GeneratedDeck(label, set_code, Deck.of(parse_pipe_list(names_field)), rule or None)
 
 
 def _label_refusal(value: str) -> str | None:

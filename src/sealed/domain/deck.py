@@ -77,12 +77,15 @@ class GeneratedDeck:
     ``label`` is the deck label (e.g. ``"gen-2"``,
     ``"gen-3-experimental"``) recorded by ``build-decks --label`` and used
     by ``match-outcomes`` as the ``method_A`` / ``method_B`` value when this
-    deck is sampled into a self-play match.
+    deck is sampled into a self-play match. ``rule`` is the rule a steered
+    altered-card round's deck is aimed at (the line's fourth column); None for
+    every other deck.
     """
 
     label: str
     set_code: str
     deck: Deck
+    rule: str | None = None
 
     @property
     def cards(self) -> tuple[str, ...]:
