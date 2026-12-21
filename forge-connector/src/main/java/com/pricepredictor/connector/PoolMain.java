@@ -65,40 +65,39 @@ public class PoolMain {
         String excludePath = cli.get(EXCLUDE_CARDS);
         int poolCount = cli.intValue(SIZE, 10000);
         ForgeEnvironmentInitializer.initialize();
-        writePools(setCode, oneRandomSet, poolCount, Path.of(poolsPath), excludePath);
+        writePools(new PoolRequest(
+                setCode, oneRandomSet, poolCount, Path.of(poolsPath), excludePath));
     }
 
     /**
-     * Write {@code poolCount} pools to {@code pools.txt} under {@code outputDir}.
+     * What one pool generation writes.
      *
      * @param requestedSet the set every pool is opened from, as given — an
      *                     alias is written under its edition's own code — or
      *                     null for a random set
      * @param oneRandomSet with no {@code requestedSet}, draw one set for
      *                     every pool rather than one per pool
+     * @param outputDir    the directory {@code pools.txt} is written to
+     * @param excludePath  the file listing the cards no booster may hold, or null
      */
-    static void writePools(
+    record PoolRequest(
             String requestedSet, boolean oneRandomSet, int poolCount, Path outputDir,
-            String excludePath)
-            throws java.io.IOException {
-        String setCode = BoosterTemplates.canonicalCode(requestedSet);
-        if (setCode == null && oneRandomSet) {
+            String excludePath) {}
+
+    /** Write {@code poolCount} pools to {@code pools.txt} under {@code outputDir}. */
+    static void writePools(PoolRequest request) throws java.io.IOException {
+        String setCode = BoosterTemplates.canonicalCode(request.requestedSet());
+        if (setCode == null && request.oneRandomSet()) {
             setCode = SetChooser.of(null, MyRandom.getRandom()).next();
         }
-        // A depleted run: the named cards never enter a booster, so no
-        // training game holds one and none has to be discarded later.
-        HoldoutCards excluded = HoldoutCards.NONE;
-        if (excludePath != null) {
-            excluded = HoldoutCards.load(Path.of(excludePath));
-            System.out.println("Depleting pools of " + excluded.size() + " cards from "
-                    + excludePath);
-        }
+        HoldoutCards excluded = excludedCards(request.excludePath());
 
         PoolGenerator generator = new PoolGenerator();
-        Files.createDirectories(outputDir);
-        Path outputFile = outputDir.resolve("pools.txt");
+        Files.createDirectories(request.outputDir());
+        Path outputFile = request.outputDir().resolve("pools.txt");
 
         SetChooser sets = SetChooser.of(setCode, MyRandom.getRandom());
+        int poolCount = request.poolCount();
         if (sets.isRandom()) {
             System.out.println("Generating " + poolCount
                     + " sealed pools from random sets ("
@@ -108,20 +107,36 @@ public class PoolMain {
         }
 
         try (BufferedWriter writer = Files.newBufferedWriter(outputFile)) {
+            new PoolLines(generator, sets, excluded, writer).write(poolCount);
+        }
+
+        System.out.println("Done: " + poolCount + " pools written to " + outputFile);
+    }
+
+    /**
+     * The cards a depleted run keeps out of every booster, so no training
+     * game holds one and none has to be discarded later; none without a list.
+     */
+    private static HoldoutCards excludedCards(String excludePath) throws java.io.IOException {
+        if (excludePath == null) {
+            return HoldoutCards.NONE;
+        }
+        HoldoutCards excluded = HoldoutCards.load(Path.of(excludePath));
+        System.out.println("Depleting pools of " + excluded.size() + " cards from "
+                + excludePath);
+        return excluded;
+    }
+
+    /** Pools generated and written one line each, with a progress line every {@link #PROGRESS_EVERY}. */
+    private record PoolLines(
+            PoolGenerator generator, SetChooser sets, HoldoutCards excluded, BufferedWriter writer) {
+
+        void write(int poolCount) throws java.io.IOException {
             int written = 0;
             while (written < poolCount) {
                 // A random set is drawn per pool, so those pools come one at a time.
                 int batch = sets.isRandom() ? 1 : Math.min(SINGLE_SET_BATCH, poolCount - written);
-                String poolSetCode = sets.next();
-
-                List<List<String>> pools = generator.generate(poolSetCode, batch, excluded);
-                for (List<String> pool : pools) {
-                    writer.write(poolSetCode);
-                    writer.write(CardNameList.FIELD_SEPARATOR);
-                    writer.write(CardNameList.format(pool));
-                    writer.newLine();
-                    written++;
-                }
+                written += writeBatch(sets.next(), batch);
 
                 if (written % PROGRESS_EVERY == 0) {
                     System.out.println("Generated " + written + "/" + poolCount + " pools");
@@ -130,6 +145,16 @@ public class PoolMain {
             }
         }
 
-        System.out.println("Done: " + poolCount + " pools written to " + outputFile);
+        /** {@code batch} pools of {@code setCode}, written; returns how many. */
+        private int writeBatch(String setCode, int batch) throws java.io.IOException {
+            List<List<String>> pools = generator.generate(setCode, batch, excluded);
+            for (List<String> pool : pools) {
+                writer.write(setCode);
+                writer.write(CardNameList.FIELD_SEPARATOR);
+                writer.write(CardNameList.format(pool));
+                writer.newLine();
+            }
+            return pools.size();
+        }
     }
 }

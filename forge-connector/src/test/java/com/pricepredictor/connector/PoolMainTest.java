@@ -22,7 +22,7 @@ class PoolMainTest {
     Path tempDir;
 
     private List<String> poolLines(String setCode) throws IOException {
-        PoolMain.writePools(setCode, false, 1, tempDir, null);
+        PoolMain.writePools(new PoolMain.PoolRequest(setCode, false, 1, tempDir, null));
         List<String> lines = Files.readAllLines(tempDir.resolve("pools.txt"));
         assertEquals(1, lines.size(), lines.toString());
         return lines;
@@ -48,7 +48,7 @@ class PoolMainTest {
     /** One random set is drawn, a sealed-legal one, and every pool is opened from it. */
     @Test
     void oneRandomSetOpensEveryPoolFromOneSealedLegalSet() throws IOException {
-        PoolMain.writePools(null, true, 3, tempDir, null);
+        PoolMain.writePools(new PoolMain.PoolRequest(null, true, 3, tempDir, null));
         List<String> lines = Files.readAllLines(tempDir.resolve("pools.txt"));
 
         assertEquals(3, lines.size(), lines.toString());
