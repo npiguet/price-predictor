@@ -57,6 +57,13 @@ def _args(**overrides) -> Namespace:
     return Namespace(**defaults)
 
 
+def _forwarded_decks(**overrides):
+    """The side decks a successful match-outcomes run hands its supervisor."""
+    rc, mock_sup = _run_with_supervisor(_args(**overrides))
+    assert rc == 0
+    return mock_sup.call_args.kwargs["options"].decks
+
+
 def _run_with_supervisor(args: Namespace) -> tuple[int, MagicMock]:
     """Run match-outcomes against a mock supervisor whose run collects
     something; returns the exit code and the mock supervisor class."""
@@ -73,32 +80,24 @@ class TestMatchOutcomesSideDecks:
     ``--side-b-decks`` is rejected at argparse-validation time."""
 
     def test_no_paths_is_phase_0(self, tmp_path):
-        rc, mock_sup = _run_with_supervisor(_args())
-        assert rc == 0
-        kwargs = mock_sup.call_args.kwargs
-        assert kwargs["options"].decks.side_a is None
-        assert kwargs["options"].decks.side_b is None
-        assert kwargs["options"].decks.side_b_weight == DEFAULT_SIDE_B_DECKS_WEIGHT
+        decks = _forwarded_decks()
+        assert decks.side_a is None
+        assert decks.side_b is None
+        assert decks.side_b_weight == DEFAULT_SIDE_B_DECKS_WEIGHT
 
     def test_side_a_path_forwarded(self, tmp_path):
         side_a = tmp_path / "side-a.txt"
         side_a.touch()
-        rc, mock_sup = _run_with_supervisor(_args(side_a_decks=str(side_a)))
-        assert rc == 0
-        kwargs = mock_sup.call_args.kwargs
-        assert kwargs["options"].decks.side_a == side_a
-        assert kwargs["options"].decks.side_b is None
+        decks = _forwarded_decks(side_a_decks=str(side_a))
+        assert decks.side_a == side_a
+        assert decks.side_b is None
 
     def test_side_b_path_and_weight_forwarded(self, tmp_path):
         side_b = tmp_path / "side-b.txt"
         side_b.touch()
-        rc, mock_sup = _run_with_supervisor(_args(
-            side_b_decks=str(side_b), side_b_decks_weight=8,
-        ))
-        assert rc == 0
-        kwargs = mock_sup.call_args.kwargs
-        assert kwargs["options"].decks.side_b == side_b
-        assert kwargs["options"].decks.side_b_weight == 8
+        decks = _forwarded_decks(side_b_decks=str(side_b), side_b_decks_weight=8)
+        assert decks.side_b == side_b
+        assert decks.side_b_weight == 8
 
     def test_weight_without_side_b_rejected(self, capsys):
         rc, mock_sup = _run_with_supervisor(_args(side_b_decks_weight=8))
@@ -172,50 +171,51 @@ def _train_args(**overrides) -> Namespace:
     return Namespace(**defaults)
 
 
-def _write_phase_a_checkpoint(path: Path) -> None:
-    """Write a minimal Phase A checkpoint (no encoder fields)."""
-    cfg = ScorerConfig()
-    model = DeckScorer(cfg)
-    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+def _write_scorer_checkpoint(path: Path, training_config: dict, **fields) -> None:
+    """Write a default-config scorer checkpoint whose run had ``training_config``;
+    ``fields`` sets the snapshot's other fields (epoch, accuracy, encoder)."""
+    model = DeckScorer(ScorerConfig())
+    fields = {"epoch": 1, "best_scorer_accuracy": 0.5, **fields}
     ScorerStore().save_checkpoint(
         ScorerSnapshot(
-            model,
-            optimizer,
-            epoch=1,
-            best_scorer_accuracy=0.5,
-            config=cfg,
-            training_config={
-            "lr": 1e-5, "card_encoder_lr": 0.0, "validation_fraction": 0.2,
-            "card_embeddings_path": None,
-        },
+            model, torch.optim.Adam(model.parameters(), lr=1e-3),
+            config=model.config, training_config=training_config, **fields,
         ),
         path,
     )
 
 
+def _write_phase_a_checkpoint(path: Path) -> None:
+    """Write a minimal Phase A checkpoint (no encoder fields)."""
+    _write_scorer_checkpoint(path, {
+        "lr": 1e-5, "card_encoder_lr": 0.0, "validation_fraction": 0.2,
+        "card_embeddings_path": None,
+    })
+
+
+def _write_phase_a_checkpoint_without(path: Path, entry: str) -> None:
+    """Write a Phase A checkpoint whose payload lacks ``entry``."""
+    _write_phase_a_checkpoint(path)
+    payload = torch.load(path, weights_only=False)
+    del payload[entry]
+    torch.save(payload, path)
+
+
 def _write_phase_b_checkpoint(path: Path) -> None:
     """Write a minimal Phase B checkpoint (with encoder fields)."""
-    cfg = ScorerConfig()
-    model = DeckScorer(cfg)
-    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
-    ScorerStore().save_checkpoint(
-        ScorerSnapshot(
-            model,
-            optimizer,
-            epoch=2,
-            best_scorer_accuracy=0.6,
-            config=cfg,
-            encoder_state_dict={"layer.weight": torch.zeros(2, 3)},
-            encoder_config={
-            "d_model": 64, "n_layers": 1, "n_heads": 2, "ff_dim": 64,
-            "max_seq_len": 16, "vocab_size": 32, "dropout": 0.0,
-        },
-            training_config={
+    _write_scorer_checkpoint(
+        path,
+        {
             "lr": 2e-5, "card_encoder_lr": 1e-7, "patience": 10, "validation_fraction": 0.2,
             "card_embeddings_path": None,
         },
-        ),
-        path,
+        epoch=2,
+        best_scorer_accuracy=0.6,
+        encoder_state_dict={"layer.weight": torch.zeros(2, 3)},
+        encoder_config={
+            "d_model": 64, "n_layers": 1, "n_heads": 2, "ff_dim": 64,
+            "max_seq_len": 16, "vocab_size": 32, "dropout": 0.0,
+        },
     )
 
 
@@ -244,10 +244,7 @@ class TestTrainScorerCliRejections:
 
     def test_resume_without_best_scorer_accuracy_rejected(self, tmp_path, capsys):
         ckpt = tmp_path / "no_metric.pt"
-        _write_phase_a_checkpoint(ckpt)
-        payload = torch.load(ckpt, weights_only=False)
-        del payload["best_scorer_accuracy"]
-        torch.save(payload, ckpt)
+        _write_phase_a_checkpoint_without(ckpt, "best_scorer_accuracy")
         rc = run_train_scorer(_train_args(resume=str(ckpt)))
         assert rc == 2
         err = capsys.readouterr().err
@@ -256,74 +253,32 @@ class TestTrainScorerCliRejections:
 
     def test_resume_without_training_config_rejected_by_name(self, tmp_path, capsys):
         ckpt = tmp_path / "phase_a.pt"
-        _write_phase_a_checkpoint(ckpt)
-        payload = torch.load(ckpt, weights_only=False)
-        del payload["training_config"]
-        torch.save(payload, ckpt)
+        _write_phase_a_checkpoint_without(ckpt, "training_config")
         with patch("sealed.application.train_scorer.TrainScorerUseCase") as mock_use_case:
             rc = run_train_scorer(_train_args(resume=str(ckpt)))
         assert rc == 2
         mock_use_case.assert_not_called()
         assert "has no 'training_config' entry" in capsys.readouterr().err
 
-    def test_resume_without_validation_fraction_rejected_by_name(self, tmp_path, capsys):
+    @pytest.mark.parametrize(("training_config", "missing"), [
+        ({"lr": 1e-5, "card_encoder_lr": 0.0, "val_fraction": 0.2}, "validation_fraction"),
+        (
+            {"lr": 1e-5, "card_encoder_lr": 0.0, "validation_fraction": 0.2},
+            "card_embeddings_path",
+        ),
+        (
+            {"lr": 1e-5, "validation_fraction": 0.2, "card_embeddings_path": None},
+            "card_encoder_lr",
+        ),
+    ])
+    def test_resume_without_a_training_config_entry_rejected_by_name(
+        self, tmp_path, capsys, training_config, missing,
+    ):
         ckpt = tmp_path / "phase_a.pt"
-        cfg = ScorerConfig()
-        model = DeckScorer(cfg)
-        ScorerStore().save_checkpoint(
-            ScorerSnapshot(
-                model,
-                torch.optim.Adam(model.parameters(), lr=1e-3),
-                epoch=1,
-                best_scorer_accuracy=0.5,
-                config=cfg,
-                training_config={"lr": 1e-5, "card_encoder_lr": 0.0, "val_fraction": 0.2},
-            ),
-            ckpt,
-        )
+        _write_scorer_checkpoint(ckpt, training_config)
         rc = run_train_scorer(_train_args(resume=str(ckpt)))
         assert rc == 2
-        assert "has no 'validation_fraction' entry" in capsys.readouterr().err
-
-    def test_resume_without_card_embeddings_path_rejected_by_name(self, tmp_path, capsys):
-        ckpt = tmp_path / "phase_a.pt"
-        cfg = ScorerConfig()
-        model = DeckScorer(cfg)
-        ScorerStore().save_checkpoint(
-            ScorerSnapshot(
-                model,
-                torch.optim.Adam(model.parameters(), lr=1e-3),
-                epoch=1,
-                best_scorer_accuracy=0.5,
-                config=cfg,
-                training_config={"lr": 1e-5, "card_encoder_lr": 0.0, "validation_fraction": 0.2},
-            ),
-            ckpt,
-        )
-        rc = run_train_scorer(_train_args(resume=str(ckpt)))
-        assert rc == 2
-        assert "has no 'card_embeddings_path' entry" in capsys.readouterr().err
-
-    def test_resume_without_card_encoder_lr_rejected_by_name(self, tmp_path, capsys):
-        ckpt = tmp_path / "phase_a.pt"
-        cfg = ScorerConfig()
-        model = DeckScorer(cfg)
-        ScorerStore().save_checkpoint(
-            ScorerSnapshot(
-                model,
-                torch.optim.Adam(model.parameters(), lr=1e-3),
-                epoch=1,
-                best_scorer_accuracy=0.5,
-                config=cfg,
-                training_config={
-                "lr": 1e-5, "validation_fraction": 0.2, "card_embeddings_path": None,
-            },
-            ),
-            ckpt,
-        )
-        rc = run_train_scorer(_train_args(resume=str(ckpt)))
-        assert rc == 2
-        assert "has no 'card_encoder_lr' entry" in capsys.readouterr().err
+        assert f"has no '{missing}' entry" in capsys.readouterr().err
 
     def test_resume_phase_a_with_phase_b_lr_rejected(self, tmp_path, capsys):
         ckpt = tmp_path / "phase_a.pt"
