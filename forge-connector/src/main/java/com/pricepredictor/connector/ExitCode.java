@@ -4,7 +4,7 @@ package com.pricepredictor.connector;
  * The process exit codes every main ends with.
  *
  * <p>The Python supervisors and connectors test for zero versus non-zero
- * ({@code playtest_connector.py}, {@code pool_connector.py}, ...), so most
+ * ({@code sealed.infrastructure.forge_workers}, ...), so most
  * non-zero codes are for the operator reading a log: they tell "the worker
  * was started wrong" apart from "the work itself failed". A supervisor
  * restarts the slot either way, except after {@link #SHARD_UNWRITABLE}, which

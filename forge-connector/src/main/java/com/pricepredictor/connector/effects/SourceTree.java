@@ -26,7 +26,7 @@ import java.util.Optional;
  * and the sealed pipeline reads that tree as its card corpus.
  *
  * <p>Mirrors {@code SOURCE_TREE_LAYOUTS} in the Python
- * {@code sealed.infrastructure.converted_card_locator}.
+ * {@code sealed.infrastructure.card_files}.
  *
  * <p>"Letter-keyed" describes the tree; it does not generate it. Forge files
  * {@code +2 Mace} under {@code p/}, {@code 1996 World Champion} under

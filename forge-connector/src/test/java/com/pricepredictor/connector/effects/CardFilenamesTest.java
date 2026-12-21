@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * Java/Python agreement on card filenames.
  *
  * <p>A provenance key's {@code script_file} is written here and resolved by
- * {@code sealed.infrastructure.converted_card_locator}, and the join fails
+ * {@code sealed.infrastructure.card_files}, and the join fails
  * loudly on a mismatch. The cases below are the ones the Python suite pins in
  * {@code tests/unit/sealed/infrastructure/test_converted_card_locator.py}, so a
  * change to either sanitizer that is not made to both shows up here.
