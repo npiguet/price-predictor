@@ -29,7 +29,6 @@ from draft.domain.pod_table import (
 
 def _record(
     draft_id="d1",
-    run_id="r1",
     agents=("gen4", "forge-full"),
     set_code="BLB",
     decks=None,
@@ -37,7 +36,7 @@ def _record(
     decks = decks or [[f"{a}-card{i}" for i in range(3)] for a in agents]
     return DraftRecord(
         draft_id=draft_id,
-        run_id=run_id,
+        run_id="r1",
         timestamp="2026-08-10T00:00:00Z",
         drafters=[
             Drafter(agent=a, deck=list(d), deck_score=1.0)
