@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sealed.infrastructure.pool_file_reader import format_generated_deck
+from sealed.infrastructure.corpus_files import format_generated_deck
 
 #: Sentinel set code for decks drawn from the whole corpus rather than a set.
 #: Never resolved against Forge's set table: the decks-only mode plays both

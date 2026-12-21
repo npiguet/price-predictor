@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from price_predictor.infrastructure.append_only import count_complete_lines_and_truncate_partial
 from sealed.application.deck_assembly import (
     assemble_full_deck,
     load_pool_embeddings,
@@ -24,12 +25,8 @@ from sealed.domain.deck import Deck
 from sealed.domain.deck_picker import DeckPicker, pick_walk
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.corpus_files import format_generated_deck, read_pools
 from sealed.infrastructure.picker_store import PickerStore
-from sealed.infrastructure.pool_file_reader import (
-    count_complete_lines_and_truncate_partial,
-    format_generated_deck,
-    parse_pools,
-)
 
 
 def _log(message: str) -> None:
@@ -108,7 +105,7 @@ class PickDecksUseCase:
     """Build one picker-guided 40-card deck per pool and write the result file."""
 
     def execute(self, config: PickDecksConfig) -> int:
-        pools = parse_pools(config.pools_path)
+        pools = read_pools(config.pools_path)
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         model, embedding_dim = self._load_picker(config.picker_checkpoint, device)
         locator = ConvertedCardLocator(

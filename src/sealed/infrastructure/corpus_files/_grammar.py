@@ -10,6 +10,9 @@ They live here so all readers share one definition.
 
 from __future__ import annotations
 
+#: The two separators of the grammar, which no free-text field may contain.
+SEPARATORS = frozenset({";", "|"})
+
 
 def parse_pipe_list(field: str) -> list[str]:
     """Split a ``|``-separated field into its items.

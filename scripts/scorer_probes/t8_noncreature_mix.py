@@ -48,7 +48,7 @@ from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import CardBook, CardInfo, ColourSource
 
 from price_predictor.domain.value_objects import WUBRG
-from sealed.infrastructure.pool_file_reader import parse_generated_decks, parse_pools
+from sealed.infrastructure.corpus_files import read_generated_decks, read_pools
 
 OUT_CSV = "t8_noncreature_mix.csv"
 OUT_MD = "t8_report.md"
@@ -268,8 +268,8 @@ class Collected:
 
 def collect(book: Book, corpus: pl.ContextCorpus, limit: int | None) -> Collected:
     """Read the aligned (pool, deck) pairs into a ``Collected``."""
-    pools = parse_pools(corpus.pools, limit=limit)
-    decks = parse_generated_decks(corpus.decks, limit=limit)
+    pools = read_pools(corpus.pools, limit=limit)
+    decks = read_generated_decks(corpus.decks, limit=limit)
     if len(pools) != len(decks):
         raise SystemExit(f"corpus misalignment: {len(pools)} pools vs {len(decks)} decks")
     out = Collected()

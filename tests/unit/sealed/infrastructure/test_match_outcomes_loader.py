@@ -5,16 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-import pytest
 import torch
 
 from sealed.domain.card_embedding_layout import total_dim
-from sealed.domain.deck import BASIC_LAND_NAMES, Deck
-from sealed.infrastructure.match_outcome_reader import (
-    MatchOutcome,
-    load_match_outcomes,
-    parse_match_outcome,
-)
+from sealed.domain.deck import Deck
+from sealed.domain.match import MatchOutcome
 from sealed.infrastructure.match_outcomes_loader import (
     EmbeddingTable,
     MatchTrainingExample,
@@ -45,85 +40,6 @@ def _outcome(deck_a: list[str], deck_b: list[str], games: str) -> MatchOutcome:
         play="A" * len(games),
         duration_s=47,
     )
-
-
-class TestParseMatchOutcome:
-    def test_basic_parse(self):
-        outcome = parse_match_outcome(SAMPLE_LINE)
-        assert outcome.deck_a.cards == ("CardA", "CardB")
-        assert outcome.deck_b.cards == ("CardC", "CardD")
-        assert outcome.wins_a == 2
-        assert outcome.wins_b == 1
-
-    def test_metadata_fields_populated(self):
-        outcome = parse_match_outcome(SAMPLE_LINE)
-        assert outcome.timestamp == "2026-04-22T14:30:05Z"
-        assert outcome.run_id == "run-xyz"
-        assert outcome.set_code == "RVR"
-        assert outcome.method_a == "forge-best"
-        assert outcome.method_b == "gen-2"
-        assert outcome.games == "ABA"
-        assert outcome.play == "BAB"
-        assert outcome.duration_s == 47
-
-    def test_winner_is_deck_with_two_wins(self):
-        outcome = parse_match_outcome(SAMPLE_LINE)
-        assert outcome.winner_names == ["CardA", "CardB"]
-        assert outcome.loser_names == ["CardC", "CardD"]
-
-    def test_loser_wins_two(self):
-        line = (
-            "2026-04-22T14:30:05Z;run-xyz;RVR;forge-best;gen-2;"
-            "A|B;C|D;BB;AA;12"
-        )
-        outcome = parse_match_outcome(line)
-        assert outcome.winner_names == ["C", "D"]
-        assert outcome.loser_names == ["A", "B"]
-
-    def test_two_game_sweep_parses(self):
-        line = (
-            "2026-04-22T14:30:05Z;run-xyz;RVR;forge-best;forge-3sub;"
-            "X|Y;Z|W;AA;BA;12"
-        )
-        outcome = parse_match_outcome(line)
-        assert outcome.wins_a == 2
-        assert outcome.wins_b == 0
-
-    def test_wrong_field_count_rejected(self):
-        legacy_line = "A|B;C|D;2;1"
-        with pytest.raises(ValueError, match="10 semicolon"):
-            parse_match_outcome(legacy_line)
-
-
-class TestBasicLandFiltering:
-    def test_basic_lands_filtered(self):
-        """Basic lands should be filtered from deck card lists during training-example build."""
-        line = (
-            "2026-04-22T14:30:05Z;run-xyz;RVR;forge-best;forge-3sub;"
-            "Lightning Bolt|Mountain|Mountain|Forest;Llanowar Elves|Island|Plains;"
-            "AA;BA;30"
-        )
-        outcome = parse_match_outcome(line)
-        winner_non_basic = [
-            n for n in outcome.winner_names if n.lower() not in BASIC_LAND_NAMES
-        ]
-        assert "Lightning Bolt" in winner_non_basic
-        assert "Mountain" not in winner_non_basic
-
-
-class TestLoadMatchOutcomes:
-    def test_load_from_file(self, tmp_path):
-        f = tmp_path / "outcomes.txt"
-        f.write_text(SAMPLE_LINE + "\n" + SAMPLE_LINE + "\n", encoding="utf-8")
-        outcomes = load_match_outcomes(f)
-        assert len(outcomes) == 2
-        assert outcomes[0].wins_a == 2
-
-    def test_empty_lines_skipped(self, tmp_path):
-        f = tmp_path / "outcomes.txt"
-        f.write_text(SAMPLE_LINE + "\n\n\n" + SAMPLE_LINE + "\n", encoding="utf-8")
-        outcomes = load_match_outcomes(f)
-        assert len(outcomes) == 2
 
 
 class TestBuildMatchTrainingExamples:
@@ -262,28 +178,27 @@ class TestSetTextVectors:
         baseline = torch.randn(4, d_model)
         return baseline, EmbeddingTable(baseline, {"a": 0, "b": 1, "c": 2, "d": 3})
 
-    def test_text_columns_overwritten(self):
-        baseline, table = self._table()
-        encoder_d_model = 8
-        pooled_vector_dim = 2 * encoder_d_model
-        indices = torch.tensor([1, 3], dtype=torch.long)
-        pooled_vectors = torch.zeros(2, pooled_vector_dim)
+    _POOLED_VECTOR_DIM = 16  # 2 * encoder_d_model
+    _INDICES = (1, 3)
 
-        table.set_pooled_vectors(indices, pooled_vectors)
-        out = table(indices)
-        torch.testing.assert_close(out[:, :pooled_vector_dim], pooled_vectors)
+    def _splice_zeros(self):
+        """The baseline rows and the table's rows 1 and 3 after zero pooled
+        vectors are spliced into them."""
+        baseline, table = self._table()
+        indices = torch.tensor(self._INDICES, dtype=torch.long)
+        table.set_pooled_vectors(indices, torch.zeros(2, self._POOLED_VECTOR_DIM))
+        return baseline[indices], table(indices)
+
+    def test_text_columns_overwritten(self):
+        _, out = self._splice_zeros()
+        torch.testing.assert_close(
+            out[:, :self._POOLED_VECTOR_DIM], torch.zeros(2, self._POOLED_VECTOR_DIM),
+        )
 
     def test_deterministic_slice_untouched(self):
-        baseline, table = self._table()
-        encoder_d_model = 8
-        pooled_vector_dim = 2 * encoder_d_model
-        indices = torch.tensor([1, 3], dtype=torch.long)
-        pooled_vectors = torch.zeros(2, pooled_vector_dim)
-
-        table.set_pooled_vectors(indices, pooled_vectors)
-        out = table(indices)
+        baseline_rows, out = self._splice_zeros()
         torch.testing.assert_close(
-            out[:, pooled_vector_dim:], baseline[indices, pooled_vector_dim:],
+            out[:, self._POOLED_VECTOR_DIM:], baseline_rows[:, self._POOLED_VECTOR_DIM:],
         )
 
     def test_gradient_flows_back_through_pooled_vectors(self):

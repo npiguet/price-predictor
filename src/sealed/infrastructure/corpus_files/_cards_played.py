@@ -10,32 +10,14 @@ cards_not_played_A;cards_not_played_B;winner;starter``
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator
 
 from price_predictor.infrastructure.append_only import iter_complete_lines
-from sealed.domain.match import Side
-from sealed.infrastructure.delimited import parse_pipe_list, split_record
+from sealed.domain.match import CardsPlayedRow, Side
+from sealed.infrastructure.corpus_files._grammar import parse_pipe_list, split_record
 
 _EXPECTED_FIELDS: int = 11
-
-
-@dataclass(frozen=True)
-class CardsPlayedRow:
-    """One game's per-side card-play record (Python mirror of the Java record)."""
-
-    timestamp: str
-    run_id: str
-    set_code: str
-    method_a: str
-    method_b: str
-    cards_played_a: list[str]
-    cards_played_b: list[str]
-    cards_not_played_a: list[str]
-    cards_not_played_b: list[str]
-    winner: Side
-    starter: Side
 
 
 def _parse_line(line: str) -> CardsPlayedRow:
@@ -56,7 +38,7 @@ def _parse_line(line: str) -> CardsPlayedRow:
     )
 
 
-def iter_rows(path: Path) -> Iterator[CardsPlayedRow]:
+def iter_cards_played(path: Path) -> Iterator[CardsPlayedRow]:
     """Stream rows from ``path``.
 
     Tolerates a trailing partial (non-newline-terminated) line silently —

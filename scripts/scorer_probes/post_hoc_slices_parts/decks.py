@@ -12,7 +12,8 @@ from pathlib import Path
 import numpy as np
 from scorer_probes.card_store import CardStore, is_basic, nonbasic
 
-from sealed.infrastructure.pool_file_reader import GeneratedDeck, parse_generated_decks
+from sealed.domain.deck import GeneratedDeck
+from sealed.infrastructure.corpus_files import read_generated_decks
 
 LAND_SAMPLE = 3000     # decks per builder file the nonbasic-land counts read
 COLOUR_SAMPLE = 5000   # gen4-512 decks the colour-count census reads
@@ -33,7 +34,7 @@ def deck_colours(store: CardStore, cards: tuple[str, ...]) -> int:
 
 def print_nonbasic_lands(store: CardStore, path: Path) -> None:
     counts = Counter(sum(1 for c in deck.cards if not is_basic(c) and store.is_land(c))
-                     for deck in parse_generated_decks(path, limit=LAND_SAMPLE))
+                     for deck in read_generated_decks(path, limit=LAND_SAMPLE))
     tot = sum(counts.values())
     dist = " ".join(f"{k}:{100 * v / tot:.0f}%" for k, v in sorted(counts.items()))
     print(f"{path.name}: nonbasic lands/deck -> {dist}")
@@ -79,6 +80,6 @@ def run(args: argparse.Namespace) -> None:
     for path in [args.decks_gen4_512, args.decks_gen4_256, args.decks_gen5]:
         print_nonbasic_lands(store, path)
     census = ColourCensus(store)
-    for deck in parse_generated_decks(args.decks_gen4_512):
+    for deck in read_generated_decks(args.decks_gen4_512):
         census.add(deck)
     census.report()

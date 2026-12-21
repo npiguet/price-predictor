@@ -66,8 +66,8 @@ class TestDistribSummaries:
         """A Vehicle prints power/toughness but is no creature; a 0/0 creature is one."""
         from sealed.application.picker_pools import _prepare_pools
         from sealed.application.picker_validation import _distrib_summaries
+        from sealed.domain.deck import SealedPool
         from sealed.infrastructure.card_files import ConvertedCardLocator
-        from sealed.infrastructure.pool_file_reader import SealedPool
 
         letter_dir = tmp_path / "c"
         letter_dir.mkdir()

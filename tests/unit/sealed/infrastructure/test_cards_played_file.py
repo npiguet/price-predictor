@@ -1,4 +1,4 @@
-"""Unit tests for ``cards_played_reader.iter_rows``."""
+"""``corpus_files.iter_cards_played``: the cards-played file read as ``CardsPlayedRow``s."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from sealed.domain.match import Side
-from sealed.infrastructure.cards_played_reader import iter_rows
+from sealed.infrastructure.corpus_files import iter_cards_played
 
 
 def _line(
@@ -39,7 +39,7 @@ class TestIterRows:
         text = _line((["Lightning Bolt"], ["Counterspell"]), ([], []), "A", "B") + "\n"
         path = tmp_path / "cards-played.txt"
         path.write_text(text, encoding="utf-8")
-        rows = list(iter_rows(path))
+        rows = list(iter_cards_played(path))
         assert len(rows) == 1
         row = rows[0]
         assert row.run_id == "run-x"
@@ -57,13 +57,13 @@ class TestIterRows:
         ) + "\n"
         path = tmp_path / "cards-played.txt"
         path.write_text(text, encoding="utf-8")
-        rows = list(iter_rows(path))
+        rows = list(iter_cards_played(path))
         assert rows[0].cards_played_a == ["LB", "LB", "LB"]
 
     def test_empty_file_yields_no_rows(self, tmp_path: Path):
         path = tmp_path / "cards-played.txt"
         path.write_text("", encoding="utf-8")
-        assert list(iter_rows(path)) == []
+        assert list(iter_cards_played(path)) == []
 
     def test_trailing_partial_line_tolerated(self, tmp_path: Path):
         # Two complete lines + a third line missing the newline. The third
@@ -73,7 +73,7 @@ class TestIterRows:
         partial = "2026-05-03T14:22:01Z;run-y;BLB;forge-best;forge-3sub;a"
         path = tmp_path / "cards-played.txt"
         path.write_text(complete + complete2 + partial, encoding="utf-8")
-        rows = list(iter_rows(path))
+        rows = list(iter_cards_played(path))
         assert len(rows) == 2
 
     def test_mid_file_malformed_line_raises(self, tmp_path: Path):
@@ -83,11 +83,11 @@ class TestIterRows:
         path = tmp_path / "cards-played.txt"
         path.write_text(good + bad + good2, encoding="utf-8")
         with pytest.raises(ValueError, match="Expected 11"):
-            list(iter_rows(path))
+            list(iter_cards_played(path))
 
     def test_invalid_winner_char_raises(self, tmp_path: Path):
         text = _line((["a"], ["b"]), winner="X") + "\n"
         path = tmp_path / "cards-played.txt"
         path.write_text(text, encoding="utf-8")
         with pytest.raises(ValueError, match="winner"):
-            list(iter_rows(path))
+            list(iter_cards_played(path))

@@ -14,7 +14,7 @@ from _lib import corpora
 from _lib.jsonio import write_json
 from scorer_probes.card_store import CardStore, nonbasic
 
-from sealed.infrastructure.pool_file_reader import parse_generated_decks
+from sealed.infrastructure.corpus_files import read_generated_decks
 
 OUT_NAME = "post_hoc_colors.json"
 TOP_4C_SETS = 8
@@ -120,7 +120,7 @@ class SplashTally:
 def run(args: argparse.Namespace) -> None:
     store = CardStore(args.cards_path)
     tally = SplashTally(corpora.load_winnability_labels(args.winnability_labels))
-    for deck in parse_generated_decks(args.decks_gen4_512):
+    for deck in read_generated_decks(args.decks_gen4_512):
         pips = DeckPips.of(store, nonbasic(deck.cards))
         if pips is not None:
             tally.add(deck.set_code, pips)

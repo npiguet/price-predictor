@@ -46,8 +46,9 @@ from sealed.application.encoder_heads import (
     _label_value,
 )
 from sealed.application.encoder_labels import _build_label_map
+from sealed.domain.match import CardsPlayedRow
 from sealed.infrastructure.card_files import ConvertedCardLocator
-from sealed.infrastructure.cards_played_reader import CardsPlayedRow, iter_rows
+from sealed.infrastructure.corpus_files import iter_cards_played
 
 
 def _labels_for(
@@ -101,7 +102,7 @@ def main() -> int:
     rng = random.Random(args.seed)
     rows_a: list[CardsPlayedRow] = []
     rows_b: list[CardsPlayedRow] = []
-    for row in iter_rows(args.cards_played):
+    for row in iter_cards_played(args.cards_played):
         (rows_a if rng.random() < 0.5 else rows_b).append(row)
     print(
         f"Split {len(rows_a) + len(rows_b)} games randomly (seed {args.seed}) "

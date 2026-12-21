@@ -60,3 +60,30 @@ class Deck:
     def nonbasic_cards(self) -> list[str]:
         """Cards excluding basic lands, order preserved, duplicates repeated."""
         return [c for c in self.cards if c.lower() not in BASIC_LAND_NAMES]
+
+
+@dataclass(frozen=True, slots=True)
+class SealedPool:
+    """One sealed pool: a set code and the pool's card names (a pools-file line)."""
+
+    set_code: str
+    cards: list[str]
+
+
+@dataclass(frozen=True, slots=True)
+class GeneratedDeck:
+    """A labelled, set-stamped ``Deck`` (a generated-decks file line).
+
+    ``label`` is the deck label (e.g. ``"gen-2"``,
+    ``"gen-3-experimental"``) recorded by ``build-decks --label`` and used
+    by ``match-outcomes`` as the ``method_A`` / ``method_B`` value when this
+    deck is sampled into a self-play match.
+    """
+
+    label: str
+    set_code: str
+    deck: Deck
+
+    @property
+    def cards(self) -> tuple[str, ...]:
+        return self.deck.cards

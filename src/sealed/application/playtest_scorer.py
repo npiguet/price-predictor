@@ -23,9 +23,9 @@ from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
 from sealed.domain.playtest_results import PlaytestResults, aggregate_results
 from sealed.domain.round_robin_scheduling import row_major_pairings, split_evenly
 from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.corpus_files import read_pools
 from sealed.infrastructure.playtest_connector import PlaytestConnector
 from sealed.infrastructure.pool_connector import PoolConnector
-from sealed.infrastructure.pool_file_reader import parse_pools
 from sealed.infrastructure.scorer_store import ScorerStore
 
 
@@ -159,7 +159,7 @@ class ScorerPlaytestUseCase:
         PoolConnector().generate(
             set_code, n_pools, pools_path, one_random_set=set_code is None,
         )
-        pools = parse_pools(pools_path / "pools.txt")
+        pools = read_pools(pools_path / "pools.txt")
         print(f"Pools opened from set: {', '.join(sorted({pool.set_code for pool in pools}))}")
         return [pool.cards for pool in pools]
 

@@ -50,7 +50,7 @@ from sealed.application.encoder_training_setup import (
 )
 from sealed.application.encoder_winnability_labels import _write_winnability_labels
 from sealed.infrastructure.card_files import ConvertedCardLocator
-from sealed.infrastructure.cards_played_reader import iter_rows
+from sealed.infrastructure.corpus_files import iter_cards_played
 from sealed.infrastructure.encoder_store import SealedEncoderStore
 
 # ── Config ──────────────────────────────────────────────────────────────
@@ -175,7 +175,7 @@ def _labels_from_corpus(
     build the label map and write its snapshot.
     """
     _log(f"Reading {config.cards_played_path}")
-    counters = _aggregate(iter_rows(config.cards_played_path), locator)
+    counters = _aggregate(iter_cards_played(config.cards_played_path), locator)
     _log(f"Aggregated counters for {len(counters)} card(s)")
 
     n_dropped = _drop_missing_cards(counters, locator)

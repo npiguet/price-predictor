@@ -17,8 +17,7 @@ from collections.abc import Iterable
 from statistics import mean, median
 
 from draft.domain.draft_geometry import Drafter, DraftRecord
-from sealed.domain.deck import Deck
-from sealed.infrastructure.pool_file_reader import GeneratedDeck
+from sealed.domain.deck import Deck, GeneratedDeck
 
 
 def available_agents(records: Iterable[DraftRecord]) -> list[str]:

@@ -13,7 +13,7 @@ from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import DeckBank
 
 from sealed.domain import card_embedding_layout as layout
-from sealed.infrastructure.pool_file_reader import parse_generated_decks, parse_pools
+from sealed.infrastructure.corpus_files import read_generated_decks, read_pools
 
 SEED = 42
 MIN_NONLANDS = 4          # a pair needs this many nonland cards in its deck
@@ -107,7 +107,7 @@ class PairSampler:
     def sample(self, corpus: pl.ContextCorpus, n_decks: int) -> tuple[list[AlignedPair], Counter]:
         """Up to ``n_decks`` usable pairs in a seeded random line order, and the
         line counts and skip reasons."""
-        pools, decks = parse_pools(corpus.pools), parse_generated_decks(corpus.decks)
+        pools, decks = read_pools(corpus.pools), read_generated_decks(corpus.decks)
         n = min(len(pools), len(decks))
         self.stats = Counter(pool_lines=len(pools), deck_lines=len(decks))
         order = np.random.default_rng(SEED).permutation(n)

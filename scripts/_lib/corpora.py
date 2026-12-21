@@ -14,8 +14,8 @@ from itertools import islice
 from pathlib import Path
 
 from price_predictor.application.ridge_probes import load_labels
-from sealed.domain.match import Side, match_winner
-from sealed.infrastructure.match_outcome_reader import MatchOutcome, parse_match_outcome
+from sealed.domain.match import MatchOutcome, Side, match_winner
+from sealed.infrastructure.corpus_files import iter_match_outcomes
 
 __all__ = ["MatchOutcome", "Side", "card_column", "decided_winner", "iter_matches",
            "load_winnability_labels", "open_text"]
@@ -30,16 +30,7 @@ def open_text(path: Path):
 
 def iter_matches(path: Path, limit: int | None = None) -> Iterator[MatchOutcome]:
     """The well-formed rows of a match-outcome file (plain or ``.gz``), in order."""
-
-    def parsed():
-        with open_text(path) as handle:
-            for line in handle:
-                try:
-                    yield parse_match_outcome(line)
-                except ValueError:
-                    continue
-
-    return islice(parsed(), limit)
+    return islice(iter_match_outcomes(path, on_malformed=lambda _line: None), limit)
 
 
 def decided_winner(match: MatchOutcome) -> Side | None:

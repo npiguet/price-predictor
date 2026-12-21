@@ -32,14 +32,10 @@ from scorer_probes.card_store import FC, is_basic, nonbasic
 from price_predictor.domain.value_objects import WUBRG
 from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
 from sealed.domain import card_embedding_layout as layout
+from sealed.domain.deck import GeneratedDeck, SealedPool
+from sealed.domain.match import MatchOutcome
 from sealed.infrastructure.card_files import ConvertedCardLocator
-from sealed.infrastructure.match_outcome_reader import MatchOutcome, parse_match_outcome
-from sealed.infrastructure.pool_file_reader import (
-    GeneratedDeck,
-    SealedPool,
-    parse_generated_decks,
-    parse_pools,
-)
+from sealed.infrastructure.corpus_files import iter_match_outcomes, read_generated_decks, read_pools
 from sealed.infrastructure.scorer_store import ScorerStore
 
 DATA_DIR = Path(__file__).resolve().parent
@@ -315,22 +311,17 @@ def decided_matches(path: Path, limit: int | None = None):
     ``malformed`` the lines that do not parse.
     """
     rows: list[tuple[MatchOutcome, str]] = []
-    undecided = malformed = 0
-    with corpora.open_text(path) as handle:
-        for line in handle:
-            try:
-                match = parse_match_outcome(line)
-            except ValueError:
-                malformed += 1
-                continue
-            winner = corpora.decided_winner(match)
-            if winner is None:
-                undecided += 1
-                continue
-            rows.append((match, winner.value))
-            if limit and len(rows) >= limit:
-                break
-    return rows, undecided, malformed
+    undecided = 0
+    malformed: list[str] = []
+    for match in iter_match_outcomes(path, on_malformed=malformed.append):
+        winner = corpora.decided_winner(match)
+        if winner is None:
+            undecided += 1
+            continue
+        rows.append((match, winner.value))
+        if limit and len(rows) >= limit:
+            break
+    return rows, undecided, len(malformed)
 
 
 def method_pair(method_a: str, method_b: str) -> str:
@@ -693,8 +684,8 @@ def context_queue(pools_path: Path, decks_path: Path, rng: random.Random):
     indices of their same-set lines in a seeded round-robin over sets, so a
     sample drawn from the head of the queue spreads over sets instead of
     clumping in one."""
-    pools = parse_pools(pools_path)
-    decks = parse_generated_decks(decks_path)
+    pools = read_pools(pools_path)
+    decks = read_generated_decks(decks_path)
     if len(pools) != len(decks):
         raise SystemExit(f"corpus misalignment: {len(pools)} pools vs {len(decks)} decks")
     return pools, decks, round_robin(lines_by_set(pools, decks), rng)

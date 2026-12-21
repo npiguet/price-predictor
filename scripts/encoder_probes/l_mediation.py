@@ -19,7 +19,7 @@ One pass over ~974k game lines of
 Also accumulates per-set aggregates (mean raw score contribution, gold and
 pip density of the decks seen) and per-build-method win rates.
 
-Reads the corpus through ``sealed``'s ``cards_played_reader``: a malformed
+Reads the corpus through ``sealed``'s ``corpus_files``: a malformed
 line stops the run, and an unterminated last line (a crash mid-write) is
 dropped.
 
@@ -53,7 +53,8 @@ from mediation_table import (  # noqa: E402
     stratum_scores,
 )
 
-from sealed.infrastructure.cards_played_reader import CardsPlayedRow, iter_rows  # noqa: E402
+from sealed.domain.match import CardsPlayedRow
+from sealed.infrastructure.corpus_files import iter_cards_played  # noqa: E402
 
 OUT_NAME = "l_mediation_table.pkl"
 
@@ -310,7 +311,7 @@ def aggregate(args: argparse.Namespace, tbl: pd.DataFrame, t0: float) -> Aggrega
     ids = CardIds(list(tbl["card_name"]))
     gold, pips = card_features(tbl, ids.capacity)
     agg = Aggregate(ids, StrataCounters(ids.capacity), CorpusTotals(gold, pips))
-    rows = iter_rows(args.corpus)
+    rows = iter_cards_played(args.corpus)
     for lineno, row in enumerate(islice(rows, args.limit) if args.limit else rows):
         game = Game.of(row, ids)
         agg.counters.add(game)

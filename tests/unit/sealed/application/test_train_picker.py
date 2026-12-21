@@ -149,7 +149,7 @@ class TestAuditorEndToEnd:
         from sealed.application.train_picker import TrainPickerUseCase
         from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
         from sealed.infrastructure.card_files import ConvertedCardLocator
-        from sealed.infrastructure.pool_file_reader import parse_pools
+        from sealed.infrastructure.corpus_files import read_pools
         from sealed.infrastructure.scorer_store import ScorerStore
 
         # The use case runs cleanly with an auditor configured.
@@ -165,7 +165,7 @@ class TestAuditorEndToEnd:
         device = _select_device()
         scorer = ScorerStore().load_model(scorer_path, device)
         auditor = ScorerStore().load_model(auditor_path, device)
-        prepared = _prepare_pools(parse_pools(pools_path), ConvertedCardLocator(cards_dir))
+        prepared = _prepare_pools(read_pools(pools_path), ConvertedCardLocator(cards_dir))
         picker = DeckPicker(DeckPickerConfig(embedding_dim=WIDTH, d_model=WIDTH, n_heads=8))
         picker.to(device)
         with_aud = _validate(picker, prepared, ValidationContext(scorer, auditor, 2, device))

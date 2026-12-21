@@ -14,7 +14,7 @@ from torch.utils.data import DataLoader
 
 from sealed.application.scorer_log import _log
 from sealed.domain.deck_scorer import DeckScorer
-from sealed.infrastructure.match_outcome_reader import load_match_outcomes
+from sealed.infrastructure.corpus_files import iter_match_outcomes
 from sealed.infrastructure.match_outcomes_loader import (
     EmbeddingTable,
     MatchTrainingExample,
@@ -31,7 +31,7 @@ def _load_dataset(
 ) -> tuple[list[MatchTrainingExample], list[MatchTrainingExample], EmbeddingTable]:
     """Load all outcomes, build a shared EmbeddingTable, and randomly split examples."""
     t0 = time.monotonic()
-    outcomes = load_match_outcomes(config.outcomes_path)
+    outcomes = list(iter_match_outcomes(config.outcomes_path))
     _log(f"  parsed {len(outcomes)} match outcomes ({time.monotonic() - t0:.1f}s)")
 
     t1 = time.monotonic()

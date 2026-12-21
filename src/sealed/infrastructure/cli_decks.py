@@ -12,6 +12,7 @@ from sealed.infrastructure.cli_common import (
     _add_cards_path,
     _card_embeddings_path,
 )
+from sealed.infrastructure.corpus_files import deck_label
 
 
 def _parse_restarts(value: str) -> int | str:
@@ -30,40 +31,6 @@ def _parse_restarts(value: str) -> int | str:
             f"--restarts must be >= 1, got: {n}"
         )
     return n
-
-
-#: The generated-decks file's separators, which no label may contain.
-_LABEL_SEPARATORS = frozenset({";", "|"})
-
-
-def _has_separator(value: str) -> bool:
-    return any(ch in _LABEL_SEPARATORS for ch in value)
-
-
-def _has_whitespace(value: str) -> bool:
-    return any(ch.isspace() for ch in value)
-
-
-def _label_refusal(value: str) -> str | None:
-    """Why ``value`` cannot be a --label, or None."""
-    if not value:
-        return "--label must be a non-empty string"
-    if _has_separator(value):
-        return (
-            f"--label must not contain ';' or '|' (file-format separators), "
-            f"got: {value!r}"
-        )
-    if _has_whitespace(value):
-        return f"--label must not contain whitespace, got: {value!r}"
-    return None
-
-
-def _parse_label(value: str) -> str:
-    """Parse --label: a non-empty string with no ';', '|', or whitespace."""
-    refusal = _label_refusal(value)
-    if refusal is not None:
-        raise argparse.ArgumentTypeError(refusal)
-    return value
 
 
 def _build_analyze_generated_decks_parser(subparsers) -> None:
@@ -107,7 +74,7 @@ def _add_build_decks_io_flags(build_parser: argparse.ArgumentParser) -> None:
     )
     build_parser.add_argument(
         "--label",
-        type=_parse_label,
+        type=deck_label,
         required=True,
         help=(
             "Deck label written as the first column of every output "
@@ -218,7 +185,7 @@ def _build_pick_decks_parser(subparsers) -> None:
     _add_cards_path(parser)
     _add_card_embeddings_path(parser)
     parser.add_argument(
-        "--label", type=_parse_label, required=True,
+        "--label", type=deck_label, required=True,
         help=(
             "Deck label written as the first column of every output "
             "line. Must be non-empty without ';', '|', or whitespace."
@@ -300,7 +267,7 @@ def run_pick_decks(args: argparse.Namespace) -> int:
 def run_analyze_generated_decks(args: argparse.Namespace) -> int:
     """Print composition stats over generated-decks files."""
     from sealed.application.analyze_generated_decks import analyze_decks
-    from sealed.infrastructure.pool_file_reader import parse_generated_decks
+    from sealed.infrastructure.corpus_files import read_generated_decks
 
     deck_paths: list[Path] = list(args.decks_files)
     all_decks = []
@@ -309,7 +276,7 @@ def run_analyze_generated_decks(args: argparse.Namespace) -> int:
         if not path.exists():
             print(f"Error: file not found: {path}", file=sys.stderr)
             return 2
-        decks = parse_generated_decks(path)
+        decks = read_generated_decks(path)
         all_decks.extend(decks)
         source_summary.append((str(path), len(decks)))
 

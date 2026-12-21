@@ -52,8 +52,8 @@ from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.corpus_files import read_pools
 from sealed.infrastructure.picker_store import PickerStore
-from sealed.infrastructure.pool_file_reader import parse_pools
 from sealed.infrastructure.scorer_store import ScorerStore
 
 RANDOM_SEED = 42  # hardcoded (FR-018); governs init, shuffle, sampling, split.
@@ -127,7 +127,7 @@ def _prepare_training_pools(
     locator = ConvertedCardLocator(
         config.cards_path, card_embeddings_path=config.card_embeddings_path,
     )
-    prepared = _prepare_pools(parse_pools(config.pools_path), locator)
+    prepared = _prepare_pools(read_pools(config.pools_path), locator)
     if not prepared:
         raise ValueError(
             f"No usable pools in {config.pools_path} (every pool had fewer "

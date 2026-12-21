@@ -171,11 +171,11 @@ def _label_maps(sources: LabelSources):
     from sealed.application.encoder_counters import _aggregate
     from sealed.application.encoder_labels import _build_label_map
     from sealed.infrastructure.card_files import ConvertedCardLocator
-    from sealed.infrastructure.cards_played_reader import iter_rows
+    from sealed.infrastructure.corpus_files import iter_cards_played
 
     locator = ConvertedCardLocator(sources.cards_folder)
     labels = _build_label_map(
-        _aggregate(iter_rows(sources.cards_played_path), locator), sources.shrinkage_k,
+        _aggregate(iter_cards_played(sources.cards_played_path), locator), sources.shrinkage_k,
     )
     # Embeddings are keyed by file stem; the label map by canonical name —
     # ConvertedCardLocator.text_path(name).stem bridges the two.

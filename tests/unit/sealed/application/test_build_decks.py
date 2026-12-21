@@ -246,9 +246,9 @@ class TestGeneratedDecksFixture:
     """Verify the shared fixture round-trips correctly through parsing."""
 
     def test_fixture_yields_three_decks(self, synthetic_generated_decks_file):
-        from sealed.infrastructure.pool_file_reader import parse_generated_decks
+        from sealed.infrastructure.corpus_files import read_generated_decks
 
-        decks = parse_generated_decks(synthetic_generated_decks_file)
+        decks = read_generated_decks(synthetic_generated_decks_file)
         assert len(decks) == 3
         for deck in decks:
             assert deck.label == "gen-test"

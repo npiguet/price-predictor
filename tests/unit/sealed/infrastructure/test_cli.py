@@ -11,7 +11,7 @@ import pytest
 import torch
 
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.cli_decks import _parse_label, _parse_restarts
+from sealed.infrastructure.cli_decks import _parse_restarts
 from sealed.infrastructure.cli_encode_cards import run_encode_cards
 from sealed.infrastructure.cli_match_outcomes import run_match_outcomes
 from sealed.infrastructure.cli_playtest_scorer import run_playtest_scorer
@@ -486,36 +486,6 @@ class TestParseRestarts:
     def test_unknown_string_includes_value_in_message(self):
         with pytest.raises(argparse.ArgumentTypeError, match="'random-init'"):
             _parse_restarts("random-init")
-
-
-class TestParseLabel:
-    """``--label`` is a non-empty string with no ';', '|', or whitespace."""
-
-    def test_alphanum_hyphen_accepted(self):
-        assert _parse_label("gen-2") == "gen-2"
-        assert _parse_label("gen-3-experimental") == "gen-3-experimental"
-        assert _parse_label("forge-best") == "forge-best"
-        assert _parse_label("a") == "a"
-
-    def test_empty_rejected(self):
-        with pytest.raises(argparse.ArgumentTypeError, match="non-empty"):
-            _parse_label("")
-
-    def test_semicolon_rejected(self):
-        with pytest.raises(argparse.ArgumentTypeError, match="';' or '\\|'"):
-            _parse_label("has;semi")
-
-    def test_pipe_rejected(self):
-        with pytest.raises(argparse.ArgumentTypeError, match="';' or '\\|'"):
-            _parse_label("has|pipe")
-
-    def test_whitespace_rejected(self):
-        with pytest.raises(argparse.ArgumentTypeError, match="whitespace"):
-            _parse_label("has space")
-
-    def test_tab_rejected(self):
-        with pytest.raises(argparse.ArgumentTypeError, match="whitespace"):
-            _parse_label("has\ttab")
 
 
 class TestMatchOutcomesWorkerPrerequisites:

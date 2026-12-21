@@ -112,7 +112,7 @@ _ALLOWED: dict[str, set[str] | None] = {
         "MatchWorkerConnector", "WorkerLaunch", "WorkerDecks", "WorkerRecords",
         "WorkerStopProtocol",
     },
-    "sealed.infrastructure.pool_file_reader": {"format_generated_deck"},
+    "sealed.infrastructure.corpus_files": {"format_generated_deck"},
 }
 
 _GOVERNED_PACKAGES = ("price_predictor", "sealed")

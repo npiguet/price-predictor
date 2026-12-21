@@ -44,12 +44,13 @@ from sealed.application.build_decks import BuildDecksConfig, BuildDecksUseCase
 from sealed.application.deck_assembly import load_pool_embeddings
 from sealed.application.pick_decks import LoadedPicker, PickDecksUseCase
 from sealed.application.playtest_scorer import format_decks_for_display, score_decks
+from sealed.domain.deck import SealedPool
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.card_files import ConvertedCardLocator
+from sealed.infrastructure.corpus_files import read_pools
 from sealed.infrastructure.picker_store import PickerStore
 from sealed.infrastructure.playtest_connector import PlaytestConnector
 from sealed.infrastructure.pool_connector import PoolConnector
-from sealed.infrastructure.pool_file_reader import SealedPool, parse_pools
 from sealed.infrastructure.scorer_store import ScorerStore
 
 
@@ -90,13 +91,13 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
 def _load_pools(args: argparse.Namespace) -> tuple[Path, list[SealedPool]]:
     if args.pools_path is not None:
         _log(f"Using existing pools: {args.pools_path}")
-        return args.pools_path, parse_pools(args.pools_path)
+        return args.pools_path, read_pools(args.pools_path)
     pools_dir = args.output_dir / "pools"
     pools_dir.mkdir(parents=True, exist_ok=True)
     _log(f"Generating {args.size} pools (set={args.set_code or 'random'})...")
     PoolConnector().generate(args.set_code, args.size, pools_dir)
     pools_file = pools_dir / "pools.txt"
-    return pools_file, parse_pools(pools_file)
+    return pools_file, read_pools(pools_file)
 
 
 def _keep_buildable(

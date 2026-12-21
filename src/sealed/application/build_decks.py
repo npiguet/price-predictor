@@ -8,6 +8,7 @@ from pathlib import Path
 
 import torch
 
+from price_predictor.infrastructure.append_only import count_complete_lines_and_truncate_partial
 from sealed.application.deck_assembly import (
     assemble_full_deck,
     load_pool_embeddings,
@@ -17,11 +18,7 @@ from sealed.domain.deck import Deck
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch, DeckSearchSettings
 from sealed.infrastructure.card_files import ConvertedCardLocator
-from sealed.infrastructure.pool_file_reader import (
-    count_complete_lines_and_truncate_partial,
-    format_generated_deck,
-    parse_pools,
-)
+from sealed.infrastructure.corpus_files import format_generated_deck, read_pools
 from sealed.infrastructure.scorer_store import ScorerStore
 
 
@@ -131,7 +128,7 @@ class BuildDecksUseCase:
     """
 
     def execute(self, config: BuildDecksConfig) -> int:
-        pools = parse_pools(config.pools_path)
+        pools = read_pools(config.pools_path)
         model = self._load_model(config.checkpoint)
         locator = ConvertedCardLocator(
             config.cards_path, card_embeddings_path=config.card_embeddings_path,

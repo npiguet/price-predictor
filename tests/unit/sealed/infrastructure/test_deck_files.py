@@ -1,17 +1,20 @@
-"""Unit tests for parse_pools()."""
+"""The pools and generated-decks files: read_pools, read_generated_decks and the deck label."""
 
 from __future__ import annotations
 
+import argparse
+
 import pytest
 
-from sealed.infrastructure.pool_file_reader import SealedPool, parse_generated_decks, parse_pools
+from sealed.domain.deck import SealedPool
+from sealed.infrastructure.corpus_files import deck_label, read_generated_decks, read_pools
 
 
 class TestParsePools:
     def test_parses_single_pool(self, tmp_path):
         f = tmp_path / "pools.txt"
         f.write_text("MH3;Card A|Card B|Card C\n", encoding="utf-8")
-        assert parse_pools(f) == [SealedPool("MH3", ["Card A", "Card B", "Card C"])]
+        assert read_pools(f) == [SealedPool("MH3", ["Card A", "Card B", "Card C"])]
 
     def test_parses_multiple_pools_with_different_set_codes(self, tmp_path):
         f = tmp_path / "pools.txt"
@@ -20,7 +23,7 @@ class TestParsePools:
             "BLB;Moonrise Cleric|Bark-Knuckle Boxer\n",
             encoding="utf-8",
         )
-        assert parse_pools(f) == [
+        assert read_pools(f) == [
             SealedPool("MH3", ["Flare of Denial", "Wight of the Reliquary"]),
             SealedPool("BLB", ["Moonrise Cleric", "Bark-Knuckle Boxer"]),
         ]
@@ -34,7 +37,7 @@ class TestParsePools:
             "BLB;Card C\n",
             encoding="utf-8",
         )
-        result = parse_pools(f)
+        result = read_pools(f)
         assert len(result) == 2
         assert result[0].set_code == "MH3"
         assert result[1].set_code == "BLB"
@@ -42,18 +45,18 @@ class TestParsePools:
     def test_pool_with_one_card(self, tmp_path):
         f = tmp_path / "pools.txt"
         f.write_text("MH3;OnlyCard\n", encoding="utf-8")
-        assert parse_pools(f) == [SealedPool("MH3", ["OnlyCard"])]
+        assert read_pools(f) == [SealedPool("MH3", ["OnlyCard"])]
 
     def test_raises_on_missing_separator(self, tmp_path):
         f = tmp_path / "pools.txt"
         f.write_text("Card A|Card B|Card C\n", encoding="utf-8")
         with pytest.raises(ValueError, match="missing ';'"):
-            parse_pools(f)
+            read_pools(f)
 
     def test_empty_file_returns_empty_list(self, tmp_path):
         f = tmp_path / "pools.txt"
         f.write_text("", encoding="utf-8")
-        assert parse_pools(f) == []
+        assert read_pools(f) == []
 
 
 class TestLimit:
@@ -62,15 +65,45 @@ class TestLimit:
     def test_parse_pools_stops_after_limit_pools(self, tmp_path):
         f = tmp_path / "pools.txt"
         f.write_text("\nMH3;A|B\n\nBLB;C\nno separator here\n", encoding="utf-8")
-        assert parse_pools(f, limit=2) == [SealedPool("MH3", ["A", "B"]), SealedPool("BLB", ["C"])]
+        assert read_pools(f, limit=2) == [SealedPool("MH3", ["A", "B"]), SealedPool("BLB", ["C"])]
         with pytest.raises(ValueError, match="separator"):
-            parse_pools(f)
+            read_pools(f)
 
-    def test_parse_generated_decks_stops_after_limit_decks(self, tmp_path):
+    def test_read_generated_decks_stops_after_limit_decks(self, tmp_path):
         f = tmp_path / "decks.txt"
         f.write_text("gen-1;MH3;A|B\ngen-2;BLB;C\nbroken\n", encoding="utf-8")
-        (deck,) = parse_generated_decks(f, limit=1)
+        (deck,) = read_generated_decks(f, limit=1)
         assert (deck.label, deck.set_code, deck.cards) == ("gen-1", "MH3", ("A", "B"))
-        assert len(parse_generated_decks(f, limit=2)) == 2
+        assert len(read_generated_decks(f, limit=2)) == 2
         with pytest.raises(ValueError, match="label/set-code"):
-            parse_generated_decks(f)
+            read_generated_decks(f)
+
+
+class TestDeckLabel:
+    """``--label`` is a non-empty string with no ';', '|', or whitespace."""
+
+    def test_alphanum_hyphen_accepted(self):
+        assert deck_label("gen-2") == "gen-2"
+        assert deck_label("gen-3-experimental") == "gen-3-experimental"
+        assert deck_label("forge-best") == "forge-best"
+        assert deck_label("a") == "a"
+
+    def test_empty_rejected(self):
+        with pytest.raises(argparse.ArgumentTypeError, match="non-empty"):
+            deck_label("")
+
+    def test_semicolon_rejected(self):
+        with pytest.raises(argparse.ArgumentTypeError, match="';' or '\\|'"):
+            deck_label("has;semi")
+
+    def test_pipe_rejected(self):
+        with pytest.raises(argparse.ArgumentTypeError, match="';' or '\\|'"):
+            deck_label("has|pipe")
+
+    def test_whitespace_rejected(self):
+        with pytest.raises(argparse.ArgumentTypeError, match="whitespace"):
+            deck_label("has space")
+
+    def test_tab_rejected(self):
+        with pytest.raises(argparse.ArgumentTypeError, match="whitespace"):
+            deck_label("has\ttab")
