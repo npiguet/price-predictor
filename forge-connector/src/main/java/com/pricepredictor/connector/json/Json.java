@@ -29,31 +29,33 @@ public final class Json {
     private Json() {
     }
 
+    /** The characters written as a backslash and a letter... */
+    private static final String SHORT_ESCAPED = "\"\\\n\r\t\b\f";
+
+    /** ...and the letter each is written with, at the same index. */
+    private static final String SHORT_ESCAPES = "\"\\nrtbf";
+
     /** A JSON string literal, or {@code null} for a null input. */
     public static String string(String value) {
         if (value == null) return "null";
         StringBuilder sb = new StringBuilder(value.length() + 2);
         sb.append('"');
         for (int i = 0; i < value.length(); i++) {
-            char c = value.charAt(i);
-            switch (c) {
-                case '"' -> sb.append("\\\"");
-                case '\\' -> sb.append("\\\\");
-                case '\n' -> sb.append("\\n");
-                case '\r' -> sb.append("\\r");
-                case '\t' -> sb.append("\\t");
-                case '\b' -> sb.append("\\b");
-                case '\f' -> sb.append("\\f");
-                default -> {
-                    if (c < 0x20) {
-                        sb.append(String.format("\\u%04x", (int) c));
-                    } else {
-                        sb.append(c);
-                    }
-                }
-            }
+            appendEscaped(sb, value.charAt(i));
         }
         return sb.append('"').toString();
+    }
+
+    /** {@code c} as it is spelled inside a string literal. */
+    private static void appendEscaped(StringBuilder sb, char c) {
+        int shortEscape = SHORT_ESCAPED.indexOf(c);
+        if (shortEscape >= 0) {
+            sb.append('\\').append(SHORT_ESCAPES.charAt(shortEscape));
+        } else if (c < 0x20) {
+            sb.append(String.format("\\u%04x", (int) c));
+        } else {
+            sb.append(c);
+        }
     }
 
     /** A JSON array of strings. */
@@ -89,20 +91,30 @@ public final class Json {
         if (value == null) {
             return "null";
         }
-        if (value instanceof Boolean || value instanceof Number) {
+        if (isBare(value)) {
             return String.valueOf(value);
         }
         if (value instanceof Map<?, ?> map) {
-            StringJoiner joiner = new StringJoiner(",", "{", "}");
-            for (Map.Entry<?, ?> entry : map.entrySet()) {
-                joiner.add(string(text(entry.getKey())) + ":" + value(entry.getValue()));
-            }
-            return joiner.toString();
+            return fieldsOf(map);
         }
         if (value instanceof Iterable<?> items) {
             return array(items, Json::value);
         }
         return string(text(value));
+    }
+
+    /** Whether {@code value} is written bare: a boolean or a number. */
+    private static boolean isBare(Object value) {
+        return value instanceof Boolean || value instanceof Number;
+    }
+
+    /** {@code map} as an object, its keys spelled as {@link #text} spells them. */
+    private static String fieldsOf(Map<?, ?> map) {
+        ObjectWriter object = object();
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            object.value(text(entry.getKey()), entry.getValue());
+        }
+        return object.render();
     }
 
     /** A non-null scalar's spelling: its wire name if it has one. */

@@ -20,7 +20,7 @@ public final class JsonParts {
     public static List<String> elements(String array) {
         String body = inside(array, '[', ']');
         List<String> parts = new ArrayList<>();
-        for (String part : topLevel(body)) {
+        for (String part : TopLevelCuts.of(body)) {
             parts.add(part);
         }
         return parts;
@@ -30,7 +30,7 @@ public final class JsonParts {
     public static Map<String, String> fields(String object) {
         String body = inside(object, '{', '}');
         Map<String, String> fields = new LinkedHashMap<>();
-        for (String member : topLevel(body)) {
+        for (String member : TopLevelCuts.of(body)) {
             int colon = nameEnd(member);
             String name = member.substring(member.indexOf('"') + 1, colon - 1);
             fields.put(name, member.substring(colon + 1).strip());
@@ -41,44 +41,17 @@ public final class JsonParts {
     /** What lies between the outer brackets of {@code json}. */
     private static String inside(String json, char open, char close) {
         String trimmed = json.strip();
-        if (trimmed.length() < 2 || trimmed.charAt(0) != open
-                || trimmed.charAt(trimmed.length() - 1) != close) {
+        if (!enclosed(trimmed, open, close)) {
             throw new IllegalArgumentException("not a JSON " + (open == '[' ? "array" : "object")
                     + ": " + abbreviate(json));
         }
         return trimmed.substring(1, trimmed.length() - 1);
     }
 
-    /** {@code body} cut at every comma outside a string and outside any nesting. */
-    private static List<String> topLevel(String body) {
-        List<String> parts = new ArrayList<>();
-        int depth = 0;
-        boolean inString = false;
-        int start = 0;
-        for (int i = 0; i < body.length(); i++) {
-            char c = body.charAt(i);
-            if (inString) {
-                if (c == '\\') {
-                    i++;
-                } else if (c == '"') {
-                    inString = false;
-                }
-            } else if (c == '"') {
-                inString = true;
-            } else if (c == '[' || c == '{') {
-                depth++;
-            } else if (c == ']' || c == '}') {
-                depth--;
-            } else if (c == ',' && depth == 0) {
-                parts.add(body.substring(start, i).strip());
-                start = i + 1;
-            }
-        }
-        String last = body.substring(start).strip();
-        if (!last.isEmpty() || !parts.isEmpty()) {
-            parts.add(last);
-        }
-        return parts;
+    /** Whether {@code text} opens with {@code open} and closes with {@code close}. */
+    private static boolean enclosed(String text, char open, char close) {
+        return text.length() >= 2 && text.charAt(0) == open
+                && text.charAt(text.length() - 1) == close;
     }
 
     /** The index of the colon after a member's quoted name. */
