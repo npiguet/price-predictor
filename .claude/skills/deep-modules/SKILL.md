@@ -53,8 +53,12 @@ several files.
 
 **Entry points are the exception to the kind rule.** The command-line modules (`cli.py`, `cli_*.py`)
 are the composition root: nothing imports them but `__main__` and their tests. Grouping them in
-one package is fine when its interface is `main(argv=None)` (plus `build_parser` if help-text tests
-need it) and tests drive commands through `main([...])`, not through `run_*` or `_parse_*`.
+one package is fine when its interface is `main(argv=None)` plus `build_parser`. Tests reach a
+command's behaviour through `build_parser().parse_args(argv).func(args)` (a small
+`handler(command)` test helper), and `main([...])` only where the run manifest or the exit path is
+the subject; no test imports a `run_*` or `_parse_*`. A command's private subpackage exposes to its
+parent only what the parent calls (`add_parser`); a runner reached through `set_defaults(func=...)`
+is not part of it.
 
 ### 3. Design each interface before moving code
 
@@ -76,6 +80,10 @@ interface the callers use today is the starting measurement, never the target.
 Changing callers is part of the job (the user, 2026-12-21): in `src/`, `scripts/` and `tests/`, in
 any package, rewrite them onto the smaller or more general interface whenever that reasonably
 narrows it. The work of rewriting callers is never a reason to keep a name public.
+
+Before promising "type X carries Y", look for what pins X: a Java twin, a manifest document, a
+test asserting its fields one to one. A pinned type keeps its shape, and the plan keeps Y as its
+own public name instead.
 
 A value type with no I/O knowledge (a dataclass of domain fields) that several packages pass around
 belongs in the layer's `domain` package; moving it there narrows the interface legitimately. A
@@ -120,11 +128,13 @@ after the move.
 
 ### 6. Tests go through the interface
 
+
 A package's tests import `from pkg import ...` like any caller. A test that needs a private name
 shows that the interface lacks something, or that the test pins an implementation choice: fix the
 interface or test the behaviour. The one place a private import is allowed is the package's own
-test folder, for an algorithm whose cases cannot be reached through the interface at a sane cost;
-say so in that test's docstring.
+test folder (`tests/.../<package>/`), for an algorithm whose cases cannot be reached through the
+interface at a sane cost; say so in that test's docstring, and let the boundary test encode the
+exception.
 
 ### 7. Make the boundary a test
 
@@ -143,16 +153,33 @@ the user instead of either enforcing it silently or dropping it.
 An existing boundary test is a caller: rewrite `tests/unit/effects/test_import_boundaries.py`'s
 allow-list to the new paths and the narrowed names in the same commit as the move.
 
-Plant one violation and watch the test fail before trusting it.
+The test also holds one `__all__` table per package, so widening an interface means editing the
+test; checks strings (monkeypatch targets) as well as imports; probes the torch-free packages in a
+fresh interpreter; and asserts what the folder may contain. Keep its AST helpers small: it must
+score 10.0 like any file.
+
+Plant one violation per rule and watch the test fail before trusting it.
 
 ### 8. Execute and verify
 
+- Characterise before the first move, from an export of the base commit (`git archive <base>`
+  into the scratch dir), with one script run against both trees that tries the new import path
+  first, then the old: readers and writers, store payload keys, connector command lines (JVM
+  `-D` order included), `--help` of every command, and every refusal. Include one case per pair
+  of checks that can fail together: folding checks into one function changes which error wins.
+- State the check order in the plan for any constructor-like function that validates; a check that
+  queries a JVM is stubbed at its owning module (`price_predictor.infrastructure.jvm_processes`),
+  and every test that builds the object needs the stub.
 - One package per commit: `git mv` first so history follows, then the interface changes and
-  caller rewrites, then its tests.
+  caller rewrites, then its tests. Renames stay staged after `git mv`: check
+  `git diff --cached --stat` before each commit, or commit with pathspecs.
 - Before/after: `interface_report.py` (production width and reaching files down), `cs review` on
   every touched file (10.0), `ruff check`, the tests covering the callers.
-- `grep` the old dotted paths over `src scripts tests`, `*.md` (`CLAUDE.md`, `src/*/docs/`,
-  `GLOSSARY.md`) and string constants: nothing left. Update docs through **maintaining-claude-md**.
+- `grep` the old dotted paths and the names of deleted functions over `src scripts tests`, Java
+  comments under `forge-connector/`, `*.md` (`CLAUDE.md`, `src/*/docs/`, `GLOSSARY.md`, specs) and
+  string constants: nothing left.
+- Look for config fields and parameters only a test still reads once their knowledge moved into a
+  package: delete them. Update docs through **maintaining-claude-md**.
 - CLI help text and every output file a moved command writes: byte-identical before and after.
 
 ## Red flags (Ousterhout's list, as they show in this repo)
