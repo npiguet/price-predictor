@@ -192,6 +192,19 @@ def _held_out_listing(
     present = frozenset(name for name in listed_files if name not in undealt)
     held_out = trees.holdout(config.holdout)
     carriers = _held_out_carriers(listed_files, trees.card_texts(), undealt, held_out)
+    _log_left_out(undealt, non_deck)
+    if not carriers:
+        logger.error(
+            "None of the %d card(s) in %s carries a text only listed cards "
+            "carry; nothing to cover.", len(listed), only_cards,
+        )
+        return None
+    return _Listing(texts, present, held_out, carriers)
+
+
+def _log_left_out(undealt: set[str], non_deck: set[str]) -> None:
+    """Log the listed cards the round leaves out: those no sealed pool deals,
+    then those of a non-deck type."""
     if len(undealt) > len(non_deck):
         logger.info("Held-out round: %d listed card(s) no sealed pool deals left out",
                     len(undealt - non_deck))
@@ -200,13 +213,6 @@ def _held_out_listing(
             "Held-out round: %d listed card(s) of a non-deck type left out",
             len(non_deck),
         )
-    if not carriers:
-        logger.error(
-            "None of the %d card(s) in %s carries a text only listed cards "
-            "carry; nothing to cover.", len(listed), only_cards,
-        )
-        return None
-    return _Listing(texts, present, held_out, carriers)
 
 
 def _text_rounds(
