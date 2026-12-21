@@ -92,13 +92,8 @@ def _build_encoder_from_config(
 
 
 def _load_encoder_dispatch(encoder_path: Path) -> tuple[torch.nn.Module, int]:
-    """Load an encoder checkpoint, dispatching between sealed and price formats."""
-    raw = torch.load(encoder_path, map_location="cpu", weights_only=False)
-    config_dict = raw["config"]
-    if "n_pool_queries" in config_dict:
-        from sealed.infrastructure.checkpoints import SealedEncoderStore
-        encoder, sealed_cfg = SealedEncoderStore().load_encoder(encoder_path)
-        return encoder, sealed_cfg.max_seq_len
-    from price_predictor.infrastructure.transformer_store import load_model
-    encoder, price_cfg = load_model(encoder_path)
-    return encoder, price_cfg.max_seq_len
+    """Load an encoder checkpoint, a sealed or a price encoder's."""
+    from sealed.infrastructure.checkpoints import load_card_encoder
+
+    encoder, encoder_config = load_card_encoder(encoder_path)
+    return encoder, encoder_config.max_seq_len
