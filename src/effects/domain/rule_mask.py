@@ -112,11 +112,7 @@ def copy_weights(
     curation = getattr(record, "curation", None)
     if mode is None or curation is None:
         return FULL_WEIGHT
-    # A per-colour mana reading the map names trains the ladder it reads.
-    full = frozenset(
-        field for rule in curation.drawn_rules for output in rule_outputs.get(rule, ())
-        for field in output_fields(output)
-    )
+    full = _drawn_fields(curation, rule_outputs)
     if RuleMask(mode) is RuleMask.HARD:
         if not curation.is_added:
             return FULL_WEIGHT
@@ -125,6 +121,17 @@ def copy_weights(
     if share == 1.0:
         return FULL_WEIGHT
     return CopyWeights(share, full)
+
+
+def _drawn_fields(curation, rule_outputs: Mapping[str, tuple[str, ...]]) -> frozenset[str]:
+    """The fields the effective outputs of ``curation``'s drawn rules name.
+
+    A per-colour mana reading the map names trains the ladder it reads.
+    """
+    return frozenset(
+        field for rule in curation.drawn_rules for output in rule_outputs.get(rule, ())
+        for field in output_fields(output)
+    )
 
 
 def weighed_by_class(weights: CopyWeights, record) -> CopyWeights:
