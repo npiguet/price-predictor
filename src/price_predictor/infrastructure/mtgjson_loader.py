@@ -51,6 +51,45 @@ def _compute_is_abu_only(
     return bool(legal_set_codes) and legal_set_codes.issubset(_ABU_SET_CODES)
 
 
+def _set_release_year(set_info: dict | list) -> int:
+    """Return the set's release year from its set-level data, 1993 when absent or earlier."""
+    if not isinstance(set_info, dict):
+        return 1993
+    try:
+        return max(int(str(set_info.get("releaseDate", ""))[:4]), 1993)
+    except (ValueError, TypeError):
+        return 1993
+
+
+def _is_kept_printing(card: dict) -> bool:
+    """Return True for a paper-available, English, non-funny, non-online-only printing."""
+    return (
+        "paper" in card.get("availability", [])
+        and not card.get("isFunny", False)
+        and not card.get("isOnlineOnly", False)
+        and card.get("language", "English") == "English"
+    )
+
+
+def _printing_meta(card: dict, set_code: str, set_release_year: int) -> dict[str, Any]:
+    """Return the metadata kept for one printing."""
+    raw_legalities = card.get("legalities", {})
+    return {
+        "rarity": card.get("rarity", ""),
+        "setCode": card.get("setCode", set_code),
+        "isReserved": card.get("isReserved", False),
+        "legalities": raw_legalities,
+        "printings": card.get("printings", []),
+        "is_constructed_legal": _is_constructed_legal(raw_legalities),
+        "setReleaseYear": set_release_year,
+    }
+
+
+def _set_cards(set_info: dict | list) -> list:
+    """Return a set's cards, whether the set is a list of cards or a set object."""
+    return set_info if isinstance(set_info, list) else set_info.get("cards", [])
+
+
 def build_name_to_uuids(
     allprintings_path: Path,
 ) -> tuple[dict[str, list[str]], dict[str, dict[str, Any]]]:
@@ -69,52 +108,31 @@ def build_name_to_uuids(
     with open(allprintings_path, encoding="utf-8") as f:
         data = json.load(f)
 
-    sets_data = data.get("data", {})
-    for set_code, set_info in sets_data.items():
-        cards = set_info if isinstance(set_info, list) else set_info.get("cards", [])
-
-        # Extract the set's release year from set-level data; fallback to 1993
-        set_release_year = 1993
-        if isinstance(set_info, dict):
-            raw_date = set_info.get("releaseDate", "")
-            try:
-                set_release_year = int(str(raw_date)[:4])
-                if set_release_year < 1993:
-                    set_release_year = 1993
-            except (ValueError, TypeError):
-                set_release_year = 1993
-
-        for card in cards:
-            # Apply filters
-            availability = card.get("availability", [])
-            if "paper" not in availability:
-                continue
-            if card.get("isFunny", False):
-                continue
-            if card.get("isOnlineOnly", False):
-                continue
-            if card.get("language", "English") != "English":
-                continue
-
+    for set_code, set_info in data.get("data", {}).items():
+        set_release_year = _set_release_year(set_info)
+        for card in filter(_is_kept_printing, _set_cards(set_info)):
             name = card.get("name", "")
             uuid = card.get("uuid", "")
             if name and uuid:
-                if name not in mapping:
-                    mapping[name] = []
-                mapping[name].append(uuid)
-                raw_legalities = card.get("legalities", {})
-                uuid_meta[uuid] = {
-                    "rarity": card.get("rarity", ""),
-                    "setCode": card.get("setCode", set_code),
-                    "isReserved": card.get("isReserved", False),
-                    "legalities": raw_legalities,
-                    "printings": card.get("printings", []),
-                    "is_constructed_legal": _is_constructed_legal(raw_legalities),
-                    "setReleaseYear": set_release_year,
-                }
+                mapping.setdefault(name, []).append(uuid)
+                uuid_meta[uuid] = _printing_meta(card, set_code, set_release_year)
 
     logger.info("Built name-to-UUID mapping (%d card names)", len(mapping))
     return mapping, uuid_meta
+
+
+def _cheapest_price(
+    prices_data: dict, candidate_uuids: list[str],
+) -> tuple[float | None, str | None]:
+    """Return the lowest CardMarket price among the candidates and the UUID that has it."""
+    best_price: float | None = None
+    best_uuid: str | None = None
+    for uuid in candidate_uuids:
+        for price in _iter_cardmarket_prices(prices_data.get(uuid, {})):
+            if best_price is None or price < best_price:
+                best_price = price
+                best_uuid = uuid
+    return best_price, best_uuid
 
 
 def build_price_map_with_uuids(
@@ -144,28 +162,21 @@ def build_price_map_with_uuids(
     multi_printing_count = 0
 
     for name, uuids in name_to_uuids.items():
-        best_price: float | None = None
-        best_uuid: str | None = None
-
         candidate_uuids = [u for u in uuids if legal_uuids is None or u in legal_uuids]
-        for uuid in candidate_uuids:
-            for price in _iter_cardmarket_prices(prices_data.get(uuid, {})):
-                if best_price is None or price < best_price:
-                    best_price = price
-                    best_uuid = uuid
-
-        if best_price is not None and best_uuid is not None:
-            selected_price = max(best_price, 0.01)
-            result[name] = selected_price
-            cheapest_uuids[name] = best_uuid
-            if len(candidate_uuids) > 1:
-                multi_printing_count += 1
-                logger.debug(
-                    "  %s: selected €%.2f from uuid %s",
-                    name,
-                    selected_price,
-                    best_uuid,
-                )
+        best_price, best_uuid = _cheapest_price(prices_data, candidate_uuids)
+        if best_price is None or best_uuid is None:
+            continue
+        selected_price = max(best_price, 0.01)
+        result[name] = selected_price
+        cheapest_uuids[name] = best_uuid
+        if len(candidate_uuids) > 1:
+            multi_printing_count += 1
+            logger.debug(
+                "  %s: selected €%.2f from uuid %s",
+                name,
+                selected_price,
+                best_uuid,
+            )
 
     logger.info(
         "Price selection summary: %d of %d cards had multiple printings",
@@ -180,6 +191,33 @@ def build_price_map_with_uuids(
     )
     logger.info("Loaded price data (%d cards with prices)", len(result))
     return result, cheapest_uuids
+
+
+def _printing_data(meta: dict[str, Any], is_abu_only: bool) -> PrintingData:
+    """Return the printing data of a card's cheapest printing from that printing's metadata."""
+    # rarity: fallback to "rare" for missing/unknown
+    raw_rarity = meta.get("rarity", "").lower()
+    rarity = raw_rarity if raw_rarity in ("common", "uncommon", "rare", "mythic") else "rare"
+
+    cheapest_printing_year = meta.get("setReleaseYear", 1993)
+    if not isinstance(cheapest_printing_year, int) or cheapest_printing_year < 1993:
+        cheapest_printing_year = 1993
+
+    # legalities: recognized formats with "Legal" status only. MTGJSON uses lowercase
+    # format keys; RECOGNIZED_FORMATS is also lowercase.
+    raw_legalities = meta.get("legalities", {})
+    legalities = sorted(
+        fmt for fmt in RECOGNIZED_FORMATS if raw_legalities.get(fmt, "") == "Legal"
+    )
+
+    return PrintingData(
+        is_reserved=bool(meta.get("isReserved", False)),
+        rarity=rarity,
+        printings_count=max(len(meta.get("printings", [])), 1),
+        cheapest_printing_year=cheapest_printing_year,
+        legalities=legalities,
+        is_abu_only=is_abu_only,
+    )
 
 
 def build_printing_data_map(
@@ -211,46 +249,10 @@ def build_printing_data_map(
 
     printing_data_map: dict[str, PrintingData] = {}
     for name, cheapest_uuid in cheapest_uuids.items():
-        meta = uuid_meta.get(cheapest_uuid, {})
-
-        # isReserved: absent means False
-        is_reserved = bool(meta.get("isReserved", False))
-
-        # rarity: fallback to "rare" for missing/unknown
-        raw_rarity = meta.get("rarity", "").lower()
-        if raw_rarity in ("common", "uncommon", "rare", "mythic"):
-            rarity = raw_rarity
-        else:
-            rarity = "rare"
-
-        # printings count
-        printings_list = meta.get("printings", [])
-        printings_count = max(len(printings_list), 1)
-
-        # cheapest-printing year
-        cheapest_printing_year = meta.get("setReleaseYear", 1993)
-        if not isinstance(cheapest_printing_year, int) or cheapest_printing_year < 1993:
-            cheapest_printing_year = 1993
-
-        # legalities: filter to recognized formats, only "Legal" status
-        raw_legalities = meta.get("legalities", {})
-        # MTGJSON uses lowercase format keys; RECOGNIZED_FORMATS is also lowercase
-        legalities = sorted(
-            fmt
-            for fmt in RECOGNIZED_FORMATS
-            if raw_legalities.get(fmt, "") == "Legal"
-        )
-
         card_legal_uuids = [u for u in name_to_uuids.get(name, []) if u in legal_uuids]
-        is_abu_only = _compute_is_abu_only(card_legal_uuids, uuid_meta)
-
-        printing_data_map[name] = PrintingData(
-            is_reserved=is_reserved,
-            rarity=rarity,
-            printings_count=printings_count,
-            cheapest_printing_year=cheapest_printing_year,
-            legalities=legalities,
-            is_abu_only=is_abu_only,
+        printing_data_map[name] = _printing_data(
+            uuid_meta.get(cheapest_uuid, {}),
+            _compute_is_abu_only(card_legal_uuids, uuid_meta),
         )
 
     logger.info("Built printing data (%d cards)", len(printing_data_map))
