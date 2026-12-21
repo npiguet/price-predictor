@@ -26,6 +26,20 @@ from tests.unit.effects.training_builders import (
 )
 
 
+class _StandIn(dict):
+    """What a stubbed host half hands the loop in place of a step: its field
+    set; pinned, on a CUDA run, as a prepared step is."""
+
+    def pin(self) -> None:
+        pass
+
+
+def _stand_in_step(self, plan, *args, fields=None, **kwargs):
+    """``StepPreparer.prepare_training_step`` stubbed: the step its field set
+    alone, no lethality copy and no memory estimate."""
+    return _StandIn(fields=fields), 0, 0.0
+
+
 @pytest.fixture
 def run(tmp_path, make_record, monkeypatch):
     """Run two epochs and return the ordered log of what the loop called."""
@@ -50,7 +64,7 @@ def run(tmp_path, make_record, monkeypatch):
     # handed stands in for what it would have prepared.
     monkeypatch.setattr(
         StepPreparer, "prepare_training_step",
-        lambda self, plan, *a, fields=None, **k: ({"fields": fields}, 0, 0.0),
+        _stand_in_step,
     )
 
     resets = []
@@ -172,7 +186,7 @@ def test_the_best_control_score_epoch_is_the_one_checkpoint_and_patience_counts_
     model, _encoder = stub_below_the_loop(monkeypatch)
     monkeypatch.setattr(
         StepPreparer, "prepare_training_step",
-        lambda self, plan, *a, fields=None, **k: ({"fields": fields}, 0, 0.0),
+        _stand_in_step,
     )
     out = tmp_path / "out"
     config = TrainEffectModelConfig.unpathed(
@@ -210,7 +224,7 @@ def test_a_run_with_no_best_epoch_logs_an_error_and_exits_1(
     model, _encoder = stub_below_the_loop(monkeypatch)
     monkeypatch.setattr(
         StepPreparer, "prepare_training_step",
-        lambda self, plan, *a, fields=None, **k: ({"fields": fields}, 0, 0.0),
+        _stand_in_step,
     )
     config = TrainEffectModelConfig.unpathed(
         corpus=str(tmp_path), epochs=2, curriculum_epoch=1, steps_per_epoch=2,
