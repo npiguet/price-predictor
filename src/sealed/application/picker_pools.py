@@ -26,6 +26,14 @@ class SharedRows:
     indices: np.ndarray
 
 
+@dataclass(frozen=True)
+class PoolCardFlags:
+    """Per-card ``bool`` flags of a pool, in pool order: land, creature."""
+
+    is_land: np.ndarray
+    is_creature: np.ndarray
+
+
 class PreparedPool:
     """A sealed pool plus its card embeddings.
 
@@ -42,13 +50,12 @@ class PreparedPool:
         set_code: str,
         names: list[str],
         embeddings: np.ndarray,
-        is_land: np.ndarray,
-        is_creature: np.ndarray,
+        flags: PoolCardFlags,
     ) -> None:
         self.set_code = set_code
         self.names = names
-        self.is_land = is_land
-        self.is_creature = is_creature
+        self.is_land = flags.is_land
+        self.is_creature = flags.is_creature
         self._dense: np.ndarray | None = embeddings
         self._table: np.ndarray | None = None
         self._indices: np.ndarray | None = None
@@ -59,14 +66,13 @@ class PreparedPool:
         set_code: str,
         names: list[str],
         rows: SharedRows,
-        is_land: np.ndarray,
-        is_creature: np.ndarray,
+        flags: PoolCardFlags,
     ) -> "PreparedPool":
         obj = cls.__new__(cls)
         obj.set_code = set_code
         obj.names = names
-        obj.is_land = is_land
-        obj.is_creature = is_creature
+        obj.is_land = flags.is_land
+        obj.is_creature = flags.is_creature
         obj._dense = None
         obj._table = rows.table
         obj._indices = rows.indices
@@ -142,7 +148,7 @@ class _EmbeddingTable:
             prepared.append(
                 PreparedPool.from_shared(
                     set_code, valid_names, SharedRows(table, index_arr),
-                    land_table[index_arr], creature_table[index_arr],
+                    PoolCardFlags(land_table[index_arr], creature_table[index_arr]),
                 )
             )
         return prepared

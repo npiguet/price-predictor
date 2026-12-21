@@ -10,7 +10,12 @@ import torch
 
 from price_predictor.infrastructure.torch_training import kl_divergence, policy_entropy
 from sealed.application.picker_losses import LossInputs, LossSpec, _compute_losses
-from sealed.application.picker_pools import PreparedPool, _shuffle_train, _split_pools
+from sealed.application.picker_pools import (
+    PoolCardFlags,
+    PreparedPool,
+    _shuffle_train,
+    _split_pools,
+)
 from sealed.application.picker_sampling import (
     SamplingSpec,
     _plackett_luce_log_prob,
@@ -355,7 +360,7 @@ class TestEntropyMasking:
 def _fake_pool(i: int) -> PreparedPool:
     arr = np.zeros((23, 4), dtype=np.float32)
     flags = np.zeros(23, dtype=bool)
-    return PreparedPool(f"SET{i}", [f"c{i}"], arr, flags, flags)
+    return PreparedPool(f"SET{i}", [f"c{i}"], arr, PoolCardFlags(flags, flags))
 
 
 class TestSplitAndShuffle:
@@ -669,7 +674,7 @@ class TestDistribSummaries:
         ])
         is_creature = np.array([True, False, True])
         pools = [PreparedPool(
-            "SET", ["a", "b", "c"], cards, np.zeros(3, dtype=bool), is_creature,
+            "SET", ["a", "b", "c"], cards, PoolCardFlags(np.zeros(3, dtype=bool), is_creature),
         )]
         summary = _distrib_summaries(pools, [[0, 1, 2]])
         assert summary.colors_mean == pytest.approx(2.0)  # {W, U}
