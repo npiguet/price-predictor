@@ -73,6 +73,10 @@ make it **smaller than the production width measured in step 1**:
 Export a name only when a production caller outside the package needs it after these changes. The
 interface the callers use today is the starting measurement, never the target.
 
+Changing callers is part of the job (the user, 2026-12-21): in `src/`, `scripts/` and `tests/`, in
+any package, rewrite them onto the smaller or more general interface whenever that reasonably
+narrows it. The work of rewriting callers is never a reason to keep a name public.
+
 A value type with no I/O knowledge (a dataclass of domain fields) that several packages pass around
 belongs in the layer's `domain` package; moving it there narrows the interface legitimately. A
 re-export of it from infrastructure does not.
