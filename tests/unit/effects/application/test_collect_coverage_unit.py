@@ -19,6 +19,32 @@ from tests.unit.effects.application.collect_coverage_support import (
 from tests.unit.effects.file_builders import FORGE_SOURCES
 
 
+def _first_round(tmp_path, fake_supervisor, scripts: dict[str, str]):
+    """A ``collect-coverage`` run over a converted tree of ``stem -> script``:
+    the names it consulted Forge about, and every name its decks dealt."""
+    from effects.application import collect_coverage
+
+    cards = tmp_path / "cardsfolder"
+    (cards / "a").mkdir(parents=True)
+    for stem, script in scripts.items():
+        (cards / "a" / f"{stem}.txt").write_text(script, encoding="utf-8")
+    (tmp_path / "records").mkdir()
+    consulted: list[list[str]] = []
+
+    def _consult(names):
+        consulted.append(list(names))
+        return {}
+
+    with patch.object(collect_coverage, "consult_castability", _consult):
+        collect_coverage.run(collect_coverage.CollectCoverageConfig(
+            **FORGE_SOURCES,
+            effect_records=tmp_path / "records", cards_folders=(cards,),
+            target_records=1, decks_per_round=5, workers=1,
+        ))
+    decked = {name for deck in fake_supervisor.play_round.call_args.args[0] for name in deck}
+    return consulted, decked
+
+
 class TestNonDeckTypesLeaveTheUnit:
     """Planes, schemes, vanguards and the like never go in a deck.
 
@@ -51,62 +77,24 @@ class TestNonDeckTypesLeaveTheUnit:
         assert is_deckable("name: x\n")
 
     def test_the_training_unit_holds_no_non_deck_card(self, tmp_path, fake_supervisor):
-        from effects.application import collect_coverage
-
-        cards = tmp_path / "cardsfolder"
-        (cards / "a").mkdir(parents=True)
-        for stem, types in (("aa", "creature"), ("my_plan", "scheme"),
-                            ("squee", "vanguard")):
-            (cards / "a" / f"{stem}.txt").write_text(
-                f"name: {stem}\nmana cost: {{G}}\ntypes: {types}\n",
-                encoding="utf-8",
-            )
-        (tmp_path / "records").mkdir()
-        consulted: list[list[str]] = []
-
-        def _consult(names):
-            consulted.append(list(names))
-            return {}
-
-        with patch.object(collect_coverage, "consult_castability", _consult):
-            collect_coverage.run(collect_coverage.CollectCoverageConfig(
-    **FORGE_SOURCES,
-                effect_records=tmp_path / "records", cards_folders=(cards,),
-                target_records=1, decks_per_round=5, workers=1,
-            ))
-
+        consulted, decked = _first_round(tmp_path, fake_supervisor, {
+            stem: f"name: {stem}\nmana cost: {{G}}\ntypes: {types}\n"
+            for stem, types in (("aa", "creature"), ("my_plan", "scheme"),
+                                ("squee", "vanguard"))
+        })
         assert consulted == [["aa"]]
-        decked = {name for deck in fake_supervisor.play_round.call_args.args[0] for name in deck}
         assert "my_plan" not in decked and "squee" not in decked
 
     def test_the_training_unit_holds_no_excluded_card(self, tmp_path, fake_supervisor):
         """A card no sealed pool deals (``card_printings``: the fixture's
         editions list Oracle of the Alpha only online; an A- card) is never
         dealt: build-corpus drops its records."""
-        from effects.application import collect_coverage
-
-        cards = tmp_path / "cardsfolder"
-        (cards / "a").mkdir(parents=True)
-        for stem, name in (("aa", "aa"), ("oracle", "oracle of the alpha"),
-                           ("a_goldspan", "a-goldspan dragon")):
-            (cards / "a" / f"{stem}.txt").write_text(
-                f"name: {name}\nmana cost: {{G}}\ntypes: creature\n", encoding="utf-8")
-        (tmp_path / "records").mkdir()
-        consulted: list[list[str]] = []
-
-        def _consult(names):
-            consulted.append(list(names))
-            return {}
-
-        with patch.object(collect_coverage, "consult_castability", _consult):
-            collect_coverage.run(collect_coverage.CollectCoverageConfig(
-    **FORGE_SOURCES,
-                effect_records=tmp_path / "records", cards_folders=(cards,),
-                target_records=1, decks_per_round=5, workers=1,
-            ))
-
+        consulted, decked = _first_round(tmp_path, fake_supervisor, {
+            stem: f"name: {name}\nmana cost: {{G}}\ntypes: creature\n"
+            for stem, name in (("aa", "aa"), ("oracle", "oracle of the alpha"),
+                               ("a_goldspan", "a-goldspan dragon"))
+        })
         assert consulted == [["aa"]]
-        decked = {name for deck in fake_supervisor.play_round.call_args.args[0] for name in deck}
         assert not decked & {"oracle of the alpha", "a-goldspan dragon"}
 
     def test_the_held_out_round_drops_non_deck_carriers_only(

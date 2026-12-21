@@ -137,17 +137,39 @@ def write_sidecar(sidecar, path: Path) -> None:
     )
 
 
-def write_edition(folder, name: str, edition_type: str, *cards: str,
-                  section: str = "cards") -> Path:
-    """One Forge edition file listing ``cards`` in ``section``, as
-    ``forge-gui/res/editions`` holds them; ``folder`` is made if missing."""
-    folder = Path(folder)
-    folder.mkdir(parents=True, exist_ok=True)
-    rows = "".join(f"{n} C {card} @Artist\n" for n, card in enumerate(cards, start=1))
-    path = folder / f"{name}.txt"
-    path.write_text(f"[metadata]\nCode={name}\nName={name}\nType={edition_type}\n\n"
-                    f"[{section}]\n{rows}", encoding="utf-8")
-    return path
+@dataclass(frozen=True)
+class _EditionSection:
+    """A Forge edition file's ``name`` and ``edition_type``, and the section
+    its cards are listed in."""
+
+    name: str
+    edition_type: str
+    section: str
+
+    def write(self, folder, cards: tuple[str, ...]) -> Path:
+        """The edition file listing ``cards``, as ``forge-gui/res/editions``
+        holds them; ``folder`` is made if missing."""
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        rows = "".join(f"{n} C {card} @Artist\n" for n, card in enumerate(cards, start=1))
+        path = folder / f"{self.name}.txt"
+        path.write_text(f"[metadata]\nCode={self.name}\nName={self.name}\n"
+                        f"Type={self.edition_type}\n\n[{self.section}]\n{rows}",
+                        encoding="utf-8")
+        return path
+
+
+def write_edition(folder, name: str, edition_type: str, *cards: str) -> Path:
+    """One Forge edition file listing ``cards`` in its ``cards`` section;
+    ``folder`` is made if missing."""
+    return _EditionSection(name, edition_type, "cards").write(folder, cards)
+
+
+def write_rebalanced_edition(folder, name: str, edition_type: str, *cards: str) -> Path:
+    """One Forge edition file listing ``cards`` in its ``rebalanced``
+    section, where Alchemy's A- cards are listed; ``folder`` is made if
+    missing."""
+    return _EditionSection(name, edition_type, "rebalanced").write(folder, cards)
 
 
 def write_forge_script(folder, name: str, *lines: str) -> Path:

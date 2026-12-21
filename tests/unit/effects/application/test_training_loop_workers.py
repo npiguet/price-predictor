@@ -285,15 +285,16 @@ def test_a_resume_changing_the_model_s_shape_is_refused(runner, tmp_path):
         runner.run(out, RunPlan(workers=0, resume=True, config={"relation_values": False}))
 
 
-@pytest.mark.parametrize("flag, value", [
+@pytest.mark.parametrize("change", [
     ("rule_mask", "soft"), ("deviance_floor", 0.05), ("ema_epochs", 2.0),
     ("stratum_weight", 0.25),
-])
+], ids=lambda change: f"{change[0]}-{change[1]}")
 def test_a_resume_changing_a_training_flag_continues_with_a_warning(
-    runner, tmp_path, caplog, flag, value,
+    runner, tmp_path, caplog, change,
 ):
     from effects.domain.rule_mask import RuleMask
 
+    flag, value = change
     if flag == "rule_mask":
         value = RuleMask(value)
     out = tmp_path / "interrupted"

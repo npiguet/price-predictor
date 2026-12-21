@@ -3,14 +3,19 @@ left without the cards no sealed pool deals."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import any_target_cards
 
-from tests.unit.effects.file_builders import write_edition
+from tests.unit.effects.file_builders import write_edition, write_rebalanced_edition
 
 _PING = "A:AB$ DealDamage | Cost$ T | ValidTgts$ Any | NumDmg$ 1"
 
 
-def _card(forge, converted, stem: str, name: str, *extra: str) -> None:
+def _card(trees: tuple[Path, Path], stem: str, name: str, *extra: str) -> None:
+    """The card's Forge script and its converted file, in the ``(forge,
+    converted)`` ``trees``."""
+    forge, converted = trees
     script = "".join(f"{line}\n" for line in (f"Name:{name}", _PING, *extra))
     scripts = ((forge, script), (converted, f"name: {name.lower()}\n"))
     for folder, text in scripts:
@@ -21,11 +26,12 @@ def _card(forge, converted, stem: str, name: str, *extra: str) -> None:
 
 def test_a_card_no_sealed_pool_deals_is_left_out_of_the_list(tmp_path):
     forge, converted, editions = tmp_path / "forge", tmp_path / "converted", tmp_path / "editions"
-    _card(forge, converted, "prodigal_pyromancer", "Prodigal Pyromancer")
-    _card(forge, converted, "a_pyre_sledge_arsonist", "A-Pyre-Sledge Arsonist")
-    _card(forge, converted, "conjurer", "Conjurer", "SVar:DBConjure:DB$ MakeCard | Name$ Bolt")
+    trees = (forge, converted)
+    _card(trees, "prodigal_pyromancer", "Prodigal Pyromancer")
+    _card(trees, "a_pyre_sledge_arsonist", "A-Pyre-Sledge Arsonist")
+    _card(trees, "conjurer", "Conjurer", "SVar:DBConjure:DB$ MakeCard | Name$ Bolt")
     write_edition(editions, "Magic 2010", "Core", "Prodigal Pyromancer", "Conjurer")
-    write_edition(editions, "Streets", "Expansion", "A-Pyre-Sledge Arsonist", section="rebalanced")
+    write_rebalanced_edition(editions, "Streets", "Expansion", "A-Pyre-Sledge Arsonist")
     output = tmp_path / "run" / "any-target-cards.txt"
 
     assert any_target_cards.main([

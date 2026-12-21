@@ -135,12 +135,14 @@ def test_a_fork_record_carries_the_forks_own_state(forked) -> None:
         # The intervention changed the board; recording the original would
         # describe a situation the resolution never saw.
         assert fork.state.entities or fork.state.players
+    _assert_linked_halves_find_their_cost_half([f for f in forks if f.interventional])
 
-    # A forced resolution writes its effect half alone, unlinked; a protection
-    # fork, played on to the turn's end (FR-058), links its halves as a live
-    # game does: every linked effect half finds its cost half, and a cost half
-    # may stand alone, as a countered item's does (record-format.md).
-    interventional = [f for f in forks if f.interventional]
+
+def _assert_linked_halves_find_their_cost_half(interventional: list[EffectRecord]) -> None:
+    """A forced resolution writes its effect half alone, unlinked; a protection
+    fork, played on to the turn's end (FR-058), links its halves as a live
+    game does: every linked effect half finds its cost half, and a cost half
+    may stand alone, as a countered item's does (record-format.md)."""
     linked = {f.link_id for f in interventional if f.link_id is not None}
     for link_id in linked:
         halves = [f for f in interventional if f.link_id == link_id]
