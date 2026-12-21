@@ -106,13 +106,13 @@ class TestDepletedPools:
     """
 
     def test_the_exclusion_file_reaches_the_worker(self, tmp_path):
-        connector = PoolConnector()
+        listed = tmp_path / "holdout-cards.txt"
+        connector = PoolConnector(exclude_cards=listed)
         result = MagicMock()
         result.returncode = 0
-        listed = tmp_path / "holdout-cards.txt"
 
         with patch(_RFW, return_value=result) as run:
-            connector.generate("RVR", 10, tmp_path / "pools", listed)
+            connector.generate("RVR", 10, tmp_path / "pools")
 
         args = run.call_args.kwargs["main_args"]
         assert "--exclude-cards" in args

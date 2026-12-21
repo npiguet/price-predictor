@@ -32,10 +32,12 @@ def _run_cli_generate_pools(monkeypatch, tmp_path, argv):
     captured: dict = {}
 
     class FakeConnector:
-        def generate(self, set_code, pool_count, pools_path, exclude_cards=None):
+        def __init__(self, exclude_cards=None):
+            captured["exclude_cards"] = exclude_cards
+
+        def generate(self, set_code, pool_count, pools_path):
             captured["set_code"] = set_code
             captured["pools_path"] = pools_path
-            captured["exclude_cards"] = exclude_cards
             return 0
 
     monkeypatch.setattr(

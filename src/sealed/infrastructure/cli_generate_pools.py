@@ -59,16 +59,13 @@ def run_generate_pools(args: argparse.Namespace) -> int:
 
     pools_path = _pools_dir(args)
 
-    connector = PoolConnector()
+    connector = PoolConnector(
+        exclude_cards=Path(args.exclude_cards) if args.exclude_cards else None,
+    )
     use_case = GeneratePoolsUseCase()
 
     try:
-        use_case.execute(
-            set_code, pool_count, pools_path, connector,
-            exclude_cards=(
-                Path(args.exclude_cards) if args.exclude_cards else None
-            ),
-        )
+        use_case.execute(set_code, pool_count, pools_path, connector)
     except FileNotFoundError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
