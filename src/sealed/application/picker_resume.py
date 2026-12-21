@@ -29,14 +29,24 @@ _SCORER_REMEDY = (
 )
 
 
+@dataclass(frozen=True)
+class _CheckpointWidth:
+    """The card-embedding width a checkpoint expects, the flag that named the
+    checkpoint, and what to do when the stored card embeddings differ."""
+
+    dim: int
+    source: str
+    remedy: str
+
+
 def _check_picker_width(
-    checkpoint_dim: int, embedding_dim: int, source: str, cards_path: Path,
-    remedy: str,
+    checkpoint: _CheckpointWidth, embedding_dim: int, cards_path: Path,
 ) -> None:
-    if checkpoint_dim != embedding_dim:
+    if checkpoint.dim != embedding_dim:
         raise ValueError(
-            f"{source} expects {checkpoint_dim}-wide card embeddings, but the "
-            f"stored card embeddings under {cards_path} are {embedding_dim}-wide. {remedy}"
+            f"{checkpoint.source} expects {checkpoint.dim}-wide card embeddings, but the "
+            f"stored card embeddings under {cards_path} are {embedding_dim}-wide. "
+            f"{checkpoint.remedy}"
         )
 
 
@@ -65,9 +75,10 @@ def _resume_or_build_picker(
     if config.resume is not None:
         ckpt = store.load_checkpoint(config.resume)
         _check_picker_width(
-            ckpt.config.embedding_dim, embedding_dim,
-            f"--resume {config.resume}", config.card_embeddings_path or config.cards_path,
-            _PICKER_REMEDY,
+            _CheckpointWidth(
+                ckpt.config.embedding_dim, f"--resume {config.resume}", _PICKER_REMEDY,
+            ),
+            embedding_dim, config.card_embeddings_path or config.cards_path,
         )
         model = DeckPicker(ckpt.config)
         model.load_state_dict(ckpt.model_state_dict)
@@ -82,10 +93,12 @@ def _resume_or_build_picker(
     if config.picker_checkpoint is not None:
         ckpt = store.load_checkpoint(config.picker_checkpoint)
         _check_picker_width(
-            ckpt.config.embedding_dim, embedding_dim,
-            f"--picker-checkpoint {config.picker_checkpoint}",
-            config.card_embeddings_path or config.cards_path,
-            _PICKER_REMEDY,
+            _CheckpointWidth(
+                ckpt.config.embedding_dim,
+                f"--picker-checkpoint {config.picker_checkpoint}",
+                _PICKER_REMEDY,
+            ),
+            embedding_dim, config.card_embeddings_path or config.cards_path,
         )
         model = DeckPicker(ckpt.config)
         model.load_state_dict(ckpt.model_state_dict)

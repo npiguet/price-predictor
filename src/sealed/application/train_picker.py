@@ -35,6 +35,7 @@ from sealed.application.picker_pools import PreparedPool, _prepare_pools, _split
 from sealed.application.picker_resume import (
     _SCORER_REMEDY,
     _check_picker_width,
+    _CheckpointWidth,
     _reference_picker,
     _restored_optimizer,
     _resume_or_build_picker,
@@ -134,9 +135,11 @@ def _prepare_training_pools(
         )
     cache_width = prepared[0].dim
     _check_picker_width(
-        scorer.config.d_model, cache_width,
-        f"--scorer-checkpoint {config.scorer_checkpoint}", locator.card_embeddings_dir,
-        _SCORER_REMEDY,
+        _CheckpointWidth(
+            scorer.config.d_model, f"--scorer-checkpoint {config.scorer_checkpoint}",
+            _SCORER_REMEDY,
+        ),
+        cache_width, locator.card_embeddings_dir,
     )
     return prepared, locator.card_embeddings_dir
 
@@ -151,9 +154,12 @@ def _load_auditor(
         return None
     auditor = ScorerStore().load_model(config.auditor_scorer_checkpoint, device)
     _check_picker_width(
-        auditor.config.d_model, cache_width,
-        f"--auditor-scorer-checkpoint {config.auditor_scorer_checkpoint}",
-        card_embeddings_dir, _SCORER_REMEDY,
+        _CheckpointWidth(
+            auditor.config.d_model,
+            f"--auditor-scorer-checkpoint {config.auditor_scorer_checkpoint}",
+            _SCORER_REMEDY,
+        ),
+        cache_width, card_embeddings_dir,
     )
     _log("Auditor scorer loaded; auditor-scorer audit enabled")
     return auditor

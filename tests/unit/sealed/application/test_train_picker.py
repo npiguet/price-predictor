@@ -787,7 +787,13 @@ class TestAuditorEndToEnd:
 def test_picker_width_refusal_names_the_picker_remedy() -> None:
     from pathlib import Path
 
-    from sealed.application.picker_resume import _PICKER_REMEDY, _check_picker_width
+    from sealed.application.picker_resume import (
+        _PICKER_REMEDY,
+        _check_picker_width,
+        _CheckpointWidth,
+    )
 
     with pytest.raises(ValueError, match="drop --resume"):
-        _check_picker_width(8, 16, "--resume p.pt", Path("cards"), _PICKER_REMEDY)
+        _check_picker_width(
+            _CheckpointWidth(8, "--resume p.pt", _PICKER_REMEDY), 16, Path("cards"),
+        )
