@@ -277,12 +277,26 @@ def test_a_generated_module_is_its_docstring_then_each_tuple_with_its_comments()
 # The arithmetic the scripts carried before it moved into ``_lib.stats`` (Q10),
 # kept here so each helper is checked against it with ``==``.
 
-def _old_t4_summarize(xs) -> dict:
+def _old_t4_t(m, se) -> float:
+    """t4's t: the mean over its standard error, NaN where that is zero or not finite."""
+    if not (se and np.isfinite(se)):
+        return float("nan")
+    return m / se if se > 0 else float("nan")
+
+
+def _old_t4_p(t, n) -> float:
+    """t4's two-sided p of ``t`` on ``n - 1`` degrees of freedom."""
     from scipy import stats as scipy_stats
 
+    if n > 1 and np.isfinite(t):
+        return float(2 * scipy_stats.t.sf(abs(t), n - 1))
+    return float("nan")
+
+
+def _old_t4_summarize(xs) -> dict:
     m, se, n = stats.mean_se(xs)
-    t = m / se if se and np.isfinite(se) and se > 0 else float("nan")
-    p = float(2 * scipy_stats.t.sf(abs(t), n - 1)) if n > 1 and np.isfinite(t) else float("nan")
+    t = _old_t4_t(m, se)
+    p = _old_t4_p(t, n)
     return {"mean": m, "se": se, "n": n, "t": t, "p": p}
 
 
@@ -356,18 +370,20 @@ def test_logistic_irls_recovers_the_link_it_was_drawn_from():
     assert a == pytest.approx(0.5, abs=0.15) and b == pytest.approx(1.5, abs=0.15)
 
 
+def _old_r1b_first_unused(order, pool_idx, used):
+    """r1b's inner scan: the first position in ``order`` whose pool row is unused."""
+    return next((j for j in order if int(pool_idx[j]) not in used), None)
+
+
 def _old_r1b_matching(stats_rows, multi_s, pool_idx, pool_feats):
     used, matched = set(), []
-    for i in multi_s:
+    for i in (i for i in multi_s if np.isfinite(stats_rows[i]).all()):
         f = stats_rows[i]
-        if not np.isfinite(f).all():
-            continue
         d = np.abs(pool_feats - f).sum(axis=1)
-        for j in np.argsort(d):
-            if int(pool_idx[j]) not in used:
-                used.add(int(pool_idx[j]))
-                matched.append((i, int(pool_idx[j]), float(d[j])))
-                break
+        j = _old_r1b_first_unused(np.argsort(d), pool_idx, used)
+        if j is not None:
+            used.add(int(pool_idx[j]))
+            matched.append((i, int(pool_idx[j]), float(d[j])))
     return matched
 
 
