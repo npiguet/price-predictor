@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from statistics import mean, median
 
-from draft.domain.draft_geometry import DraftRecord
+from draft.domain.draft_geometry import Drafter, DraftRecord
 from sealed.domain.deck import Deck
 from sealed.infrastructure.pool_file_reader import GeneratedDeck
 
@@ -42,15 +42,17 @@ def generated_decks_from_drafts(
         if not record.boosters:
             continue
         set_code = record.boosters[0].set_code
-        for drafter in record.drafters:
-            if agent is not None and drafter.agent != agent:
-                continue
-            if not drafter.deck:
-                continue
-            decks.append(GeneratedDeck(
-                label=drafter.agent, set_code=set_code, deck=Deck.of(drafter.deck),
-            ))
+        decks.extend(
+            GeneratedDeck(label=drafter.agent, set_code=set_code, deck=Deck.of(drafter.deck))
+            for drafter in record.drafters
+            if _piloted_by(drafter, agent) and drafter.deck
+        )
     return decks
+
+
+def _piloted_by(drafter: Drafter, agent: str | None) -> bool:
+    """Whether ``drafter`` is one of ``agent``'s (every drafter when ``agent`` is None)."""
+    return agent is None or drafter.agent == agent
 
 
 def deck_score_summary(
@@ -66,7 +68,7 @@ def deck_score_summary(
     scores_by_label: dict[str, list[float]] = {}
     for record in records:
         for drafter in record.drafters:
-            if agent is not None and drafter.agent != agent:
+            if not _piloted_by(drafter, agent):
                 continue
             if drafter.deck_score is None:
                 continue
