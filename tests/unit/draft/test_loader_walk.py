@@ -91,7 +91,7 @@ def test_fused_matches_build_state(pod_size: int, packs: int, P: int) -> None:
         loader._emit_drafter(record, geo, labels, emitted)
         # One example per (pack, pick), in order.
         assert len(emitted) == packs * P
-        rev = {v: k for k, v in loader._name_to_idx.items() if v is not None}
+        rev = dict(enumerate(loader._table.names))
 
         picks = [PickPosition(seat, pack, pick)
                  for pack in range(1, packs + 1) for pick in range(1, P + 1)]

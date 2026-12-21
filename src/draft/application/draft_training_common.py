@@ -13,9 +13,18 @@ dataclass.
 from __future__ import annotations
 
 import random
+from collections.abc import Sequence
 from typing import Protocol, TypeVar
 
 from draft.domain.draft_geometry import DraftRecord
+
+_MISSING_SAMPLE_SIZE = 20
+
+
+def missing_cards_sample(missing: Sequence[str]) -> str:
+    """The cards a loader names in its log line out of all those it dropped for
+    having no embedding: the first ones it met, sorted."""
+    return ", ".join(sorted(missing[:_MISSING_SAMPLE_SIZE]))
 
 
 def leave_one_out_rewards(record: DraftRecord) -> list[float | None]:

@@ -12,13 +12,15 @@ from dataclasses import dataclass
 import numpy as np
 
 from draft.application.draft_pick_states import RawPickState, iter_seat_pick_states
-from draft.application.draft_training_common import leave_one_out_rewards
+from draft.application.draft_training_common import (
+    leave_one_out_rewards,
+    missing_cards_sample,
+)
 from draft.application.rl_log import _log
 from draft.domain.draft_geometry import DraftGeometry, DraftRecord
-from sealed.infrastructure.card_files import ConvertedCards
+from sealed.infrastructure.card_files import CardEmbeddingTable, ConvertedCards
 
 RANDOM_SEED = 42  # hardcoded; governs init and the draft-disjoint split.
-_MISSING_WARN_CAP = 20
 
 
 @dataclass(slots=True)
@@ -59,46 +61,27 @@ class _DrafterLabels:
 class _Loader:
     """Builds ``RLExample``s + per-learner-drafter trajectories from corpora.
 
-    Mirrors ``imitation_examples._Loader``'s shared-table memoization (each
-    distinct card's ``.npz`` loaded once; examples keep int rows). The on-policy
+    Like ``imitation_examples._Loader``, it holds each distinct card's embedding
+    once, in a ``CardEmbeddingTable``, and examples keep int rows. The on-policy
     corpus contributes both learner-drafter trajectories (policy gradient + critic)
     and non-learner critic coverage; ``critic_corpus`` corpora contribute critic
     coverage only — never learner trajectories (FR-013).
     """
 
     def __init__(self, locator: ConvertedCards, learner_agents: set[str]) -> None:
-        self._locator = locator
         self._learner = learner_agents
-        self.embedding_dim: int | None = None
         self.max_packs = 0
         self.max_pack_size = 0
-        self._missing: set[str] = set()
-        self._missing_total = 0
-        self._table_rows: list[np.ndarray] = []
-        self._name_to_idx: dict[str, int | None] = {}
+        self._table = CardEmbeddingTable(locator)
 
-    def _card_index(self, name: str) -> int | None:
-        idx = self._name_to_idx.get(name, -1)
-        if idx != -1:
-            return idx
-        emb = self._locator.embedding(name)
-        if emb is None:
-            self._name_to_idx[name] = None
-            if len(self._missing) < _MISSING_WARN_CAP:
-                self._missing.add(name)
-            self._missing_total += 1
-            return None
-        if self.embedding_dim is None:
-            self.embedding_dim = int(emb.shape[0])
-        new_idx = len(self._table_rows)
-        self._table_rows.append(np.asarray(emb, dtype=np.float32))
-        self._name_to_idx[name] = new_idx
-        return new_idx
+    @property
+    def embedding_dim(self) -> int | None:
+        """The width of the corpora's card embeddings; None when no card of
+        them has one."""
+        return self._table.width
 
     def table(self) -> np.ndarray:
-        if not self._table_rows:
-            return np.zeros((0, self.embedding_dim or 1), dtype=np.float32)
-        return np.stack(self._table_rows).astype(np.float32)
+        return self._table.matrix()
 
     def build(
         self, on_policy: list[DraftRecord], critic_only: list[DraftRecord],
@@ -107,11 +90,11 @@ class _Loader:
         trajectories: list[list[RLExample]] = []
         self._ingest(on_policy, examples, trajectories, allow_learner=True)
         self._ingest(critic_only, examples, trajectories, allow_learner=False)
-        if self._missing_total:
-            sample = ", ".join(sorted(self._missing))
+        missing = self._table.missing
+        if missing:
             _log(
-                f"Dropped {self._missing_total} distinct cards with no .npz "
-                f"embedding (e.g. {sample})"
+                f"Dropped {len(missing)} distinct cards with no .npz "
+                f"embedding (e.g. {missing_cards_sample(missing)})"
             )
         return examples, trajectories
 
@@ -153,7 +136,7 @@ class _Loader:
         return [
             _example(state, labels)
             for state in iter_seat_pick_states(
-                geo, record.boosters, labels.seat, self._card_index,
+                geo, record.boosters, labels.seat, self._table.row,
             )
         ]
 

@@ -14,7 +14,7 @@ from price_predictor.infrastructure.converted_card_parser import parse_converted
 from sealed.domain.card_embedding_layout import is_land_embedding
 from sealed.domain.deck import SealedPool
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
-from sealed.infrastructure.card_files import ConvertedCards
+from sealed.infrastructure.card_files import CardEmbeddingTable, ConvertedCards
 
 
 @dataclass(frozen=True)
@@ -97,61 +97,39 @@ class PreparedPool:
         return int(self._table.shape[1])
 
 
-class _EmbeddingTable:
-    """The shared embedding table ``_prepare_pools`` builds: each distinct
-    card's embedding loaded once, a missing card remembered as ``None``."""
+def _embeddable(table: CardEmbeddingTable, names: list[str]) -> tuple[list[str], list[int]]:
+    """The names with an embedding, in pool order, and their table rows."""
+    valid_names: list[str] = []
+    rows: list[int] = []
+    for name in names:
+        row = table.row(name)
+        if row is not None:
+            valid_names.append(name)
+            rows.append(row)
+    return valid_names, rows
 
-    def __init__(self, locator: ConvertedCards) -> None:
-        self.locator = locator
-        self.rows: list[np.ndarray] = []
-        self.is_land: list[bool] = []
-        self.is_creature: list[bool] = []
-        self.name_to_idx: dict[str, int | None] = {}
 
-    def intern(self, name: str) -> int | None:
-        idx = self.name_to_idx.get(name, -1)
-        if idx != -1:
-            return idx
-        emb = self.locator.embedding(name)
-        if emb is None:
-            self.name_to_idx[name] = None
-            return None
-        new_idx = len(self.rows)
-        self.rows.append(np.asarray(emb, dtype=np.float32))
-        self.is_land.append(bool(is_land_embedding(emb)))
-        card = parse_converted_text(self.locator.text(name))
-        self.is_creature.append(card.is_creature())
-        self.name_to_idx[name] = new_idx
-        return new_idx
-
-    def embeddable(self, names: list[str]) -> tuple[list[str], list[int]]:
-        """The names with an embedding, in pool order, and their table rows."""
-        valid_names: list[str] = []
-        idxs: list[int] = []
-        for name in names:
-            idx = self.intern(name)
-            if idx is not None:
-                valid_names.append(name)
-                idxs.append(idx)
-        return valid_names, idxs
-
-    def prepared(
-        self, pending: list[tuple[str, list[str], list[int]]],
-    ) -> list[PreparedPool]:
-        """Each kept pool as a ``PreparedPool`` over the stacked table."""
-        table = np.stack(self.rows).astype(np.float32)
-        land_table = np.array(self.is_land, dtype=bool)
-        creature_table = np.array(self.is_creature, dtype=bool)
-        prepared: list[PreparedPool] = []
-        for set_code, valid_names, idxs in pending:
-            index_arr = np.asarray(idxs, dtype=np.int64)
-            prepared.append(
-                PreparedPool.from_shared(
-                    set_code, valid_names, SharedRows(table, index_arr),
-                    PoolCardFlags(land_table[index_arr], creature_table[index_arr]),
-                )
+def _prepared(
+    table: CardEmbeddingTable, cards: ConvertedCards,
+    pending: list[tuple[str, list[str], list[int]]],
+) -> list[PreparedPool]:
+    """Each kept pool as a ``PreparedPool`` over the table's matrix."""
+    matrix = table.matrix()
+    land_table = np.array([is_land_embedding(row) for row in matrix], dtype=bool)
+    creature_table = np.array(
+        [parse_converted_text(cards.text(name)).is_creature() for name in table.names],
+        dtype=bool,
+    )
+    prepared: list[PreparedPool] = []
+    for set_code, valid_names, rows in pending:
+        index_arr = np.asarray(rows, dtype=np.int64)
+        prepared.append(
+            PreparedPool.from_shared(
+                set_code, valid_names, SharedRows(matrix, index_arr),
+                PoolCardFlags(land_table[index_arr], creature_table[index_arr]),
             )
-        return prepared
+        )
+    return prepared
 
 
 def _prepare_pools(
@@ -163,17 +141,17 @@ def _prepare_pools(
     indices into it (see ``PreparedPool``) so a large pool file stays at the
     size of the unique-card set rather than the sum of all pool copies.
     """
-    table = _EmbeddingTable(locator)
+    table = CardEmbeddingTable(locator)
     pending: list[tuple[str, list[str], list[int]]] = []
     for pool in pools:
-        valid_names, idxs = table.embeddable(pool.cards)
+        valid_names, rows = _embeddable(table, pool.cards)
         if len(valid_names) < NONLAND_DECK_SIZE:
             continue
-        pending.append((pool.set_code, valid_names, idxs))
+        pending.append((pool.set_code, valid_names, rows))
 
     if not pending:
         return []
-    return table.prepared(pending)
+    return _prepared(table, locator, pending)
 
 
 def _split_pools(

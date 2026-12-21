@@ -11,11 +11,9 @@ from __future__ import annotations
 
 import sys
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum
 
-import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -26,7 +24,7 @@ from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.deck import Deck
 from sealed.domain.deck_scorer import ScorerConfig
 from sealed.domain.match import MatchOutcome
-from sealed.infrastructure.card_files import ConvertedCards
+from sealed.infrastructure.card_files import CardEmbeddingTable, ConvertedCards
 
 __all__ = [
     "EmbeddingTable",
@@ -35,9 +33,6 @@ __all__ = [
     "build_training_examples",
     "example_loader",
 ]
-
-_LOAD_WORKERS = 8
-
 
 class _MatchDropReason(Enum):
     MISSING_CARD = "missing_card"
@@ -146,11 +141,9 @@ def build_training_examples(
 
 
 class _ExampleBuilder:
-    def __init__(self, locator: ConvertedCards) -> None:
-        self._locator = locator
-        self._name_to_idx: dict[str, int] = {}
-        self._vectors: list[np.ndarray] = []
-        self._missing: set[str] = set()
+    def __init__(self, cards: ConvertedCards) -> None:
+        self._cards = cards
+        self._table = CardEmbeddingTable(cards)
 
     def build(self, outcomes: list[MatchOutcome]) -> list[MatchTrainingExample]:
         self._preload_embeddings(outcomes)
@@ -166,29 +159,21 @@ class _ExampleBuilder:
         return examples
 
     def _preload_embeddings(self, outcomes: list[MatchOutcome]) -> None:
-        """Load every unique non-basic card embedding once, in parallel.
-
-        NumPy releases the GIL during ``.npz`` decompression, so a small
-        thread pool gives a near-linear speedup over the sequential per-card
-        ``np.load`` path. Names are sorted before submission so the resulting
-        embedding-table row indices are deterministic across runs.
-        """
-        unique_names = sorted({
+        """Load every unique non-basic card embedding once, and name each card
+        that has none. Names are sorted first so the embedding-table row
+        indices are deterministic across runs."""
+        self._table.load(sorted({
             name
             for outcome in outcomes
             for deck in (outcome.deck_a, outcome.deck_b)
             for name in deck.nonbasic_cards()
-        })
-        with ThreadPoolExecutor(max_workers=_LOAD_WORKERS) as executor:
-            embeddings = list(
-                executor.map(self._locator.embedding, unique_names),
+        }))
+        for name in self._table.missing:
+            expected = self._cards.expected_embedding_path(name)
+            print(
+                f"Missing card embedding: {expected} (card: {name})",
+                file=sys.stderr,
             )
-        for name, emb in zip(unique_names, embeddings, strict=True):
-            if emb is None:
-                self._record_missing(name)
-                continue
-            self._name_to_idx[name] = len(self._vectors)
-            self._vectors.append(emb)
 
     def _resolve_match(
         self, outcome: MatchOutcome,
@@ -211,48 +196,28 @@ class _ExampleBuilder:
         parts = [f"{reason.value}={drops[reason]}" for reason in _MatchDropReason]
         print(
             f"Skipped matches: {', '.join(parts)} "
-            f"({len(self._missing)} unique missing cards)",
+            f"({len(self._table.missing)} unique missing cards)",
             file=sys.stderr,
         )
 
     def into_table(self) -> EmbeddingTable:
-        if self._vectors:
-            stacked = torch.from_numpy(np.stack(self._vectors)).float()
+        names = self._table.names
+        if names:
+            stacked = torch.from_numpy(self._table.matrix()).float()
         else:
             stacked = torch.zeros(1, ScorerConfig().d_model)
-        return EmbeddingTable(stacked, self._name_to_idx)
+        return EmbeddingTable(stacked, {name: row for row, name in enumerate(names)})
 
     def _resolve_deck(self, deck: Deck) -> list[int] | None:
-        indices: list[int] = []
+        """The deck's non-basic cards as table rows; None when one has no
+        embedding."""
+        rows: list[int] = []
         for name in deck.nonbasic_cards():
-            idx = self._intern(name)
-            if idx is None:
+            row = self._table.row(name)
+            if row is None:
                 return None
-            indices.append(idx)
-        return indices
-
-    def _intern(self, name: str) -> int | None:
-        cached = self._name_to_idx.get(name)
-        if cached is not None:
-            return cached
-        emb = self._locator.embedding(name)
-        if emb is None:
-            self._record_missing(name)
-            return None
-        idx = len(self._vectors)
-        self._vectors.append(emb)
-        self._name_to_idx[name] = idx
-        return idx
-
-    def _record_missing(self, name: str) -> None:
-        if name in self._missing:
-            return
-        expected = self._locator.expected_embedding_path(name)
-        print(
-            f"Missing card embedding: {expected} (card: {name})",
-            file=sys.stderr,
-        )
-        self._missing.add(name)
+            rows.append(row)
+        return rows
 
 
 def _collate(batch: list[MatchTrainingExample]) -> TrainingBatch:

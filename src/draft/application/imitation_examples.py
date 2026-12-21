@@ -13,13 +13,15 @@ from dataclasses import dataclass
 import numpy as np
 
 from draft.application.draft_pick_states import iter_seat_pick_states
-from draft.application.draft_training_common import leave_one_out_rewards
+from draft.application.draft_training_common import (
+    leave_one_out_rewards,
+    missing_cards_sample,
+)
 from draft.application.imitation_log import _fmt_dur, _log
 from draft.domain.draft_geometry import DraftGeometry, DraftRecord
-from sealed.infrastructure.card_files import ConvertedCards
+from sealed.infrastructure.card_files import CardEmbeddingTable, ConvertedCards
 
 RANDOM_SEED = 42  # hardcoded (FR-035): governs init, the draft-disjoint split.
-_MISSING_WARN_CAP = 20
 
 
 @dataclass(slots=True)
@@ -96,46 +98,22 @@ class _Loader:
     """Builds ``DraftExample`` objects from a corpus, dropping missing-``.npz`` picks."""
 
     def __init__(self, locator: ConvertedCards, whitelist: set[str]) -> None:
-        self._locator = locator
         self._whitelist = whitelist
-        self.embedding_dim: int | None = None
         self.max_packs = 0
         self.max_pack_size = 0
-        self._missing: set[str] = set()
-        self._missing_total = 0
-        # Shared embedding table: each distinct card is loaded once; examples
-        # keep only int rows into it (mirrors picker_pools' PreparedPool).
-        self._table_rows: list[np.ndarray] = []
-        self._name_to_idx: dict[str, int | None] = {}
+        # Each distinct card is loaded once; examples keep only int rows into
+        # the table (as picker_pools' PreparedPool does).
+        self._table = CardEmbeddingTable(locator)
 
-    def _card_index(self, name: str) -> int | None:
-        """Row index of ``name`` in the shared table, loading it once; None if no .npz.
-
-        Counts each distinct missing card once (in ``_missing`` / ``_missing_total``)
-        on first lookup.
-        """
-        idx = self._name_to_idx.get(name, -1)
-        if idx != -1:
-            return idx
-        emb = self._locator.embedding(name)
-        if emb is None:
-            self._name_to_idx[name] = None
-            if len(self._missing) < _MISSING_WARN_CAP:
-                self._missing.add(name)
-            self._missing_total += 1
-            return None
-        if self.embedding_dim is None:
-            self.embedding_dim = int(emb.shape[0])
-        new_idx = len(self._table_rows)
-        self._table_rows.append(np.asarray(emb, dtype=np.float32))
-        self._name_to_idx[name] = new_idx
-        return new_idx
+    @property
+    def embedding_dim(self) -> int | None:
+        """The width of the corpus's card embeddings; None when no card of it
+        has one."""
+        return self._table.width
 
     def table(self) -> np.ndarray:
         """The shared ``(num_unique_cards, embedding_dim)`` embedding table."""
-        if not self._table_rows:
-            return np.zeros((0, self.embedding_dim or 1), dtype=np.float32)
-        return np.stack(self._table_rows).astype(np.float32)
+        return self._table.matrix()
 
     def build(self, records: list[DraftRecord]) -> list[DraftExample]:
         examples: list[DraftExample] = []
@@ -145,11 +123,11 @@ class _Loader:
         for ri, record in enumerate(records, start=1):
             self._emit_record(record, ri - 1, examples)
             progress.after(ri, len(examples))
-        if self._missing_total:
-            sample = ", ".join(sorted(self._missing))
+        missing = self._table.missing
+        if missing:
             _log(
-                f"Dropped {self._missing_total} distinct cards with no .npz "
-                f"embedding (e.g. {sample})"
+                f"Dropped {len(missing)} distinct cards with no .npz "
+                f"embedding (e.g. {missing_cards_sample(missing)})"
             )
         return examples
 
@@ -189,7 +167,7 @@ class _Loader:
         """
         reward = float(labels.reward) if labels.reward is not None else 0.0
         for state in iter_seat_pick_states(
-            geo, record.boosters, labels.seat, self._card_index,
+            geo, record.boosters, labels.seat, self._table.row,
         ):
             examples.append(DraftExample(
                 draft_index=labels.draft_index,
