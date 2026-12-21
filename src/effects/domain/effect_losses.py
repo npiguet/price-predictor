@@ -119,28 +119,44 @@ def entity_loss_layout(names: tuple[str, ...]) -> EntityLossLayout:
     groups: list[EntityGroupLayout] = []
     target = members = 0
     for specs in _same_kind([FIELDS_BY_NAME[name] for name in names]):
-        first = specs[0]
-        per_target = first.arity if first.type.per_member else 1
-        groups.append(EntityGroupLayout(
-            names=tuple(spec.name for spec in specs), type=first.type, arity=first.arity,
-            width=first.width,
-            columns=tuple(column for spec in specs for column in range(*FIELD_SLICES[spec.name])),
-            target=(target, target + per_target * len(specs)),
-            members=(members, members + len(specs)),
-            dispersion=(tuple(DISPERSION_INDEX[spec.name] for spec in specs)
-                        if first.type.has_magnitude else None),
-        ))
-        target += per_target * len(specs)
-        members += len(specs)
-    grouped = [name for group in groups for name in group.names]
-    position = {name: index for index, name in enumerate(grouped)}
-    order = tuple(position[name] for name in names)
+        group = _group_layout(specs, target, members)
+        groups.append(group)
+        target, members = group.target[1], group.members[1]
     return EntityLossLayout(
-        names=names, groups=tuple(groups),
-        order=None if order == tuple(range(len(names))) else order,
+        names=names, groups=tuple(groups), order=_field_order(names, groups),
         term_index=tuple(_PER_ENTITY_TERM_INDEX[name] for name in (AFFECTED_TERM, *names)),
         target_width=target,
     )
+
+
+def _group_layout(specs: list[FieldSpec], target: int, members: int) -> EntityGroupLayout:
+    """The same-kind fields ``specs``' group, its targets from column
+    ``target`` and its fields from column ``members`` of the plan's on."""
+    first = specs[0]
+    per_target = first.arity if first.type.per_member else 1
+    return EntityGroupLayout(
+        names=tuple(spec.name for spec in specs), type=first.type, arity=first.arity,
+        width=first.width,
+        columns=tuple(column for spec in specs for column in range(*FIELD_SLICES[spec.name])),
+        target=(target, target + per_target * len(specs)),
+        members=(members, members + len(specs)),
+        dispersion=_dispersion_indices(specs) if first.type.has_magnitude else None,
+    )
+
+
+def _dispersion_indices(specs: list[FieldSpec]) -> tuple[int, ...]:
+    return tuple(DISPERSION_INDEX[spec.name] for spec in specs)
+
+
+def _field_order(
+    names: tuple[str, ...], groups: list[EntityGroupLayout],
+) -> tuple[int, ...] | None:
+    """The permutation from group order to the field order ``names``; None
+    when they agree."""
+    grouped = [name for group in groups for name in group.names]
+    position = {name: index for index, name in enumerate(grouped)}
+    order = tuple(position[name] for name in names)
+    return None if order == tuple(range(len(names))) else order
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,38 +189,22 @@ class EntityLossPlan:
         the targets carry is scored, at the entities
         :meth:`~EntityTargetBatch.scored` names."""
         names = tuple(spec.name for spec in fields if spec.name in targets.fields.values)
-        layout = entity_loss_layout(names)
+        grouped = entity_loss_layout(names).grouped_names
         records, entities = targets.mask.shape
         rows = records * entities
-        grouped = layout.grouped_names
-        values = targets.fields.values
-        target = (torch.cat([values[name].detach().cpu().reshape(rows, -1) for name in grouped],
-                            dim=1)
-                  if grouped else torch.zeros(rows, 0))
-        scored = (torch.stack([targets.scored(name).reshape(rows) for name in grouped], dim=1)
-                  if grouped else torch.zeros(rows, 0, dtype=torch.bool))
-        field_weight = torch.ones(records, len(grouped))
-        for column, name in enumerate(grouped):
-            weight = targets.fields.weights.get(name)
-            if weight is not None:
-                field_weight[:, column] = weight.detach().cpu().float()
-        trained = scored.any(0)
-        position = {name: column for column, name in enumerate(grouped)}
-        reported = [name for name in names if bool(trained[position[name]])]
+        scored = _scored_columns(targets, grouped, rows)
+        reported = (AFFECTED_TERM, *_trained_fields(names, grouped, scored))
         term = {name: index for index, name in enumerate((AFFECTED_TERM, *names))}
-        affected_weight = targets.affected_scored.reshape(rows).float()
-        weights = targets.affected_weights()
-        if weights is not None:
-            affected_weight = affected_weight * weights.reshape(rows)
         return cls(
             names=names,
             affected_target=targets.affected_target.detach().cpu().reshape(rows).float(),
-            affected_weight=affected_weight,
-            target=target.clamp(-TARGET_BOUND, TARGET_BOUND).to(torch.int8),
+            affected_weight=_affected_weight(targets, rows),
+            target=_target_columns(targets, grouped, rows).clamp(
+                -TARGET_BOUND, TARGET_BOUND).to(torch.int8),
             scored=scored,
-            field_weight=field_weight,
-            reported=(AFFECTED_TERM, *reported),
-            reported_index=torch.tensor([term[name] for name in (AFFECTED_TERM, *reported)]),
+            field_weight=_field_weights(targets, grouped, records),
+            reported=reported,
+            reported_index=torch.tensor([term[name] for name in reported]),
         )
 
     def to(self, device, *, non_blocking: bool = False) -> EntityLossPlan:
@@ -214,6 +214,57 @@ class EntityLossPlan:
     def pinned(self) -> EntityLossPlan:
         """The plan in page-locked host memory, for a ``non_blocking`` :meth:`to`."""
         return _moved(self, lambda tensor: tensor.pin_memory())
+
+
+def _target_columns(
+    targets: EntityTargetBatch, grouped: tuple[str, ...], rows: int,
+) -> torch.Tensor:
+    """Every field's targets in group order, ``(rows, target width)``."""
+    if not grouped:
+        return torch.zeros(rows, 0)
+    values = targets.fields.values
+    return torch.cat([values[name].detach().cpu().reshape(rows, -1) for name in grouped], dim=1)
+
+
+def _scored_columns(
+    targets: EntityTargetBatch, grouped: tuple[str, ...], rows: int,
+) -> torch.Tensor:
+    """Where each field trains, ``(rows, fields)`` in group order."""
+    if not grouped:
+        return torch.zeros(rows, 0, dtype=torch.bool)
+    return torch.stack([targets.scored(name).reshape(rows) for name in grouped], dim=1)
+
+
+def _field_weights(
+    targets: EntityTargetBatch, grouped: tuple[str, ...], records: int,
+) -> torch.Tensor:
+    """Each record's rule-mask weight on each field, ``(records, fields)``
+    in group order; one for a field the targets weigh nothing."""
+    field_weight = torch.ones(records, len(grouped))
+    for column, name in enumerate(grouped):
+        weight = targets.fields.weights.get(name)
+        if weight is not None:
+            field_weight[:, column] = weight.detach().cpu().float()
+    return field_weight
+
+
+def _trained_fields(
+    names: tuple[str, ...], grouped: tuple[str, ...], scored: torch.Tensor,
+) -> list[str]:
+    """The fields of ``names`` trained anywhere in the batch, in field order."""
+    trained = scored.any(0)
+    position = {name: column for column, name in enumerate(grouped)}
+    return [name for name in names if bool(trained[position[name]])]
+
+
+def _affected_weight(targets: EntityTargetBatch, rows: int) -> torch.Tensor:
+    """The affected output's weight at each entity: zero where it does not
+    train, else its rule-mask weight."""
+    affected_weight = targets.affected_scored.reshape(rows).float()
+    weights = targets.affected_weights()
+    if weights is not None:
+        affected_weight = affected_weight * weights.reshape(rows)
+    return affected_weight
 
 
 def _moved(plan: EntityLossPlan, move) -> EntityLossPlan:
@@ -334,6 +385,27 @@ class _DeviceGroup:
     members: tuple[int, int]
     dispersion: torch.Tensor | None
 
+    def sums(
+        self, flat_outputs: torch.Tensor, plan: _PlanTensors, weights: torch.Tensor,
+        log_dispersion: torch.Tensor | None,
+    ) -> torch.Tensor:
+        """This same-kind group's per-field sums over every entity."""
+        rows = flat_outputs.shape[0]
+        predicted = flat_outputs.index_select(1, self.columns).float().reshape(
+            rows, self.count, self.width)
+        trains = plan.scored[:, self.members[0]:self.members[1]]
+        member = (self.per_target,) if self.type.per_member else ()
+        wanted = plan.target[:, self.target[0]:self.target[1]].reshape(rows, self.count, *member)
+        stated = trains.reshape(rows, self.count, *([1] * len(member)))
+        wanted = torch.where(stated, wanted, 0).float()
+        dispersion = (None if self.dispersion is None
+                      else log_dispersion.index_select(0, self.dispersion))
+        terms = FIELD_KINDS[self.type].terms(
+            predicted, wanted, FieldScoring(self.arity, MAGNITUDE_CAP, dispersion),
+        )
+        weight = weights[:, self.members[0]:self.members[1]]
+        return torch.where(trains, terms * weight, 0).sum(0)
+
 
 @dataclass(frozen=True)
 class _DeviceLayout:
@@ -409,29 +481,7 @@ def _entity_terms(
         0,
     )
     for group in layout.groups:
-        sums.append(_group_sums(flat_outputs, plan, weights, group, log_dispersion))
+        sums.append(group.sums(flat_outputs, plan, weights, log_dispersion))
     by_group = torch.cat(sums[1:]) if len(sums) > 1 else sums[0].new_zeros(0)
     by_field = by_group if layout.order is None else by_group.index_select(0, layout.order)
     return torch.cat([sums[0], by_field])
-
-
-def _group_sums(
-    flat_outputs: torch.Tensor, plan: _PlanTensors, weights: torch.Tensor,
-    group: _DeviceGroup, log_dispersion: torch.Tensor | None,
-) -> torch.Tensor:
-    """One same-kind group's per-field sums over every entity."""
-    rows = flat_outputs.shape[0]
-    predicted = flat_outputs.index_select(1, group.columns).float().reshape(
-        rows, group.count, group.width)
-    trains = plan.scored[:, group.members[0]:group.members[1]]
-    member = (group.per_target,) if group.type.per_member else ()
-    wanted = plan.target[:, group.target[0]:group.target[1]].reshape(rows, group.count, *member)
-    stated = trains.reshape(rows, group.count, *([1] * len(member)))
-    wanted = torch.where(stated, wanted, 0).float()
-    dispersion = (None if group.dispersion is None
-                  else log_dispersion.index_select(0, group.dispersion))
-    terms = FIELD_KINDS[group.type].terms(
-        predicted, wanted, FieldScoring(group.arity, MAGNITUDE_CAP, dispersion),
-    )
-    weight = weights[:, group.members[0]:group.members[1]]
-    return torch.where(trains, terms * weight, 0).sum(0)
