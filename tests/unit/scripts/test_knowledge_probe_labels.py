@@ -157,6 +157,26 @@ class TestLineLabels:
 # ── record labels from real records ─────────────────────────────────────
 
 
+def _resolution_with_a_permanent(record) -> bool:
+    """A resolution's effect half with a permanent on the battlefield."""
+    from effects.domain.records import Moment, RecordKind
+
+    if record.kind is not RecordKind.RESOLUTION or record.moment is not Moment.RESOLUTION:
+        return False
+    return any(e.on_battlefield for e in record.state.entities)
+
+
+def _with_entity(record, changed):
+    """``record`` with the entity of ``changed``'s id replaced by ``changed``."""
+    board = tuple(changed if e.id == changed.id else e for e in record.state.entities)
+    return replace(record, state=replace(record.state, entities=board))
+
+
+def _item_entities(record, sidecars, join, acting) -> set[str]:
+    """The entities ``record``'s board items are read at."""
+    return {i.entity for i in labels.record_items(record, sidecars, join, acting)}
+
+
 class TestRecordLabels:
     @pytest.fixture(scope="class")
     def items(self, records, items_by_record):
@@ -195,22 +215,16 @@ class TestRecordLabels:
                                                                    acting):
         """A phased-out permanent is treated as though it does not exist (702.26b),
         and a last-known copy is no object the rules see now: neither is an item."""
-        from effects.domain.records import Moment, RecordKind
         from effects.domain.state_snapshot import EntityRole
 
-        record = next(r for r in records if r.kind is RecordKind.RESOLUTION
-                      and r.moment is Moment.RESOLUTION and any(
-                          e.on_battlefield for e in r.state.entities))
+        record = next(filter(_resolution_with_a_permanent, records))
         entity = next(e for e in record.state.entities if e.on_battlefield)
         join = join_triggers(records)
-        before = {i.entity for i in labels.record_items(record, sidecars, join, acting)}
-        assert entity.id in before
+        assert entity.id in _item_entities(record, sidecars, join, acting)
         for changed in (replace(entity, designations=("phased_out",)),
                         replace(entity, role=EntityRole.LAST_KNOWN)):
-            board = tuple(changed if e.id == entity.id else e for e in record.state.entities)
-            edited = replace(record, state=replace(record.state, entities=board))
-            found = {i.entity for i in labels.record_items(edited, sidecars, join, acting)}
-            assert entity.id not in found
+            edited = _with_entity(record, changed)
+            assert entity.id not in _item_entities(edited, sidecars, join, acting)
 
     def test_affected_items_cover_the_battlefield_of_an_effect_half(self, items):
         from effects.domain.effect_targets import derive_targets
