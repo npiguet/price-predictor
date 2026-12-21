@@ -114,25 +114,41 @@ def parse_edition(text: str) -> Edition:
     """An edition file's text, read as Forge's ``FileSection.parseSections``
     splits it: trimmed lines, ``#`` comments and blank lines skipped, a
     ``[name]`` line opening a section."""
-    edition_type = ""
-    listings: list[tuple[str, str]] = []
-    section = None
+    reader = _EditionReader()
     for raw in text.splitlines():
-        line = raw.strip()
+        reader.read(raw.strip())
+    return Edition(reader.edition_type, tuple(reader.listings))
+
+
+class _EditionReader:
+    """:func:`parse_edition`'s state: the section open, the ``Type`` read so
+    far and the listings, in file order."""
+
+    def __init__(self) -> None:
+        self.edition_type = ""
+        self.listings: list[tuple[str, str]] = []
+        self.section: str | None = None
+
+    def read(self, line: str) -> None:
+        """One trimmed line."""
         if not line or line.startswith("#"):
-            continue
+            return
         if line.startswith("[") and line.endswith("]"):
-            section = line[1:-1]
-            continue
-        if section == "metadata":
-            key, _, value = line.partition("=")
-            if key.strip().lower() == "type":
-                edition_type = value.strip().upper()
-        elif section in LISTING_SECTIONS:
-            matched = _CARD_LINE.fullmatch(line)
-            if matched is not None:
-                listings.append((section, matched[3].strip()))
-    return Edition(edition_type, tuple(listings))
+            self.section = line[1:-1]
+        elif self.section == "metadata":
+            self._read_metadata(line)
+        elif self.section in LISTING_SECTIONS:
+            self._read_listing(line)
+
+    def _read_metadata(self, line: str) -> None:
+        key, _, value = line.partition("=")
+        if key.strip().lower() == "type":
+            self.edition_type = value.strip().upper()
+
+    def _read_listing(self, line: str) -> None:
+        matched = _CARD_LINE.fullmatch(line)
+        if matched is not None:
+            self.listings.append((self.section, matched[3].strip()))
 
 
 #: The source trees whose scripts are cards a pool could deal, or altered
@@ -157,16 +173,9 @@ class ExcludedCards:
         listed: set[str] = set()
         dealt: set[str] = set()
         for edition in editions:
-            if edition.type == PROMO_TYPE:
-                continue
-            for section, name in edition.listings:
-                key = card_key(name)
-                listed.add(key)
-                if edition.dealt(section):
-                    dealt.add(key)
-        making = {card_key(name) for text in scripts if makes_cards(text)
-                  if (name := script_card_name(text.splitlines())) is not None}
-        return cls(frozenset((listed - dealt) | making))
+            if edition.type != PROMO_TYPE:
+                _add_listings(edition, listed, dealt)
+        return cls(frozenset((listed - dealt) | _making_cards(scripts)))
 
     def excludes(self, name: str) -> bool:
         """Whether the card named ``name`` (any case, a split card by either
@@ -194,3 +203,19 @@ class ExcludedCards:
 
     def __len__(self) -> int:
         return len(self.names)
+
+
+def _add_listings(edition: Edition, listed: set[str], dealt: set[str]) -> None:
+    """Add every card ``edition`` lists to ``listed``, and those a pool can
+    deal it in to ``dealt``."""
+    for section, name in edition.listings:
+        key = card_key(name)
+        listed.add(key)
+        if edition.dealt(section):
+            dealt.add(key)
+
+
+def _making_cards(scripts: Iterable[str]) -> set[str]:
+    """The cards of ``scripts`` that make cards, by their first ``Name:`` line."""
+    return {card_key(name) for text in scripts if makes_cards(text)
+            if (name := script_card_name(text.splitlines())) is not None}
