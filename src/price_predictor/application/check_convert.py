@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -249,22 +249,37 @@ def _strip_reminder(text: str) -> str:
     return _REMINDER_TEXT.sub("", text).strip()
 
 
+def _first_face_lines(text: str) -> Iterator[str]:
+    """The stripped lines of a card's first face: every line before the first ALTERNATE."""
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if line == "ALTERNATE":
+            return
+        yield line
+
+
+# The Forge script header lines `_parse_forge_header` reads.
+_FORGE_NAME, _FORGE_TYPES, _FORGE_ORACLE = "Name:", "Types:", "Oracle:"
+
+
+def _record_forge_header(found: dict[str, str], line: str) -> None:
+    """Keep the value of a Forge header line read, unless an earlier line gave it."""
+    prefix = next(
+        (p for p in (_FORGE_NAME, _FORGE_TYPES, _FORGE_ORACLE) if line.startswith(p)),
+        None,
+    )
+    if prefix is not None:
+        found.setdefault(prefix, line[len(prefix):].strip())
+
+
 def _parse_forge_header(
     forge_text: str,
 ) -> tuple[str | None, str | None, str | None]:
     """Walk the front face of a Forge script and pull out (name, types, oracle)."""
-    card_name = oracle = types_line = None
-    for line in forge_text.splitlines():
-        line = line.strip()
-        if line == "ALTERNATE":
-            break
-        if line.startswith("Name:") and card_name is None:
-            card_name = line[5:].strip()
-        elif line.startswith("Types:") and types_line is None:
-            types_line = line[6:].strip()
-        elif line.startswith("Oracle:") and oracle is None:
-            oracle = line[7:].strip()
-    return card_name, types_line, oracle
+    found: dict[str, str] = {}
+    for line in _first_face_lines(forge_text):
+        _record_forge_header(found, line)
+    return found.get(_FORGE_NAME), found.get(_FORGE_TYPES), found.get(_FORGE_ORACLE)
 
 
 def _strip_oracle_reminders(lines: list[str]) -> list[str]:
@@ -344,6 +359,31 @@ class _ComparedText:
         return [*self.ability_lines, *self.text_lines]
 
 
+def _strip_level_cost(value: str) -> str:
+    """Strip a Class level line's leading upgrade cost, which Oracle drops.
+
+    A level line includes the upgrade cost (e.g. "{2}{R}: At the beginning..."); a
+    value that is nothing but the cost is kept whole.
+    """
+    return re.sub(r"^(\{[^}]+\})+:\s*", "", value) or value
+
+
+def _compared_line(line: str) -> tuple[str, str] | None:
+    """The key (without an action number) and value of a compared line: an ability
+    line or the text line. None for the other header lines and a line with no key."""
+    colon = line.find(":")
+    if colon < 0:
+        return None
+    # Strip action number suffix like "spell[1]" -> "spell"
+    base_key = re.sub(r"\[\d+\]$", "", line[:colon].strip())
+    if base_key in _HEADER_KEYS and base_key != _TEXT_KEY:
+        return None
+    value = line[colon + 1:].strip()
+    if base_key == "level":
+        value = _strip_level_cost(value)
+    return base_key, value
+
+
 def _extract_compared_text(converted_text: str) -> _ComparedText:
     """Extract the ability lines and text lines of a converted card's first face.
 
@@ -354,30 +394,8 @@ def _extract_compared_text(converted_text: str) -> _ComparedText:
     seen: set[str] = set()
     duplicates: list[str] = []
 
-    for raw_line in converted_text.splitlines():
-        raw_line = raw_line.strip()
-        if not raw_line:
-            continue
-        if raw_line == "ALTERNATE":
-            break
-
-        # Split on first ':'
-        colon = raw_line.find(":")
-        if colon < 0:
-            continue
-        key = raw_line[:colon].strip()
-        # Strip action number suffix like "spell[1]" -> "spell"
-        base_key = re.sub(r"\[\d+\]$", "", key)
-        if base_key in _HEADER_KEYS and base_key != _TEXT_KEY:
-            continue
-
-        value = raw_line[colon + 1:].strip()
-        # Class level lines include the upgrade cost (e.g. "{2}{R}: At the beginning...")
-        # which oracle drops.  Strip the leading mana-cost prefix before comparison.
-        if base_key == "level" and value:
-            cost_stripped = re.sub(r"^(\{[^}]+\})+:\s*", "", value)
-            if cost_stripped:
-                value = cost_stripped
+    compared = filter(None, map(_compared_line, _first_face_lines(converted_text)))
+    for base_key, value in compared:
         (text_lines if base_key == _TEXT_KEY else ability_lines).append(value)
         if value in seen:
             duplicates.append(value)
