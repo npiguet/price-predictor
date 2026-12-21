@@ -4,7 +4,7 @@ Phase B encoder beside the scorer, and the flattened run config."""
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -30,7 +30,11 @@ def _persist_checkpoint(
     store: ScorerStore,
     accuracy: EpochAccuracy,
 ) -> tuple[bool, float]:
-    epoch, current_best = accuracy.epoch, accuracy.best_so_far
+    """Save the epoch's checkpoint as ``latest`` and, on a new peak, as the
+    best too; both record the best scorer accuracy including this epoch, so a
+    run resumed from either starts from the right best."""
+    new_best = accuracy.scorer_accuracy > accuracy.best_so_far
+    best = accuracy.scorer_accuracy if new_best else accuracy.best_so_far
     encoder_state_dict = (
         ctx.encoder.state_dict() if ctx.encoder is not None else None
     )
@@ -38,19 +42,15 @@ def _persist_checkpoint(
         asdict(ctx.encoder.config) if ctx.encoder is not None else None
     )
     snapshot = ScorerSnapshot(
-        ctx.model, ctx.optimizer, epoch, current_best, ctx.model.config,
+        ctx.model, ctx.optimizer, accuracy.epoch, best, ctx.model.config,
         training_config=ctx.training_config,
         encoder_state_dict=encoder_state_dict,
         encoder_config=encoder_config,
     )
     store.save_checkpoint(snapshot, ctx.latest_path)
-    new_best = accuracy.scorer_accuracy > current_best
     if new_best:
-        current_best = accuracy.scorer_accuracy
-        store.save_checkpoint(
-            replace(snapshot, best_scorer_accuracy=current_best), ctx.best_path,
-        )
-    return new_best, current_best
+        store.save_checkpoint(snapshot, ctx.best_path)
+    return new_best, best
 
 
 def _build_training_config(config: TrainScorerConfig) -> dict[str, Any]:
