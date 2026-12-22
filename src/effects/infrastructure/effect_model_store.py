@@ -21,7 +21,8 @@ from effects.domain.effect_predictor import EffectPredictor, EffectPredictorConf
 from effects.domain.settings_shape import require_settings_shape
 from effects.domain.split_provenance import SplitProvenance
 from effects.domain.tokenizer_files import TokenizerFiles
-from run_files.torch_checkpoint import copy_atomically, write_atomically
+from run_files.atomic_write import write_atomically
+from run_files.torch_checkpoint import copy_atomically
 
 logger = logging.getLogger(__name__)
 

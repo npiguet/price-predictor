@@ -25,7 +25,7 @@ _INTERFACES: dict[str, set[str]] = {
     },
     "torch_checkpoint": {
         "MissingCheckpointEntry", "copy_atomically", "exit_2_on_missing_entry",
-        "load_checkpoint", "required_entry", "save_checkpoint", "write_atomically",
+        "load_checkpoint", "required_entry", "save_checkpoint",
     },
     "torch_training": {
         "clip_per_group", "kl_divergence", "masked_log_softmax", "policy_entropy",

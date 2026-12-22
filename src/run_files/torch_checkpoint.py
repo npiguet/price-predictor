@@ -22,7 +22,6 @@ __all__ = [
     "load_checkpoint",
     "required_entry",
     "save_checkpoint",
-    "write_atomically",
 ]
 
 T = TypeVar("T")
