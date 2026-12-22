@@ -161,12 +161,11 @@ class TestEncodeCardsWritesWhereTheFlagSays:
         assert Path(_CACHE) in RUN_MANIFESTS[command].input_paths(args)
 
 
-def test_encode_cards_writes_the_embeddings_into_the_flag_s_tree(tmp_path, monkeypatch):
-    """End to end through ``run_encode_cards``: the cards tree gains nothing."""
+def _encode_one_card(tmp_path, monkeypatch, *extra) -> list[str]:
+    """Run ``encode-cards`` over a tree of one card; the embeddings it left."""
     cards = tmp_path / "cardsfolder"
     (cards / "a").mkdir(parents=True)
     (cards / "a" / "card_a.txt").write_text("type: creature", encoding="utf-8")
-    cache = tmp_path / "cache"
 
     monkeypatch.setattr("sealed.infrastructure.checkpoints.load_card_encoder", _stub_encoder)
     monkeypatch.setattr("price_predictor.infrastructure.tokenizer_store.load_tokenizer",
@@ -182,11 +181,27 @@ def test_encode_cards_writes_the_embeddings_into_the_flag_s_tree(tmp_path, monke
     encoder.write_bytes(b"")
     args = build_parser().parse_args([
         "encode-cards", "--encoder-checkpoint", str(encoder), "--vocab-path", str(vocab),
-        "--cards-path", str(cards), "--card-embeddings-path", str(cache),
+        "--cards-path", str(cards), *extra,
     ])
     assert args.func(args) == 0
-    assert [p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*.npz")] == [
-        "cache/a/card_a.npz"]
+    return [p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*.npz")]
+
+
+def test_encode_cards_writes_the_embeddings_into_the_flag_s_tree(tmp_path, monkeypatch, capsys):
+    """End to end: the cards tree gains nothing, and the tree written is named."""
+    cache = tmp_path / "cache"
+    written = _encode_one_card(tmp_path, monkeypatch, "--card-embeddings-path", str(cache))
+    assert written == ["cache/a/card_a.npz"]
+    assert capsys.readouterr().out.splitlines()[:2] == [
+        f"Encoding cards in {tmp_path / 'cardsfolder'}", f"Writing their embeddings to {cache}",
+    ]
+
+
+def test_unset_encode_cards_writes_beside_the_cards_and_names_no_other_tree(
+    tmp_path, monkeypatch, capsys,
+):
+    assert _encode_one_card(tmp_path, monkeypatch) == ["cardsfolder/a/card_a.npz"]
+    assert "Writing their embeddings to" not in capsys.readouterr().out
 
 
 def _stub_encoder(_path):

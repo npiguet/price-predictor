@@ -6,6 +6,8 @@ import argparse
 import sys
 from pathlib import Path
 
+from sealed.infrastructure.command_line._paths import converted_cards
+
 
 def _build_encode_cards_parser(subparsers) -> None:
     encode_parser = subparsers.add_parser(
@@ -155,7 +157,6 @@ def run_encode_cards(args: argparse.Namespace) -> int:
     from price_predictor.infrastructure.tokenizer_store import load_tokenizer
     from sealed.application.encode_cards import encode_cards
     from sealed.domain.card_encoder import CardEncoder
-    from sealed.infrastructure.card_files import ConvertedCards
 
     model = _load_encode_model(args)
     if isinstance(model, int):
@@ -163,23 +164,18 @@ def run_encode_cards(args: argparse.Namespace) -> int:
     config = model.config
 
     vocab_path = Path(args.vocab_path)
-    cards_path = Path(args.cards_path)
-    card_embeddings_path = Path(args.card_embeddings_path) if args.card_embeddings_path else None
-    input_err = _missing_input_error(vocab_path, cards_path)
+    cards = converted_cards(args)
+    input_err = _missing_input_error(vocab_path, cards.cards_dir)
     if input_err is not None:
         return input_err
 
-    print(f"Encoding cards in {cards_path}")
-    if card_embeddings_path is not None:
-        print(f"Writing their embeddings to {card_embeddings_path}")
+    print(f"Encoding cards in {cards.cards_dir}")
+    if args.card_embeddings_path:
+        print(f"Writing their embeddings to {cards.embeddings_dir}")
 
     model.eval()
     tokenizer = load_tokenizer(vocab_path)
 
     encoder = CardEncoder(model, tokenizer, max_seq_len=config.max_seq_len)
-    result = encode_cards(
-        encoder,
-        ConvertedCards(cards_path, card_embeddings_path=card_embeddings_path),
-        clean=args.clean, progress=_report_progress,
-    )
+    result = encode_cards(encoder, cards, clean=args.clean, progress=_report_progress)
     return _report_result(result, config.pooled_dim)  # SealedEncoderConfig | TransformerConfig

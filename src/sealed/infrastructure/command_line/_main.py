@@ -29,6 +29,7 @@ from sealed.infrastructure.command_line._generate_pools import (
     _build_generate_pools_parser,
     _pools_dir,
 )
+from sealed.infrastructure.command_line._paths import converted_cards
 from sealed.infrastructure.command_line._playtest_scorer import _build_playtest_scorer_parser
 from sealed.infrastructure.command_line._train_encoder import _build_train_encoder_parser
 
@@ -78,7 +79,7 @@ RUN_MANIFESTS: ManifestTable = {
     # The embeddings land in --card-embeddings-path, created for them, else beside
     # the cards, in a tree it never creates.
     "encode-cards": Writes(
-        lambda args: args.card_embeddings_path or args.cards_path,
+        lambda args: converted_cards(args).embeddings_dir,
         create=lambda args: args.card_embeddings_path is not None,
         inputs=("encoder_checkpoint", "scorer_checkpoint", "vocab_path", "cards_path"),
     ),
