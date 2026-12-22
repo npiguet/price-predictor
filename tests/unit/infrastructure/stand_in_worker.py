@@ -114,7 +114,7 @@ class _Crashed(Exception):
 class _StandIn:
     """One stand-in worker run: its settings, and one method per protocol step."""
 
-    def __init__(self, started: float, props: dict[str, str], recycle: int | None):
+    def __init__(self, started: float, props: dict[str, str], recycle: float | None):
         self.started = started
         self.recycle = recycle
         self.stop_file = Path(props[STOP_FILE]) if STOP_FILE in props else None
@@ -146,7 +146,7 @@ class _StandIn:
         if self.stop_file is not None and self.stop_file.exists():
             return REASON_STOP_FILE + str(self.stop_file)
         if self.recycle is not None and time.monotonic() - self.started >= self.recycle:
-            return REASON_RECYCLING + str(self.recycle) + " s"
+            return REASON_RECYCLING + f"{self.recycle:g} s"
         return None
 
     def announce(self) -> None:
@@ -157,7 +157,7 @@ class _StandIn:
                 DESCRIBE
                 + ("" if self.stop_file is None else str(self.stop_file) + DESCRIBE_EXISTS
                    + ("" if self.recycle is None else DESCRIBE_OR))
-                + ("" if self.recycle is None else DESCRIBE_RUN + str(self.recycle) + " s")
+                + ("" if self.recycle is None else DESCRIBE_RUN + f"{self.recycle:g} s")
             )
 
     def finish_match(self) -> str | None:
@@ -199,11 +199,11 @@ class _StandIn:
             return 1
 
 
-def _recycle_seconds(props: dict[str, str]) -> int | None:
+def _recycle_seconds(props: dict[str, str]) -> float | None:
     if RECYCLE_SECONDS not in props:
         return None
     try:
-        return int(props[RECYCLE_SECONDS])
+        return float(props[RECYCLE_SECONDS])
     except ValueError:
         return 0
 
@@ -215,7 +215,8 @@ def main(argv: list[str]) -> int:
     if "standin.ready.file" in props:
         Path(props["standin.ready.file"]).write_text("ready", encoding="utf-8")
     recycle = _recycle_seconds(props)
-    if recycle is not None and recycle < 1:
+    # The Java worker's floor is 1; a pool's tests lower it, to wait less.
+    if recycle is not None and recycle < float(props.get("standin.recycle.floor", "1")):
         _say(f"{RECYCLE_SECONDS}: {RECYCLE_REFUSAL}", sys.stderr)
         return BAD_CONFIG
     return _StandIn(started, props, recycle).run()

@@ -22,6 +22,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -121,7 +122,7 @@ class PoolShape:
 
     workers: int = 2
     target: int | None = None
-    status_interval: int | None = None
+    status_interval: float | None = None
     quick_exit_seconds: float | None = None
     max_failed_starts: int | None = None
 
@@ -141,8 +142,10 @@ class _Run:
         self.progress.parent.mkdir(parents=True, exist_ok=True)
         self.progress.write_text("", encoding="utf-8")
         self.graceful = self.logs.graceful_stop(settings)
-        self.props = {f"standin.{key.replace('_', '.')}": value for key, value in props.items()}
+        self.props: dict[str, object] = {}
+        self.stand_in(recycle_floor=0, **props)
         self.started: list[subprocess.Popen] = []
+        self.games_before_newest = 0
         self.pool = ForgeWorkerPool(
             worker_count=shape.workers, spawn_worker=self.spawn, output_path=self.progress,
             options=PoolOptions(
@@ -155,6 +158,10 @@ class _Run:
         )
         self.pool.STOP_POLL_INTERVAL = 0.05
 
+    def stand_in(self, **props: object) -> None:
+        """Set how the workers started from now on behave."""
+        self.props |= {f"standin.{key.replace('_', '.')}": value for key, value in props.items()}
+
     def spawn(self, slot: int) -> subprocess.Popen:
         properties = {
             **self.graceful.system_properties(slot),
@@ -165,6 +172,7 @@ class _Run:
             stdout=self.logs.get(slot), stderr=subprocess.STDOUT,
             **worker_stops.graceful_popen_options(),
         )
+        self.games_before_newest = self.games()
         self.started.append(proc)
         return proc
 
@@ -195,6 +203,21 @@ class _Run:
                 timer.cancel()
             self.logs.close_all()
         return time.monotonic() - began
+
+    def run_until(self, reached: Callable[[], bool], *, seconds: float = 30.0) -> float:
+        """``run()``, asked to shut down as soon as ``reached()``."""
+        def stop_when_reached() -> None:
+            deadline = time.monotonic() + seconds
+            while not reached() and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.pool.request_shutdown()
+
+        return self.run(after=0, action=stop_when_reached, seconds=seconds)
+
+    def newest_has_played(self) -> bool:
+        """Whether a pool of one's present worker is past its start: a match was
+        finished since it was started."""
+        return self.games() > self.games_before_newest
 
     def _fire_once_started(self, after: float, action, patience: float) -> None:
         """Wait (at most ``patience`` seconds) until every slot's log holds the
@@ -337,14 +360,14 @@ class TestTheTimeout:
         into its worker's life, when the periodic recycle has not killed its
         worker first: at the first tick the recycle takes one of the two
         workers, at the second the other is overdue."""
-        run = runs(tmp_path, settings=_settings(timeout=0.2, recycle_seconds=1),
-                   shape=PoolShape(status_interval=1), behaviour="ignore")
+        run = runs(tmp_path, settings=_settings(timeout=0.2, recycle_seconds=0.4),
+                   shape=PoolShape(status_interval=0.5), behaviour="ignore")
 
-        run.run(after=2.5)
+        run.run_until(lambda: len(run.started) >= 4)
 
         out = capsys.readouterr().out
         assert "Killing worker " in out
-        assert "its game has not ended 0.2s past its 1s recycle time; the game it was " \
+        assert "its game has not ended 0.2s past its 0.4s recycle time; the game it was " \
                "playing is cut" in out
         assert "Recycled longest-running worker " in out
         assert len(run.started) >= 4, "the killed workers were restarted"
@@ -362,7 +385,7 @@ class TestTheRecycleOfTheLongestRunningWorker:
         run = runs(tmp_path, settings=_settings(timeout=0.5), shape=PoolShape(status_interval=1),
                    game_seconds=30)
 
-        run.run(after=3.5)
+        run.run_until(lambda: len(run.started) >= 4)
 
         out = capsys.readouterr().out
         recycles = out.count("Recycled longest-running worker ")
@@ -395,14 +418,16 @@ class TestRecycling:
     def test_a_worker_recycles_itself_at_a_game_end_and_is_restarted(
         self, tmp_path, runs, capsys, killed_process_trees,
     ):
-        run = runs(tmp_path, settings=_settings(recycle_seconds=1), game_seconds=0.2)
+        run = runs(tmp_path, settings=_settings(recycle_seconds=0.6),
+                   shape=PoolShape(workers=1), game_seconds=0.1)
 
-        run.run(after=3.0)
+        # A worker still starting when the stop comes is killed.
+        run.run_until(lambda: len(run.started) >= 3 and run.newest_has_played())
 
         assert killed_process_trees == []
         assert run.pool.stops.recycled >= 2
         assert len(run.started) > 2
-        assert "recycling after 1 s" in run.log()
+        assert "recycling after 0.6 s" in run.log()
         assert "recycled itself at a game end" in capsys.readouterr().out
 
     def test_a_worker_that_recycles_before_its_first_match_failed_to_start(
@@ -410,8 +435,8 @@ class TestRecycling:
     ):
         """A recycle time shorter than Forge's start stops every worker
         before it plays, and a restart on exit 0 would loop for ever."""
-        run = runs(tmp_path, settings=_settings(recycle_seconds=1),
-                   shape=PoolShape(workers=1, max_failed_starts=2), init_seconds=1.2)
+        run = runs(tmp_path, settings=_settings(recycle_seconds=0.2),
+                   shape=PoolShape(workers=1, max_failed_starts=2), init_seconds=0.3)
 
         with pytest.raises(WorkerStartError, match="--recycle-seconds"):
             run.run()
@@ -422,11 +447,11 @@ class TestRecycling:
         """Best of three: the recycle time comes in the first match, which
         the worker abandons at a game end having finished no match. It
         played games, so it started: no failed start, no WorkerStartError."""
-        run = runs(tmp_path, settings=_settings(recycle_seconds=1),
+        run = runs(tmp_path, settings=_settings(recycle_seconds=0.5),
                    shape=PoolShape(workers=1, max_failed_starts=2), games_per_match=3,
-                   game_seconds=0.4)
+                   game_seconds=0.2)
 
-        run.run(after=3.5)
+        run.run_until(lambda: run.pool.stops.recycled >= 2)
 
         assert run.pool.stops.recycled >= 2
         assert run.games() == 0, "no match was finished"
@@ -436,7 +461,7 @@ class TestRecycling:
         """A worker that recycles itself after the round reached its budget,
         before the supervisor polls it, is not replaced: the new one would
         only start Forge to be stopped."""
-        run = runs(tmp_path, settings=_settings(recycle_seconds=1),
+        run = runs(tmp_path, settings=_settings(recycle_seconds=0.4),
                    shape=PoolShape(workers=1, target=1), game_seconds=0.3)
         run.pool.STOP_POLL_INTERVAL = 30
 
@@ -452,18 +477,18 @@ class TestACrash:
         run = runs(tmp_path, settings=_settings(),
                    shape=PoolShape(workers=1, quick_exit_seconds=0.0), crash_after_games=1)
 
-        run.run(after=1.5)
+        run.run_until(lambda: len(run.started) >= 2)
 
         assert len(run.started) >= 2
         assert run.pool.stops.crashed >= 1
         assert run.pool.stops.recycled == 0
 
     def test_exit_0_without_the_stop_line_is_a_crash(self, tmp_path, runs, capsys):
-        run = runs(tmp_path, settings=_settings(recycle_seconds=1),
+        run = runs(tmp_path, settings=_settings(recycle_seconds=0.3),
                    shape=PoolShape(workers=1, quick_exit_seconds=0.0),
                    behaviour="exit0-without-line")
 
-        run.run(after=2.5)
+        run.run_until(lambda: len(run.started) >= 2)
 
         assert run.pool.stops.recycled == 0
         assert run.pool.stops.crashed >= 1
@@ -530,12 +555,17 @@ class TestAStopDuringForgeStart:
         """The worker recycles itself and its slot's new worker is still
         starting Forge when the round ends: the round's end does not wait
         for that start, and no game is cut."""
-        run = runs(tmp_path, settings=_settings(timeout=600, recycle_seconds=1),
-                   shape=PoolShape(workers=1), init_seconds=3.0, game_seconds=0.3)
+        run = runs(tmp_path, settings=_settings(timeout=600, recycle_seconds=0.6),
+                   shape=PoolShape(workers=1), game_seconds=0.1)
 
-        elapsed = run.run(after=3.9)
+        def respawned() -> bool:
+            if run.newest_has_played():
+                run.stand_in(init_seconds=60)
+            return len(run.started) == 2
 
-        assert elapsed < 6, "the round waited for a Forge start"
+        elapsed = run.run_until(respawned)
+
+        assert elapsed < 15, "the round waited for a Forge start"
         stops = run.pool.stops
         assert (stops.recycled, stops.killed_starting, stops.killed) == (1, 1, 0)
 
