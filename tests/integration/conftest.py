@@ -20,6 +20,7 @@ from price_predictor.infrastructure.jvm_processes import kill_process_tree
 from sealed.infrastructure.forge_workers import (
     WorkerLaunch,
 )
+from tests.tree_kill_guard import real_children_tree_killed
 
 #: A worker needs to initialize Forge, build two decks and play a game before
 #: it writes anything; this is generous enough for a cold JVM on a slow disk.
@@ -29,6 +30,17 @@ POLL_SECONDS = 5
 #: a game has no fixed length, and under the full suite's six test processes
 #: and their JVMs one ran past 300 s. A worker that ignores the stop still fails.
 STOP_SECONDS = 600
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_protocol(item):
+    """An integration test ends its real workers' whole trees, its fixtures'
+    teardown included, also in a session that collected the unit tests, whose
+    conftest installs the guard. Every conftest's hook sees every test."""
+    if not item.path.is_relative_to(Path(__file__).parent):
+        return (yield)
+    with real_children_tree_killed():
+        return (yield)
 
 
 #: The worker-failure kinds (``price_predictor.domain.worker_failures``) whose

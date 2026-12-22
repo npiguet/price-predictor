@@ -3,27 +3,34 @@
 The real ``kill_process_tree`` runs ``taskkill /F /T /PID <pid>`` on Windows
 (``os.killpg`` elsewhere). A fake process carries a made-up PID, so a unit test
 that let it through would kill whatever process holds that PID on the machine.
-``tests/unit/conftest.py`` imports every module of ours once per session and
-swaps the kill for a stand-in at every name that holds it, for the whole
-session; a test that means to kill a real child opts out with
+``tests/tree_kill_guard.py`` replaces what the kill calls to do it, from before
+the first test module is imported, so a caller holding the real function in any
+way stops there. ``tests/unit/conftest.py`` imports every module of ours once
+per session and swaps the kill for a recording stand-in at every name that holds
+it; a test that means to kill a real child opts out with
 ``@pytest.mark.real_process_kill``.
 
-Every check here compares identities; none calls the real kill.
+Every check here that calls the kill does so with ``subprocess.run`` and
+``os.killpg`` recorded (``os_kills``), so a guard that fails kills nothing.
 """
 
 from __future__ import annotations
 
+import functools
 import importlib
 import os
 import pkgutil
+import subprocess
 import sys
 import threading
 import types
+from unittest.mock import MagicMock
 
 import pytest
 
 from price_predictor.infrastructure import jvm_processes
 from price_predictor.infrastructure.jvm_processes import kill_process_tree as real_kill
+from tests import tree_kill_guard
 from tests.unit.sealed.conftest import FakeProcess
 
 _OWN_PACKAGES = ("price_predictor", "sealed", "draft", "effects")
@@ -31,8 +38,42 @@ _OWN_PACKAGES = ("price_predictor", "sealed", "draft", "effects")
 #: A module standing for one that bound the real kill at load, mid-session.
 _PROBE = "effects._real_kill_probe"
 
+#: What the kill called when this module was collected.
+_TREE_KILL_AT_IMPORT = jvm_processes._kill_tree
+
 #: What a test leaves for the test after it: the pairs below need two setups.
 _HANDOVER: dict = {}
+
+
+
+
+class _ClassHolder:
+    kill = staticmethod(real_kill)
+
+
+def _default_argument_holder(proc, kill=real_kill):
+    return kill(proc)
+
+
+#: Ways to hold the real kill, bound as this module loads, that replacing the
+#: attributes of our own modules does not reach.
+_HOLDERS = {
+    "a class attribute": _ClassHolder.kill,
+    "a default argument": _default_argument_holder,
+    "a dict entry": {"kill": real_kill}["kill"],
+    "a partial": functools.partial(real_kill, timeout=0.01),
+    "a test module's name": real_kill,
+}
+
+
+@pytest.fixture
+def os_kills(monkeypatch) -> list:
+    """What would have gone to the operating system; nothing does."""
+    calls: list = []
+    monkeypatch.setattr(jvm_processes.subprocess, "run", lambda *a, **k: calls.append(a))
+    monkeypatch.setattr(os, "killpg", lambda *a: calls.append(a), raising=False)
+    monkeypatch.setattr(os, "getpgid", lambda pid: pid, raising=False)
+    return calls
 
 
 def _own_modules() -> list[types.ModuleType]:
@@ -99,15 +140,61 @@ def test_the_next_tests_setup_replaces_it():
     assert probe.terminate_tree is not real_kill
 
 
-def test_the_pool_kill_never_reaches_the_os(monkeypatch, killed_process_trees):
-    calls: list = []
-    monkeypatch.setattr(jvm_processes.subprocess, "run", lambda *a, **k: calls.append(a))
-    monkeypatch.setattr(os, "killpg", lambda *a: calls.append(a), raising=False)
+@pytest.mark.parametrize("holder", _HOLDERS)
+def test_the_real_kill_held_any_other_way_never_reaches_the_os(holder, os_kills):
+    proc = FakeProcess(pid=1000, hang=True)
+
+    assert _HOLDERS[holder](proc) is True
+
+    assert os_kills == []
+    assert proc.poll() is not None, "the guard still ends the fake process"
+
+
+@pytest.mark.real_process_kill
+@pytest.mark.parametrize("fake", [
+    FakeProcess(pid=1000, hang=True),
+    MagicMock(spec=subprocess.Popen, pid=1000, **{"poll.return_value": None}),
+], ids=["a fake", "a mock passing isinstance"])
+def test_a_fake_never_reaches_the_os_under_the_marker(fake, os_kills):
+    """A thread that outlived an earlier test can kill its fake then."""
+    jvm_processes.kill_process_tree(fake)
+
+    assert os_kills == []
+
+
+def _real_child_class_instance() -> subprocess.Popen:
+    """A ``Popen`` that started nothing and so holds no process."""
+    child = subprocess.Popen.__new__(subprocess.Popen)
+    child.pid = 1000
+    child.returncode = None
+    child._child_created = False
+    child.kill = lambda: None
+    return child
+
+
+@pytest.mark.real_process_kill
+def test_the_marker_lets_the_tree_kill_end_a_real_child(os_kills):
+    jvm_processes._kill_tree(_real_child_class_instance())
+
+    assert len(os_kills) == 1
+
+
+def test_without_the_marker_a_real_child_is_ended_alone(os_kills):
+    jvm_processes._kill_tree(_real_child_class_instance())
+
+    assert os_kills == []
+
+
+def test_the_guard_was_in_place_before_this_module_was_collected():
+    assert _TREE_KILL_AT_IMPORT is not tree_kill_guard.REAL_KILL_TREE
+
+
+def test_the_pool_kill_never_reaches_the_os(os_kills, killed_process_trees):
     proc = FakeProcess(pid=1000, hang=True)
 
     jvm_processes.kill_process_tree(proc)
 
-    assert calls == []
+    assert os_kills == []
     assert killed_process_trees == [proc]
     assert proc.poll() is not None, "the stand-in still ends the fake process"
 

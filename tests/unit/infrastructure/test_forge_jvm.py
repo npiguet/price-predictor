@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 import time
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -40,6 +40,7 @@ from price_predictor.infrastructure.jvm_processes import (
     kill_process_tree as real_kill_process_tree,
 )
 from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
+from tests.tree_kill_guard import REAL_KILL_TREE
 from tests.unit.infrastructure.real_processes import (
     SLEEPER,
     OwnedProcess,
@@ -464,19 +465,25 @@ class TestKillProcessTree:
 
         return Stubborn()
 
-    def test_a_tree_kill_that_times_out_falls_back_to_killing_the_process(self):
+    @pytest.fixture
+    def taskkill(self, monkeypatch):
+        """The real tree kill, for a fake process: what it would run is recorded."""
+        run = MagicMock()
+        monkeypatch.setattr(jvm_processes.subprocess, "run", run)
+        monkeypatch.setattr(jvm_processes.platform, "system", lambda: "Windows")
+        monkeypatch.setattr(jvm_processes, "_kill_tree", REAL_KILL_TREE)
+        return run
+
+    def test_a_tree_kill_that_times_out_falls_back_to_killing_the_process(self, taskkill):
         proc = self._stubborn(dies_on_kill=True)
-        with patch.object(jvm_processes.subprocess, "run") as taskkill, \
-             patch.object(jvm_processes.platform, "system", return_value="Windows"):
-            assert real_kill_process_tree(proc, timeout=0.01) is True
+        assert real_kill_process_tree(proc, timeout=0.01) is True
         assert taskkill.call_args.args[0][:3] == ["taskkill", "/F", "/T"]
         assert proc.killed
 
-    def test_a_survivor_is_reported_not_swallowed(self, capsys):
+    def test_a_survivor_is_reported_not_swallowed(self, taskkill, capsys):
         proc = self._stubborn(dies_on_kill=False)
-        with patch.object(jvm_processes.subprocess, "run"), \
-             patch.object(jvm_processes.platform, "system", return_value="Windows"):
-            assert real_kill_process_tree(proc, timeout=0.01) is False
+        assert real_kill_process_tree(proc, timeout=0.01) is False
+        taskkill.assert_called_once()
         assert "PID 4242 survived" in capsys.readouterr().out
 
 
@@ -534,8 +541,6 @@ class TestWorkersDieWithTheirParent:
     def test_a_mock_process_is_left_unbound(self, capsys):
         """A ``MagicMock`` answers ``_handle`` with a made-up value too, which
         could name one of this process's own handles: it is never tried."""
-        from unittest.mock import MagicMock
-
         assert job_objects.bind_to_this_process(MagicMock(pid=1000)) is False
         assert "Could not bind" not in capsys.readouterr().out
 

@@ -15,7 +15,12 @@ import pytest
 
 from price_predictor.infrastructure import custom_card_staging, jvm_processes
 from sealed.infrastructure.forge_workers import WorkerLaunch
+from tests import tree_kill_guard
 from tests.unit.worker_starts import WorkerStarts
+
+# At import, so before any test module is collected: the names KillGuard
+# replaces are not the only places that can hold the kill.
+tree_kill_guard.install()
 
 #: The packages whose modules can hold a name for the process-tree kill.
 _OWN_PACKAGES = ("price_predictor", "sealed", "draft", "effects")
@@ -61,14 +66,13 @@ def _import_every_own_module() -> None:
 
 class KillGuard:
     """Holds the stand-in for the process-tree kill at every name that held the
-    real one, from the first test's setup to the session's end.
+    real one, from the first test's setup on, and records what it is handed.
 
-    The real ``kill_process_tree`` runs ``taskkill /F /T /PID <pid>`` on
-    Windows, and a fake process's PID is made up: a unit test that reached it
-    would kill whatever holds that PID on the machine. The patch lasts the
-    session, not a test, because a worker pool's daemon monitor threads can
-    outlive the test that started them (``ForgeWorkerPool.run`` joins them with
-    a timeout) and still look the kill up afterwards.
+    What keeps a made-up PID from the operating system is not this but
+    ``tests/tree_kill_guard.py``, which covers the holders no name leads to.
+    The patch is never undone, because a worker pool's daemon monitor threads
+    can outlive the test that started them (``ForgeWorkerPool.run`` joins them
+    with a timeout) and still look the kill up afterwards.
 
     The stand-in records the process and calls its own ``kill()``, which ends
     a fake (and, for a real child, only that child). It records into the list
@@ -84,7 +88,6 @@ class KillGuard:
         self.killed: list = self.stray
         #: Every (module, attribute) the guard replaced.
         self.sites: list[tuple[ModuleType, str]] = []
-        self._patch = pytest.MonkeyPatch()
         self._record_of: weakref.WeakKeyDictionary[threading.Thread, list] = (
             weakref.WeakKeyDictionary()
         )
@@ -114,20 +117,16 @@ class KillGuard:
     def _patch_module(self, module: ModuleType) -> None:
         for attr, value in list(vars(module).items()):
             if value is _REAL_KILL:
-                self._patch.setattr(module, attr, self.stand_in)
+                setattr(module, attr, self.stand_in)
                 self.sites.append((module, attr))
-
-    def undo(self) -> None:
-        self._patch.undo()
 
 
 @pytest.fixture(scope="session", autouse=True)
-def _kill_guard() -> Iterator[KillGuard]:
+def _kill_guard() -> KillGuard:
     _import_every_own_module()
     guard = KillGuard()
     guard.patch_new_sites()
-    yield guard
-    guard.undo()
+    return guard
 
 
 @pytest.fixture(autouse=True)
@@ -136,14 +135,14 @@ def killed_process_trees(request, _kill_guard: KillGuard) -> Iterator[list]:
 
     A test patching the kill itself still works: its patch sits on top of the
     stand-in. ``@pytest.mark.real_process_kill`` puts the real kill back at
-    every name for that test alone.
+    every name for that test alone, where it reaches real children only.
     """
     _kill_guard.patch_new_sites()
     killed = _kill_guard.begin_test()
     if request.node.get_closest_marker("real_process_kill") is None:
         yield killed
         return
-    with pytest.MonkeyPatch.context() as real:
+    with tree_kill_guard.real_children_tree_killed(), pytest.MonkeyPatch.context() as real:
         for module, attr in _kill_guard.sites:
             real.setattr(module, attr, _REAL_KILL)
         yield killed
