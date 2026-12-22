@@ -24,14 +24,10 @@ from effects.domain.collection_caps import CollectionCaps
 from effects.domain.split import HoldoutRule
 from forge_runner.worker_pool import (
     ALLOW_DEGRADED_HELP,
-    DEFAULT_RECYCLE_SECONDS,
-    DEFAULT_STOP_TIMEOUT,
     MAX_WORKERS,
-    RECYCLE_SECONDS_HELP,
-    STOP_TIMEOUT_HELP,
     WorkerStopSettings,
-    recycle_seconds,
-    stop_timeout,
+    recycle_seconds_field,
+    stop_timeout_field,
     worker_count,
 )
 from run_files.flag_types import positive_int
@@ -107,14 +103,8 @@ class CollectorConfig:
             f"{MAX_WORKERS} (default: %(default)s)"
         ),
     })
-    stop_timeout: int = field(default=DEFAULT_STOP_TIMEOUT, metadata={
-        "type": stop_timeout,
-        "help": STOP_TIMEOUT_HELP,
-    })
-    recycle_seconds: int = field(default=DEFAULT_RECYCLE_SECONDS, metadata={
-        "type": recycle_seconds,
-        "help": RECYCLE_SECONDS_HELP,
-    })
+    stop_timeout: int = stop_timeout_field()
+    recycle_seconds: int = recycle_seconds_field()
     allow_degraded: bool = field(default=False, metadata={"help": ALLOW_DEGRADED_HELP})
     #: Every record a collector writes is aimed (FR-009a): at the run's
     #: ``--directed-fork-rules``, and at no rule, ``[]``, where it names none.

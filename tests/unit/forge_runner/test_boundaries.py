@@ -25,13 +25,11 @@ _INTERFACES: dict[str, set[str]] = {
         "run_forge_worker", "unstage_custom_cards",
     },
     "worker_pool": {
-        "ALLOW_DEGRADED_HELP", "DEFAULT_RECYCLE_SECONDS", "DEFAULT_STOP_TIMEOUT",
-        "MAX_WORKERS", "RECYCLE_SECONDS_HELP",
-        "STOP_TIMEOUT_HELP", "ForgeWorkerPool", "PoolOptions",
+        "ALLOW_DEGRADED_HELP", "MAX_WORKERS", "ForgeWorkerPool", "PoolOptions",
         "WorkerEngineRefused", "WorkerFailure", "WorkerFailures", "WorkerLogs",
         "WorkerStartError", "WorkerStopSettings", "WorkerStops",
-        "add_worker_stop_flags", "graceful_popen_options", "recycle_seconds",
-        "stop_timeout", "worker_count",
+        "add_worker_stop_flags", "graceful_popen_options", "recycle_seconds_field",
+        "stop_timeout_field", "worker_count",
     },
 }
 

@@ -117,22 +117,29 @@ RECYCLE_SECONDS_HELP = (
 )
 
 
-def add_worker_stop_flags(parser, *, only_with: str | None = None) -> None:
-    """``--stop-timeout`` and ``--recycle-seconds``, on every command whose
-    match workers honour the stop protocol. ``only_with`` names the flag
-    without which they do not apply; both then default to None, so the
-    command can refuse one given without it."""
-    unset = only_with is not None
-    applies = f"; only with {only_with}" if unset else ""
+def stop_timeout_field() -> int:
+    """The dataclass field of ``--stop-timeout``, for a config whose flags are
+    made from its fields."""
+    return dataclasses.field(default=DEFAULT_STOP_TIMEOUT, metadata={
+        "type": stop_timeout, "help": STOP_TIMEOUT_HELP,
+    })
+
+
+def recycle_seconds_field() -> int:
+    """The dataclass field of ``--recycle-seconds``, as :func:`stop_timeout_field`'s."""
+    return dataclasses.field(default=DEFAULT_RECYCLE_SECONDS, metadata={
+        "type": recycle_seconds, "help": RECYCLE_SECONDS_HELP,
+    })
+
+
+def add_worker_stop_flags(parser, *, only_with: str) -> None:
+    """``--stop-timeout`` and ``--recycle-seconds`` on a command whose workers
+    honour the stop protocol only when ``only_with``, a flag, is given. Both
+    default to None, so the command can refuse one given without it."""
+    applies = f"; only with {only_with}"
+    parser.add_argument("--stop-timeout", type=stop_timeout, help=STOP_TIMEOUT_HELP + applies)
     parser.add_argument(
-        "--stop-timeout", type=stop_timeout,
-        default=None if unset else DEFAULT_STOP_TIMEOUT,
-        help=STOP_TIMEOUT_HELP + applies,
-    )
-    parser.add_argument(
-        "--recycle-seconds", type=recycle_seconds,
-        default=None if unset else DEFAULT_RECYCLE_SECONDS,
-        help=RECYCLE_SECONDS_HELP + applies,
+        "--recycle-seconds", type=recycle_seconds, help=RECYCLE_SECONDS_HELP + applies,
     )
 
 

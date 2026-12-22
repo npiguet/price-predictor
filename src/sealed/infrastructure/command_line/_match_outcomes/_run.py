@@ -29,22 +29,14 @@ def add_parser(subparsers) -> None:
     add_flags(match_parser)
 
 
-def worker_stop_settings(args: argparse.Namespace):
-    """The workers' stop settings, or None (exit 2 named by
-    :func:`worker_stop_error`) when a stop flag is given without
-    ``--effect-records``."""
-    from forge_runner.worker_pool import (
-        DEFAULT_RECYCLE_SECONDS,
-        DEFAULT_STOP_TIMEOUT,
-        WorkerStopSettings,
-    )
+def _worker_stop_settings(args: argparse.Namespace):
+    """The workers' stop settings: each flag given, the defaults for the rest."""
+    from forge_runner.worker_pool import WorkerStopSettings
 
-    timeout = getattr(args, "stop_timeout", None)
-    recycle = getattr(args, "recycle_seconds", None)
-    return WorkerStopSettings(
-        timeout=DEFAULT_STOP_TIMEOUT if timeout is None else timeout,
-        recycle_seconds=DEFAULT_RECYCLE_SECONDS if recycle is None else recycle,
-    )
+    given = {"timeout": args.stop_timeout, "recycle_seconds": args.recycle_seconds}
+    return WorkerStopSettings(**{
+        name: value for name, value in given.items() if value is not None
+    })
 
 
 def run(args: argparse.Namespace) -> int:
@@ -123,7 +115,7 @@ def _supervise_match_outcomes(
                 ),
                 effect_records_dir=effect_records_dir,
                 collection_caps=caps,
-                worker_stop=worker_stop_settings(args),
+                worker_stop=_worker_stop_settings(args),
                 allow_degraded=getattr(args, "allow_degraded", False),
             ),
         )

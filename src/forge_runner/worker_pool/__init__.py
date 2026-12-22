@@ -18,26 +18,18 @@ from forge_runner.worker_pool._status_line import (
     WorkerEngineRefused,
 )
 from forge_runner.worker_pool._stops import (
-    DEFAULT_RECYCLE_SECONDS,
-    DEFAULT_STOP_TIMEOUT,
-    RECYCLE_SECONDS_HELP,
-    STOP_TIMEOUT_HELP,
     WorkerStops,
     WorkerStopSettings,
     add_worker_stop_flags,
     graceful_popen_options,
-    recycle_seconds,
-    stop_timeout,
+    recycle_seconds_field,
+    stop_timeout_field,
 )
 from forge_runner.worker_pool._worker_logs import WorkerLogs
 
 __all__ = [
     "ALLOW_DEGRADED_HELP",
-    "DEFAULT_RECYCLE_SECONDS",
-    "DEFAULT_STOP_TIMEOUT",
     "MAX_WORKERS",
-    "RECYCLE_SECONDS_HELP",
-    "STOP_TIMEOUT_HELP",
     "ForgeWorkerPool",
     "PoolOptions",
     "WorkerEngineRefused",
@@ -49,7 +41,7 @@ __all__ = [
     "WorkerStops",
     "add_worker_stop_flags",
     "graceful_popen_options",
-    "recycle_seconds",
-    "stop_timeout",
+    "recycle_seconds_field",
+    "stop_timeout_field",
     "worker_count",
 ]
