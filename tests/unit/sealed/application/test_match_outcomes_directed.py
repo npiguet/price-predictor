@@ -40,7 +40,7 @@ def _supervisor(tmp_path) -> MatchOutcomeSupervisor:
 
 
 def _log_tally(supervisor: MatchOutcomeSupervisor) -> None:
-    log = supervisor._worker_logs.get(0)
+    log = supervisor._worker_logs.log_file(0)
     log.write(TALLY.encode("utf-8"))
     log.flush()
 

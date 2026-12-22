@@ -1,4 +1,4 @@
-"""Reading a run's worker logs for failure lines, a round at a time.
+"""A collection run's worker logs: where each slot's log and stop file are, and what the logs say.
 
 Each scan reads only what the logs gained since the last one, from the last
 complete line on, so a line the worker is still writing is read whole next
@@ -22,24 +22,29 @@ from __future__ import annotations
 import os
 from collections.abc import Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import IO
 
 from forge_runner.conversion_record import recorded_collection_version
 from forge_runner.worker_pool._failure_lines import WorkerFailure, WorkerFailures
+from forge_runner.worker_pool._log_files import WorkerLogFiles
 from forge_runner.worker_pool._status_line import (
     EngineCheck,
     EngineVerdict,
     SlotStatuses,
+    WorkerEngineRefused,
     WorkerStatus,
     directed_fork_tally_document,
     engine_document,
     fork_refusal_document,
     hook_failure_document,
     judge_engine,
+    render_fork_refusals,
+    render_hook_failures,
 )
+from forge_runner.worker_pool._stops import GracefulStop, WorkerStopSettings
 
-if TYPE_CHECKING:
-    from forge_runner.worker_pool._log_files import WorkerLogFiles
+#: Under a run directory: the folder of its worker logs.
+_LOGS_DIR = "logs"
 
 
 class WorkerLogScan:
@@ -137,68 +142,102 @@ class WorkerLogScan:
             _read_lines(rotated, 0, failures, statuses)
 
 
-class WorkerLogReport:
-    """A worker pool's logs, scanned on demand: what each scan found new,
-    and the run's totals."""
+class WorkerLogs:
+    """Each worker slot's log and stop file of one collection run, under its
+    run directory's ``logs/``, and what the logs say: failure lines, hook
+    failures, fork refusals and the workers' engine."""
 
     def __init__(
-        self, logs: WorkerLogFiles, worker_count: int, *, allow_degraded: bool = False,
-        run_dir: Path | None = None,
+        self, run_dir: Path, run_id: str, worker_count: int, *, allow_degraded: bool = False,
     ) -> None:
-        self._logs = logs
+        self._run_dir = Path(run_dir)
+        #: The run directory's ``logs/`` (``.claude/skills/artifact-layout/SKILL.md``).
+        self.directory = self._run_dir / _LOGS_DIR
+        self._files = WorkerLogFiles(self.directory, run_id)
         self._worker_count = worker_count
         self._scan = WorkerLogScan()
         #: Every failure line found so far, by kind.
         self.totals = WorkerFailures()
         #: The judgement of the workers' engine, at every scan.
         self._engine = EngineCheck(allow_degraded=allow_degraded)
-        #: The collection version of the connector JAR the run checked, as
-        #: its ``run.json`` (in ``run_dir``) records it, every lifetime's
-        #: engine judged against it.
-        self._run_version = None if run_dir is None else recorded_collection_version(run_dir)
+        #: Whether :meth:`review_engine` has handed its refusal back.
+        self._refusal_told = False
+        #: Whether a match had been played before the last scan began.
+        self._played = False
+        #: The collection version of the connector JAR the run checked, as its
+        #: ``run.json`` records it, every lifetime's engine judged against it.
+        self._run_version = recorded_collection_version(self._run_dir)
 
-    def scan(self) -> WorkerFailures:
-        """The failure lines every slot's log gained since the last scan,
-        added to :attr:`totals`."""
+    def log_file(self, worker_id: int) -> IO[bytes]:
+        """The open log of slot ``worker_id``, the same one across the slot's
+        restarts. Raises :class:`OSError` naming a log that cannot be opened,
+        which fails the spawn."""
+        return self._files.get(worker_id)
+
+    def stop_file(self, worker_id: int) -> Path:
+        """The file whose existence asks slot ``worker_id``'s worker to stop
+        at its game's end."""
+        return self._files.stop_path_for(worker_id)
+
+    def graceful_stop(self, settings: WorkerStopSettings) -> GracefulStop:
+        """The stop protocol for a pool whose workers log here."""
+        return self._files.graceful_stop(settings)
+
+    def close(self) -> None:
+        """Close every log opened so far; safe to call more than once."""
+        self._files.close_all()
+
+    def scan(self, progress_file: Path) -> WorkerFailures:
+        """The failure lines every slot's log gained since the last scan, added
+        to :attr:`totals`.
+
+        ``progress_file``, which gains a line for each match a worker completes,
+        is read before the logs: a match counted there was played by a worker
+        that had printed its status line, so the scan that follows must find it."""
+        self._played = _has_a_line(progress_file)
         found = self._scan.scan(
-            self._logs.path_for(slot) for slot in range(self._worker_count)
+            self._files.path_for(slot) for slot in range(self._worker_count)
         )
         self.totals.merge(found)
         return found
 
-    def review_engine(self, *, played: bool = False, ended: bool = False) -> str | None:
-        """Judge the engine the status lines read so far show; the
-        ``--allow-degraded`` warning to give now, at most once a run. A reason
-        to stop lands in :attr:`engine_refusal` and stays.
+    def review_engine(self, *, ended: bool = False) -> tuple[str | None, str | None]:
+        """Judge the engine the status lines read so far show: the
+        ``--allow-degraded`` warning and the reason to stop the run, each
+        handed back once a run and None otherwise.
 
-        No status line that parses is a reason once ``played`` (the caller
-        counted a match played before the last scan), once a worker named
-        its shard a scan before the last, or, ``ended`` (every worker has
-        ended, so its log is whole), once one named its shard at all."""
-        silent = played or self._scan.named_shard(before_the_last_scan=not ended)
-        return self._engine.review(
+        No status line that parses is a reason once a match was played before
+        the last scan, once a worker named its shard a scan before the last,
+        or, ``ended`` (every worker has ended, so its log is whole), once one
+        named its shard at all."""
+        silent = self._played or self._scan.named_shard(before_the_last_scan=not ended)
+        warning = self._engine.review(
             self._scan.engine_verdict(self._run_version, silent=silent))
+        refusal = None if self._refusal_told else self._engine.refusal
+        self._refusal_told = self._engine.refusal is not None
+        return warning, refusal
 
-    @property
-    def engine_refusal(self) -> str | None:
-        """Why the run must stop for its workers' engine, or None."""
-        return self._engine.refusal
+    def raise_if_engine_refused(self) -> None:
+        """Raise :class:`WorkerEngineRefused` when the run ended for its
+        workers' engine, naming where its records stay."""
+        if self._engine.refusal is not None:
+            raise WorkerEngineRefused(
+                f"{self._engine.refusal}. The records written before the stop stay under "
+                f"{self._run_dir}"
+            )
 
-    def worker_engine(self) -> dict | None:
-        """The first worker lifetime's engine as ``run.json`` records it, or
-        None before any worker printed its status line."""
-        first = self._scan.first_status()
-        return None if first is None else engine_document(first)
-
-    def hook_failures(self) -> dict[str, dict[str, int]]:
+    def hook_failure_summary(self) -> str | None:
         """The latest hook-failure counts the workers printed, summed over
-        every worker JVM of the run."""
-        return self._scan.hook_failures()
+        every worker JVM of the run, in one line; None without any."""
+        failures = self._scan.hook_failures()
+        return render_hook_failures(failures) if any(failures.values()) else None
 
-    def fork_refusals(self) -> dict[str, int]:
+    def fork_refusal_summary(self) -> str | None:
         """The latest fork refusal tallies the workers printed, summed over
-        every worker JVM of the run: expected, never a failure."""
-        return self._scan.fork_refusals()
+        every worker JVM of the run, in one line: expected, never a failure.
+        None without any."""
+        refusals = self._scan.fork_refusals()
+        return render_fork_refusals(refusals) if refusals else None
 
     def directed_fork_tally(self) -> dict[str, dict[str, int]]:
         """The latest directed fork tallies the workers printed, per rule,
@@ -208,16 +247,25 @@ class WorkerLogReport:
     def manifest_fields(self) -> dict:
         """The totals as ``run.json`` records them; ``engine_refusal``, why
         the run stopped for its workers' engine, only when it did."""
-        refused = {"engine_refusal": self.engine_refusal} if self.engine_refusal else {}
+        refusal = self._engine.refusal
+        first = self._scan.first_status()
         return {
-            **refused,
+            **({"engine_refusal": refusal} if refusal else {}),
             "worker_failures": self.totals.as_dict(),
             "worker_failure_examples": dict(self.totals.examples),
-            "hook_failures": self.hook_failures(),
-            "fork_refusals": self.fork_refusals(),
+            "hook_failures": self._scan.hook_failures(),
+            "fork_refusals": self._scan.fork_refusals(),
             "directed_fork_tally": self.directed_fork_tally(),
-            "worker_engine": self.worker_engine(),
+            "worker_engine": None if first is None else engine_document(first),
         }
+
+
+def _has_a_line(progress_file: Path) -> bool:
+    try:
+        with open(progress_file, "rb") as progress:
+            return bool(progress.readline())
+    except OSError:
+        return False
 
 
 def _inode(path: Path) -> int | None:

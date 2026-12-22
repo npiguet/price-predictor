@@ -35,9 +35,9 @@ _ALLOWED: dict[str, set[str] | None] = {
     "forge_runner.worker_pool": {
         "ALLOW_DEGRADED_HELP", "DEFAULT_RECYCLE_SECONDS", "DEFAULT_STOP_TIMEOUT",
         "ForgeWorkerPool", "MAX_WORKERS", "PoolOptions", "RECYCLE_SECONDS_HELP",
-        "STOP_TIMEOUT_HELP", "WorkerEngineRefused", "WorkerFailures", "WorkerLogFiles",
-        "WorkerLogReport", "WorkerStartError", "WorkerStopSettings", "WorkerStops",
-        "recycle_seconds", "render_fork_refusals", "render_hook_failures", "stop_timeout",
+        "STOP_TIMEOUT_HELP", "WorkerEngineRefused", "WorkerFailures", "WorkerLogs",
+        "WorkerStartError", "WorkerStopSettings", "WorkerStops",
+        "recycle_seconds", "stop_timeout",
         "worker_count",
     },
     "run_files.torch_checkpoint": None,

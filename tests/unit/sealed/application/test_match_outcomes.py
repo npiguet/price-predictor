@@ -311,7 +311,7 @@ class TestSupervisorWorkerLogs:
         opened: list = []
 
         def fake_start_worker(worker_id):
-            opened.append(supervisor._worker_logs.get(worker_id))
+            opened.append(supervisor._worker_logs.log_file(worker_id))
             supervisor._shutdown_event.set()
             return FakeProcess(pid=1000, returncode=0)
 
@@ -368,7 +368,7 @@ class TestTheRunReportsWhatItsWorkersLogged:
         )
 
         def fake_start_worker(worker_id):
-            log = supervisor._worker_logs.get(worker_id)
+            log = supervisor._worker_logs.log_file(worker_id)
             # A real worker prints its status line before its first match.
             lines = (status_line("a"), *log_lines)
             log.write("".join(f"{line}\n" for line in lines).encode("utf-8"))

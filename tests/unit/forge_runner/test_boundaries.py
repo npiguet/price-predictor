@@ -28,10 +28,10 @@ _INTERFACES: dict[str, set[str]] = {
         "ALLOW_DEGRADED_HELP", "DEFAULT_RECYCLE_SECONDS", "DEFAULT_STOP_TIMEOUT",
         "MAX_WORKERS", "RECYCLE_SECONDS_HELP", "RECYCLE_SECONDS_PROPERTY",
         "STOP_FILE_PROPERTY", "STOP_TIMEOUT_HELP", "ForgeWorkerPool", "PoolOptions",
-        "WorkerEngineRefused", "WorkerFailure", "WorkerFailures", "WorkerLogFiles",
-        "WorkerLogReport", "WorkerStartError", "WorkerStopSettings", "WorkerStops",
+        "WorkerEngineRefused", "WorkerFailure", "WorkerFailures", "WorkerLogs",
+        "WorkerStartError", "WorkerStopSettings", "WorkerStops",
         "add_worker_stop_flags", "graceful_popen_options", "recycle_seconds",
-        "render_fork_refusals", "render_hook_failures", "stop_timeout", "worker_count",
+        "stop_timeout", "worker_count",
     },
 }
 

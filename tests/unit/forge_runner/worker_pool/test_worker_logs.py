@@ -1,11 +1,25 @@
-"""Scanning a run's worker logs for failure lines, a round at a time."""
+"""What a run's worker logs say: failure lines, status lines and the workers' engine."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
-from forge_runner.worker_pool._log_report import WorkerLogScan
-from tests.unit.worker_status_line import directed_counts, hooks_document, status_line
+import pytest
+
+from forge_runner.worker_pool import WorkerEngineRefused
+from forge_runner.worker_pool._status_line import STATUS_PREFIX
+from forge_runner.worker_pool._worker_logs import WorkerLogs, WorkerLogScan
+from tests.unit.worker_log_lines import slot_log
+from tests.unit.worker_status_line import (
+    FORGE_COMMIT,
+    directed_counts,
+    hooks_document,
+    status_line,
+)
+
+#: The progress file of a run that has completed no match.
+NO_PROGRESS = Path("no-match-completed-yet.txt")
 
 
 def _append(path: Path, text: str) -> None:
@@ -119,23 +133,19 @@ def test_a_status_line_still_being_written_is_read_whole_next_time(tmp_path):
 
 def test_the_totals_reach_the_manifest_fields(tmp_path):
     """Each lifetime's latest line, summed over lifetimes and slots, no failure line."""
-    from forge_runner.worker_pool._log_files import WorkerLogFiles
-    from forge_runner.worker_pool._log_report import WorkerLogReport
-
     def directed(n: int) -> dict:
         return {"704.5f": directed_counts(matched=n, drawn=1, taken=1, kept=1)}
 
-    logs = WorkerLogFiles(tmp_path, "run")
-    _append(logs.path_for(0), "\n".join([
+    _append(slot_log(tmp_path, "run"), "\n".join([
         status_line("a", directed=directed(1)),
         status_line("a", directed=directed(2), hook_failures=_hooks(2)),
         status_line("b", directed=directed(3), fork_refusals={"directed dies": 2}),
     ]) + "\n")
-    _append(logs.path_for(1), status_line("c", directed=directed(4)) + "\n")
-    report = WorkerLogReport(logs, 2)
-    report.scan()
+    _append(slot_log(tmp_path, "run", 1), status_line("c", directed=directed(4)) + "\n")
+    logs = WorkerLogs(tmp_path, "run", 2)
+    logs.scan(NO_PROGRESS)
 
-    fields = report.manifest_fields()
+    fields = logs.manifest_fields()
     assert fields["directed_fork_tally"] == {"704.5f": directed_counts(
         matched=9, drawn=3, taken=3, kept=3)}
     assert fields["hook_failures"] == {"connector": {"RESOLVE": 2}, "forge": {"resolve": 2}}
@@ -174,84 +184,128 @@ _BEFORE_THE_STATUS_LINE = (
 )
 
 
-def _report(tmp_path, text: str = "", **options):
-    from forge_runner.worker_pool._log_files import WorkerLogFiles
-    from forge_runner.worker_pool._log_report import WorkerLogReport
-
-    logs = WorkerLogFiles(tmp_path, "run")
+def _logs(tmp_path, text: str = "", **options) -> WorkerLogs:
     if text:
-        _append(logs.path_for(0), text)
-    return logs, WorkerLogReport(logs, 1, **options)
+        _append(slot_log(tmp_path, "run"), text)
+    return WorkerLogs(tmp_path, "run", 1, **options)
 
 
 def test_a_log_from_before_the_status_line_refuses_the_run(tmp_path):
     """K1-2: it used to end 0 with ``worker_engine: null``."""
-    _, report = _report(tmp_path, _BEFORE_THE_STATUS_LINE, allow_degraded=True)
-    report.scan()
-    report.review_engine(ended=True)
+    logs = _logs(tmp_path, _BEFORE_THE_STATUS_LINE, allow_degraded=True)
+    logs.scan(NO_PROGRESS)
 
-    assert report.engine_refusal.startswith(
-        "no worker lifetime printed a status line that parses")
-    assert report.manifest_fields()["worker_engine"] is None
+    _, refusal = logs.review_engine(ended=True)
+
+    assert refusal.startswith("no worker lifetime printed a status line that parses")
+    assert logs.manifest_fields()["worker_engine"] is None
+
+
+def test_a_refusal_is_handed_back_once_and_raised_until_the_end(tmp_path):
+    logs = _logs(tmp_path, status_line("a", hooks=hooks_document("degraded")) + "\n")
+    logs.scan(NO_PROGRESS)
+    logs.raise_if_engine_refused()  # not judged yet
+
+    _, first = logs.review_engine()
+    _, second = logs.review_engine()
+
+    assert (first is None, second) == (False, None)
+    with pytest.raises(WorkerEngineRefused) as refused:
+        logs.raise_if_engine_refused()
+    assert str(refused.value) == (
+        f"{first}. The records written before the stop stay under {tmp_path}")
 
 
 def test_a_shard_named_is_judged_silent_one_status_interval_later(tmp_path):
     """The status line follows the shard line by moments; a scan between the
     two refuses nothing, the next one does."""
-    logs, report = _report(tmp_path, "Effect records: x.jsonl [mode=patched]\n")
-    report.scan()
-    report.review_engine()
-    assert report.engine_refusal is None
+    logs = _logs(tmp_path, "Effect records: x.jsonl [mode=patched]\n")
+    logs.scan(NO_PROGRESS)
+    assert logs.review_engine() == (None, None)
 
-    report.scan()
-    report.review_engine()
-    assert report.engine_refusal is not None
+    logs.scan(NO_PROGRESS)
+    assert logs.review_engine()[1] is not None
 
 
 def test_a_status_line_after_the_shard_line_is_no_silence(tmp_path):
-    logs, report = _report(tmp_path, "Effect records: x.jsonl [mode=patched]\n")
-    report.scan()
-    report.review_engine()
-    _append(logs.path_for(0), status_line("a") + "\n")
-    report.scan()
-    report.review_engine(ended=True)
+    logs = _logs(tmp_path, "Effect records: x.jsonl [mode=patched]\n")
+    logs.scan(NO_PROGRESS)
+    logs.review_engine()
+    _append(slot_log(tmp_path, "run"), status_line("a") + "\n")
+    logs.scan(NO_PROGRESS)
 
-    assert report.engine_refusal is None
+    assert logs.review_engine(ended=True) == (None, None)
+
+
+def _progress(tmp_path) -> Path:
+    path = tmp_path / "progress.txt"
+    path.write_text("match\n", encoding="utf-8")
+    return path
 
 
 def test_a_match_played_with_no_status_line_is_refused_at_once(tmp_path):
-    _, report = _report(tmp_path, "Completed 10 matches generated\n")
-    report.scan()
-    report.review_engine(played=True)
+    logs = _logs(tmp_path, "Completed 10 matches generated\n")
+    logs.scan(_progress(tmp_path))
 
-    assert report.engine_refusal is not None
+    assert logs.review_engine()[1] is not None
+
+
+def test_a_worker_that_starts_and_plays_during_the_scan_is_judged_by_the_next(
+    tmp_path, monkeypatch,
+):
+    """A worker's status line and first match both land once the logs have been
+    read: the match is not held against a scan that could not see the line."""
+    progress = tmp_path / "progress.txt"
+    logs = _logs(tmp_path, "Forge: starting\n")
+    read_the_logs = WorkerLogScan.scan
+
+    def then_the_worker_plays(scan, paths):
+        found = read_the_logs(scan, paths)
+        _append(slot_log(tmp_path, "run"), status_line("a") + "\n")
+        _append(progress, "match\n")
+        return found
+
+    monkeypatch.setattr(WorkerLogScan, "scan", then_the_worker_plays)
+    logs.scan(progress)
+    assert logs.review_engine() == (None, None)
+
+    monkeypatch.undo()
+    logs.scan(progress)
+    assert logs.review_engine() == (None, None)
 
 
 def test_nothing_named_and_nothing_played_is_no_verdict_yet(tmp_path):
-    _, report = _report(tmp_path, "Forge: starting\n")
-    report.scan()
-    report.review_engine(ended=True)
+    logs = _logs(tmp_path, "Forge: starting\n")
+    logs.scan(NO_PROGRESS)
 
-    assert report.engine_refusal is None
+    assert logs.review_engine(ended=True) == (None, None)
+
+
+def test_the_summaries_are_one_line_each_and_none_when_nothing_was_counted(tmp_path):
+    logs = _logs(tmp_path, status_line("a") + "\n")
+    logs.scan(NO_PROGRESS)
+    assert (logs.hook_failure_summary(), logs.fork_refusal_summary()) == (None, None)
+
+    _append(slot_log(tmp_path, "run"), status_line(
+        "a", hook_failures=_hooks(2), fork_refusals={"directed dies": 3}) + "\n")
+    logs.scan(NO_PROGRESS)
+
+    assert logs.hook_failure_summary() == "2 RESOLVE; contained by Forge: 2 resolve"
+    assert logs.fork_refusal_summary() == "3 directed dies"
 
 
 def test_a_malformed_status_line_is_a_failure_line_of_its_own_kind(tmp_path):
-    from forge_runner.worker_pool._status_line import STATUS_PREFIX
-
     malformed = STATUS_PREFIX + '{"lifetime":"a","hooks":{"mode":"patched"}}'
-    _, report = _report(tmp_path, malformed + "\n" + status_line("b") + "\n")
+    logs = _logs(tmp_path, malformed + "\n" + status_line("b") + "\n")
 
-    found = report.scan()
+    found = logs.scan(NO_PROGRESS)
 
     assert found.as_dict() == {"status_line_unreadable": 1}
     assert found.examples["status_line_unreadable"] == malformed
-    assert report.manifest_fields()["worker_engine"]["mode"] == "patched"
+    assert logs.manifest_fields()["worker_engine"]["mode"] == "patched"
 
 
 def _record_conversion(run_dir: Path, version: int, commit: str = "f" * 40) -> None:
-    import json
-
-    run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "run.json").write_text(json.dumps({"invocations": [{"conversion": {
         "run": "converted", "forge_commit": commit, "forge_dirty": False,
         "sidecar_digest": "d", "checkout_dirty": False}, "collection_version": version}]}),
@@ -263,21 +317,19 @@ def test_each_lifetime_is_judged_against_the_version_the_run_records(tmp_path):
     records it, is the one every lifetime's connector must name; a JAR
     rebuilt at another one is refused. The conversion's Forge commit takes
     no part."""
-    from tests.unit.worker_status_line import FORGE_COMMIT
-
     _record_conversion(tmp_path, 2)
-    _, report = _report(tmp_path, status_line("a") + "\n", run_dir=tmp_path)
-    report.scan()
-    report.review_engine()
+    logs = _logs(tmp_path, status_line("a") + "\n")
+    logs.scan(NO_PROGRESS)
 
-    assert "connector collection version 1 differs from the run's 2" in report.engine_refusal
-    assert report.manifest_fields()["worker_engine"]["forge_build_commit"] == FORGE_COMMIT
+    _, refusal = logs.review_engine()
+
+    assert "connector collection version 1 differs from the run's 2" in refusal
+    assert logs.manifest_fields()["worker_engine"]["forge_build_commit"] == FORGE_COMMIT
 
 
 def test_a_run_at_its_version_on_another_forge_commit_than_the_conversion_runs_on(tmp_path):
     _record_conversion(tmp_path, 1)
-    _, report = _report(tmp_path, status_line("a") + "\n", run_dir=tmp_path)
-    report.scan()
-    report.review_engine()
+    logs = _logs(tmp_path, status_line("a") + "\n")
+    logs.scan(NO_PROGRESS)
 
-    assert report.engine_refusal is None
+    assert logs.review_engine() == (None, None)

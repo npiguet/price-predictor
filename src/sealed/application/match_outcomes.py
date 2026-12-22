@@ -17,13 +17,9 @@ from typing import Any
 from forge_runner.worker_pool import (
     ForgeWorkerPool,
     PoolOptions,
-    WorkerEngineRefused,
     WorkerFailure,
-    WorkerLogFiles,
-    WorkerLogReport,
+    WorkerLogs,
     WorkerStopSettings,
-    render_fork_refusals,
-    render_hook_failures,
 )
 from run_files.append_only import has_shard_record
 from run_files.run_manifest import annotate_run
@@ -35,9 +31,6 @@ from sealed.infrastructure.forge_workers import (
 )
 
 __all__ = ["MatchOutcomeSupervisor", "MatchRunOptions"]
-
-#: Under the run directory: every worker log.
-LOGS_DIR = "logs"
 
 
 @dataclass(frozen=True)
@@ -124,14 +117,10 @@ class MatchOutcomeSupervisor:
         # Under the run directory's logs/ (.claude/skills/artifact-layout),
         # scanned for failure lines at every status line and at the end.
         self._worker_logs = (
-            WorkerLogFiles(Path(effect_records_dir) / LOGS_DIR, self._run_id)
+            WorkerLogs(
+                effect_records_dir, self._run_id, worker_count,
+                allow_degraded=options.allow_degraded)
             if effect_records_dir is not None else None
-        )
-        self._log_report = (
-            WorkerLogReport(
-                self._worker_logs, worker_count, allow_degraded=options.allow_degraded,
-                run_dir=Path(effect_records_dir))
-            if self._worker_logs is not None else None
         )
         self._worker_stop = (
             (options.worker_stop if options.worker_stop is not None else WorkerStopSettings())
@@ -140,8 +129,8 @@ class MatchOutcomeSupervisor:
         #: Under the run directory's logs/: one line per match any worker
         #: completed, a random-player match (which writes no outcome row) included.
         self._progress_path = (
-            Path(effect_records_dir) / LOGS_DIR / f"{self._run_id}.progress.txt"
-            if effect_records_dir is not None else None
+            self._worker_logs.directory / f"{self._run_id}.progress.txt"
+            if self._worker_logs is not None else None
         )
         #: Matches this run completed (outcome rows), every match it played to
         #: the end (progress lines), and whether it wrote a record, once it has run.
@@ -155,7 +144,7 @@ class MatchOutcomeSupervisor:
             spawn_worker=lambda worker_id: self._start_worker(worker_id),
             output_path=output_path,
             options=PoolOptions(
-                on_status=self._report_worker_logs if self._log_report is not None else None,
+                on_status=self._report_worker_logs if self._worker_logs is not None else None,
                 graceful=(
                     self._worker_logs.graceful_stop(self._worker_stop)
                     if self._worker_stop is not None else None
@@ -184,7 +173,7 @@ class MatchOutcomeSupervisor:
         without ``--effect-records``)."""
         from forge_runner.worker_pool import WorkerFailures
 
-        return self._log_report.totals if self._log_report is not None else WorkerFailures()
+        return self._worker_logs.totals if self._worker_logs is not None else WorkerFailures()
 
     @property
     def collected_nothing(self) -> bool:
@@ -220,14 +209,15 @@ class MatchOutcomeSupervisor:
             self._pool.run()
         finally:
             if self._worker_logs is not None:
-                self._worker_logs.close_all()
+                self._worker_logs.close()
             self._matches = self._pool.output_line_count() - baseline
             if self._progress_path is not None and self._progress_path.exists():
                 with open(self._progress_path, "rb") as progress:
                     self._matches_played = sum(1 for _ in progress)
             if self._effect_records_dir is not None:
                 self._finish_effect_records()
-        self._raise_engine_refusal()
+        if self._worker_logs is not None:
+            self._worker_logs.raise_if_engine_refused()
         if self._counts_dropped_events():
             print(dropped_events_report(self._effect_records_dir, self._run_id))
 
@@ -242,73 +232,43 @@ class MatchOutcomeSupervisor:
 
     def _report_worker_logs(self, *, ended: bool = False) -> None:
         """Print the failure lines the workers logged since the last look,
-        and judge their engine; ``ended`` once every worker has."""
-        played = self._played_a_match()
-        found = self._log_report.scan()
+        and judge their engine; ``ended`` once every worker has. A run whose
+        engine is refused stops every worker at its game's end, as a first
+        Ctrl-C does."""
+        logs = self._worker_logs
+        found = logs.scan(self._progress_path)
         if found:
-            print(f"Worker logs: {found.render()} (under {self._worker_logs_dir})")
-        self._review_engine(played=played, ended=ended)
+            print(f"Worker logs: {found.render()} (under {logs.directory})")
+        warning, refusal = logs.review_engine(ended=ended)
+        if warning is not None:
+            print(f"Warning: {warning}")
+        if refusal is not None:
+            print(f"Stopping the run: {refusal}")
+            self._pool.request_shutdown()
         if self._directed_needs is not None:
             self._recompute_directed_probabilities()
-
-    def _played_a_match(self) -> bool:
-        """Whether a worker of this run completed a match: its progress file
-        holds a line (a random-player match writes no outcome row)."""
-        try:
-            with open(self._progress_path, "rb") as progress:
-                return bool(progress.readline())
-        except OSError:
-            return False
 
     def _recompute_directed_probabilities(self) -> None:
         """The probabilities the kept forks summed at this scan give; the
         rules whose probability moved are printed."""
         before = self._directed_probabilities
-        after = self._directed_needs.probabilities(self._log_report.directed_fork_tally())
+        after = self._directed_needs.probabilities(self._worker_logs.directed_fork_tally())
         moved = [f"{rule} {p:.2f}" for rule, p in after.items() if before.get(rule) != p]
         self._directed_probabilities = after
         if moved:
             print(f"Directed fork probabilities for the next workers: {', '.join(moved)}")
 
-    def _review_engine(self, *, played: bool, ended: bool) -> None:
-        """Judge the workers' engine (``WorkerLogReport.review_engine``): warn
-        once under ``--allow-degraded``; on a refusal, say so and ask the pool
-        to stop every worker at its game's end, as a first Ctrl-C does."""
-        refused_before = self._log_report.engine_refusal is not None
-        warning = self._log_report.review_engine(played=played, ended=ended)
-        if warning is not None:
-            print(f"Warning: {warning}")
-        refusal = self._log_report.engine_refusal
-        if refusal is not None and not refused_before:
-            print(f"Stopping the run: {refusal}")
-            self._pool.request_shutdown()
-
-    def _raise_engine_refusal(self) -> None:
-        """Raise :class:`WorkerEngineRefused` when the run ended for its engine."""
-        refusal = self._log_report.engine_refusal if self._log_report is not None else None
-        if refusal is not None:
-            raise WorkerEngineRefused(
-                f"{refusal}. The records written before the stop stay under "
-                f"{self._effect_records_dir}"
-            )
-
-    @property
-    def _worker_logs_dir(self) -> Path:
-        return Path(self._effect_records_dir) / LOGS_DIR
-
     def _finish_effect_records(self) -> None:
         """The run's worker-log totals and record count, printed and kept in
         ``run.json``; an error line when matches recorded nothing."""
+        logs = self._worker_logs
         self._report_worker_logs(ended=True)
         self._wrote_records = has_shard_record(self._effect_records_dir, self._run_id)
-        print(f"Worker logs over the run: {self._log_report.totals.render()}")
-        hooks = self._log_report.hook_failures()
-        if any(hooks.values()):
-            print(f"Effect-record hook failures over the run: {render_hook_failures(hooks)}")
-        refusals = self._log_report.fork_refusals()
-        if refusals:
-            print("Fork refusals over the run (expected, no failure): "
-                  f"{render_fork_refusals(refusals)}")
+        print(f"Worker logs over the run: {logs.totals.render()}")
+        if hooks := logs.hook_failure_summary():
+            print(f"Effect-record hook failures over the run: {hooks}")
+        if refusals := logs.fork_refusal_summary():
+            print(f"Fork refusals over the run (expected, no failure): {refusals}")
         survivors = self._pool.survivors
         stops = self._pool.stops
         print(f"Workers: {stops.render()}, {len(survivors)} outlived the kill")
@@ -317,7 +277,7 @@ class MatchOutcomeSupervisor:
             match_outcomes=str(self._output_path),
             matches=self._matches,
             matches_played=self._matches_played,
-            **self._log_report.manifest_fields(),
+            **logs.manifest_fields(),
             worker_survivors=survivors,
             worker_stops=stops.as_dict(survived=len(survivors)),
             **self._worker_stop.manifest_fields(),
@@ -328,7 +288,7 @@ class MatchOutcomeSupervisor:
                 f"Error: {max(self._matches, self._matches_played)} match(es) "
                 f"played and no effect record was written under "
                 f"{self._effect_records_dir}; the worker logs under "
-                f"{self._worker_logs_dir} say why"
+                f"{logs.directory} say why"
             )
 
     def _counts_dropped_events(self) -> bool:
@@ -349,10 +309,10 @@ class MatchOutcomeSupervisor:
         different: it is the one case where a worker can trip one of this
         branch's five latched effect-record failure reporters, so it gets a
         real, size-capped destination instead (F4; see
-        ``forge_runner.worker_pool.WorkerLogFiles``).
+        ``forge_runner.worker_pool.WorkerLogs``).
         """
         log_file = (
-            self._worker_logs.get(worker_id) if self._worker_logs is not None
+            self._worker_logs.log_file(worker_id) if self._worker_logs is not None
             else None
         )
         proc = self._launch(worker_id).start(log_file=log_file)
@@ -382,7 +342,7 @@ class MatchOutcomeSupervisor:
         if self._worker_stop is None:
             return {}
         return {
-            "stop_file": self._worker_logs.stop_path_for(worker_id),
+            "stop_file": self._worker_logs.stop_file(worker_id),
             "recycle_seconds": self._worker_stop.recycle_seconds,
         }
 

@@ -10,7 +10,7 @@ from effects.domain.collection_caps import CollectionCaps
 
 class TestTheSupervisorIsAlwaysStopped:
     """``CollectorSupervisor.stop()`` is the only caller of
-    ``WorkerLogFiles.close_all()``. Unless the run stops it, the worker log
+    ``WorkerLogs.close()``. Unless the run stops it, the worker log
     handles opened so the latched effect-record failure reporters are visible
     to an operator stay open until the interpreter exits on its own.
     """

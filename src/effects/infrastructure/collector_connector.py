@@ -19,14 +19,10 @@ from effects.infrastructure.deck_file import write_deck_file
 from forge_runner.worker_pool import (
     ForgeWorkerPool,
     PoolOptions,
-    WorkerEngineRefused,
     WorkerFailures,
-    WorkerLogFiles,
-    WorkerLogReport,
+    WorkerLogs,
     WorkerStops,
     WorkerStopSettings,
-    render_fork_refusals,
-    render_hook_failures,
 )
 from run_files.run_manifest import annotate_run
 from sealed.infrastructure.forge_workers import (
@@ -40,8 +36,6 @@ logger = logging.getLogger(__name__)
 #: One game each: the question is whether a card reached a game at all.
 COVERAGE_BEST_OF = 1
 
-#: Under the run directory: every worker log and each round's progress file.
-LOGS_DIR = "logs"
 #: Under the run directory: the decks file each round's workers read.
 DECKS_DIR = "decks"
 
@@ -105,10 +99,9 @@ class CollectorSupervisor:
         self._interrupted = False
         # A real log destination, or the JVM's latched emitter-failure reports
         # vanish into DEVNULL and look like a mechanic that never occurred.
-        self._worker_logs = WorkerLogFiles(self.logs_dir, self._run_id)
-        self._log_report = WorkerLogReport(
-            self._worker_logs, worker_count, allow_degraded=run.allow_degraded,
-            run_dir=self._effect_records)
+        self._worker_logs = WorkerLogs(
+            self._effect_records, self._run_id, worker_count,
+            allow_degraded=run.allow_degraded)
         #: The failure lines the current round's status-interval scans found.
         self._round_failures = WorkerFailures()
         self._stop = run.stop if run.stop is not None else WorkerStopSettings()
@@ -134,7 +127,7 @@ class CollectorSupervisor:
     @property
     def worker_failures(self) -> WorkerFailures:
         """Every failure line the run's workers logged, by kind."""
-        return self._log_report.totals
+        return self._worker_logs.totals
 
     @property
     def rounds(self) -> int:
@@ -143,7 +136,7 @@ class CollectorSupervisor:
 
     @property
     def logs_dir(self) -> Path:
-        return self._effect_records / LOGS_DIR
+        return self._worker_logs.directory
 
     def decks_path(self, kind: str) -> Path:
         """The run's own decks file for ``kind`` (``coverage``, ``altered-card``):
@@ -184,10 +177,10 @@ class CollectorSupervisor:
             collection_caps=self._caps,
             altered_card_scripts=self._altered_card_scripts,
             allow_degraded=self._allow_degraded,
-            stop_file=self._graceful.stop_file_for(worker_id),
+            stop_file=self._worker_logs.stop_file(worker_id),
             recycle_seconds=self._stop.recycle_seconds,
         )
-        process = launch.start(log_file=self._worker_logs.get(worker_id))
+        process = launch.start(log_file=self._worker_logs.log_file(worker_id))
         logger.info("Coverage worker %d started (PID %d)", worker_id, process.pid)
         return process
 
@@ -243,42 +236,21 @@ class CollectorSupervisor:
             self._pool.run()
         finally:
             self._report_round(self._pool)
-        refusal = self._log_report.engine_refusal
-        if refusal is not None:
-            raise WorkerEngineRefused(
-                f"{refusal}. The records written before the stop stay under "
-                f"{self._effect_records}"
-            )
+        self._worker_logs.raise_if_engine_refused()
 
     def _scan_logs(self) -> None:
-        """At a status line: read what the logs gained, and stop the round's
-        pool by the stop protocol once the workers' engine is refused."""
-        played = self._played_a_match()
-        self._round_failures.merge(self._log_report.scan())
-        self._review_engine(self._pool, played=played)
+        """At a status line: read what the logs gained and judge the workers' engine."""
+        self._round_failures.merge(self._worker_logs.scan(self.progress_path))
+        self._review_engine(self._pool)
 
-    def _played_a_match(self) -> bool:
-        """Whether a worker of the round completed a match: its progress file
-        holds a line."""
-        try:
-            with open(self.progress_path, "rb") as progress:
-                return bool(progress.readline())
-        except OSError:
-            return False
-
-    def _review_engine(
-        self, pool: ForgeWorkerPool, *, played: bool, ended: bool = False,
-    ) -> None:
-        """Judge the workers' engine (``WorkerLogReport.review_engine``):
-        warn once under ``--allow-degraded``; on a refusal, say so and ask
-        ``pool`` to stop every worker at its game's end, as a run reaching
-        its target does."""
-        refused_before = self._log_report.engine_refusal is not None
-        warning = self._log_report.review_engine(played=played, ended=ended)
+    def _review_engine(self, pool: ForgeWorkerPool, *, ended: bool = False) -> None:
+        """Judge the workers' engine: warn once under ``--allow-degraded``; on
+        a refusal, say so and ask ``pool`` to stop every worker at its game's
+        end, as a run reaching its target does."""
+        warning, refusal = self._worker_logs.review_engine(ended=ended)
         if warning is not None:
             logger.warning("%s", warning)
-        refusal = self._log_report.engine_refusal
-        if refusal is not None and not refused_before:
+        if refusal is not None:
             logger.error("Stopping the run: %s", refusal)
             pool.request_shutdown()
 
@@ -286,8 +258,8 @@ class CollectorSupervisor:
         """Say what the round's workers logged, how they ended and which
         outlived the kill, and record the run's totals in ``run.json``."""
         failures, self._round_failures = self._round_failures, WorkerFailures()
-        failures.merge(self._log_report.scan())
-        self._review_engine(pool, played=self._played_a_match(), ended=True)
+        failures.merge(self._worker_logs.scan(self.progress_path))
+        self._review_engine(pool, ended=True)
         if failures:
             logger.warning(
                 "Round %d worker logs: %s (under %s)",
@@ -295,14 +267,10 @@ class CollectorSupervisor:
             )
         else:
             logger.info("Round %d worker logs: no failure lines", self._rounds)
-        hooks = self._log_report.hook_failures()
-        if any(hooks.values()):
-            logger.warning("Effect-record hook failures over the run: %s",
-                           render_hook_failures(hooks))
-        refusals = self._log_report.fork_refusals()
-        if refusals:
-            logger.info("Fork refusals over the run (expected, no failure): %s",
-                        render_fork_refusals(refusals))
+        if hooks := self._worker_logs.hook_failure_summary():
+            logger.warning("Effect-record hook failures over the run: %s", hooks)
+        if refusals := self._worker_logs.fork_refusal_summary():
+            logger.info("Fork refusals over the run (expected, no failure): %s", refusals)
         stops = pool.stops
         self.stops.add(stops)
         (logger.warning if stops.killed else logger.info)(
@@ -319,7 +287,7 @@ class CollectorSupervisor:
         annotate_run(
             self._effect_records,
             rounds=self._rounds,
-            **self._log_report.manifest_fields(),
+            **self._worker_logs.manifest_fields(),
             worker_survivors=list(self.survivors),
             worker_stops=self.stops.as_dict(survived=len(self.survivors)),
         )
@@ -373,7 +341,7 @@ class CollectorSupervisor:
         """End the run: flush the worker logs, stop the pool, report the run's
         worker-log failures, and print the dropped-event table summed over
         every round's workers when the run counted dropped events (FR-041)."""
-        self._worker_logs.close_all()
+        self._worker_logs.close()
         self._interrupted = self.interrupted
         if self._pool is not None:
             # Runs in both collectors' ``finally``: a raise here would hide

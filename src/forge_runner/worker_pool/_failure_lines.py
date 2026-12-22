@@ -8,7 +8,7 @@ from its shards, like a run that played half as many games. Every supervisor
 that gives its workers a log scans it and reports these lines by kind: the
 effects collectors after every round, ``sealed match-outcomes
 --effect-records`` at every status line
-(``forge_runner.worker_pool._log_report.WorkerLogReport``).
+(``forge_runner.worker_pool._worker_logs.WorkerLogs``).
 
 Each kind is recognised by the text the Java side prints, found anywhere in
 a line: a worker's stdout and stderr share one log and interleave mid-line,

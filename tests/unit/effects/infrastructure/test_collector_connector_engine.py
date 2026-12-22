@@ -21,6 +21,7 @@ from effects.domain.collection_caps import CollectionCaps
 from effects.infrastructure.collector_connector import CollectorRun, CollectorSupervisor, RoundSpec
 from forge_runner.worker_pool import ForgeWorkerPool, WorkerEngineRefused, WorkerStopSettings
 from tests.unit.run_manifests import run_as_command
+from tests.unit.worker_log_lines import slot_log
 from tests.unit.worker_status_line import (
     FORGE_COMMIT,
     PINNED_PREFERENCES,
@@ -52,8 +53,7 @@ class _Round:
 
     def play(self, *lines: str) -> None:
         def fake_run(pool: ForgeWorkerPool) -> None:
-            path = self.supervisor._worker_logs.path_for(0)
-            path.parent.mkdir(parents=True, exist_ok=True)
+            path = slot_log(self.decks.parent, "run")
             with open(path, "ab") as handle:
                 handle.write("".join(f"{line}\n" for line in lines).encode("utf-8"))
             pool._on_status()
@@ -110,8 +110,7 @@ class TestADegradedEngineStopsTheRun:
         ))
 
         def fake_run(pool):
-            path = supervisor._worker_logs.path_for(0)
-            path.parent.mkdir(parents=True, exist_ok=True)
+            path = slot_log(tmp_path, "run")
             path.write_text(DEGRADED + "\n", encoding="utf-8")
 
         with patch.object(ForgeWorkerPool, "run", fake_run), pytest.raises(WorkerEngineRefused):

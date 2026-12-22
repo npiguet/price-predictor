@@ -16,6 +16,7 @@ import pytest
 from effects.domain.collection_caps import CollectionCaps
 from effects.infrastructure.collector_connector import CollectorRun, CollectorSupervisor, RoundSpec
 from forge_runner.worker_pool import WorkerStopSettings
+from tests.unit.worker_log_lines import slot_log
 from tests.unit.worker_status_line import status_line
 
 #: The one deck every round here plays: a decks-only round refuses none.
@@ -280,8 +281,7 @@ class TestTheRoundReportsItsWorkerLogs:
 
         def _fake_run(pool):
             for slot, lines in lines_by_slot.items():
-                path = supervisor._worker_logs.path_for(slot)
-                path.parent.mkdir(parents=True, exist_ok=True)
+                path = slot_log(tmp_path, supervisor.run_id, slot)
                 with open(path, "ab") as handle:
                     handle.write("".join(f"{line}\n" for line in lines).encode("utf-8"))
             # A worker the pool killed that is still running at the round's end.
@@ -428,7 +428,7 @@ class TestTheWorkersStopAtAGameEnd:
         graceful = pools[0]._graceful
         assert graceful is not None
         assert graceful.stop_file_for(0) == tmp_path / "logs" / "r1.0.stop"
-        assert graceful.log_path_for(0) == supervisor._worker_logs.path_for(0)
+        assert graceful.log_path_for(0) == slot_log(tmp_path, "r1")
         assert graceful.settings == _QUICK_STOP
 
     def test_cut_games_are_reported_by_round_and_kept_in_the_manifest(self, tmp_path, caplog):
@@ -493,7 +493,7 @@ class TestTheWorkersStopAtAGameEnd:
 
             assert [proc.poll() for proc in started] == [0, 0]
             assert (supervisor.stops.stopped, supervisor.stops.killed) == (2, 0)
-            logs = "".join(supervisor._worker_logs.path_for(slot).read_text(encoding="utf-8")
+            logs = "".join(slot_log(tmp_path, supervisor.run_id, slot).read_text(encoding="utf-8")
                            for slot in range(2))
             stopped = [stop_line_of(line) for line in logs.splitlines() if stop_line_of(line)]
             played = len(supervisor.progress_path.read_text(encoding="utf-8").splitlines())

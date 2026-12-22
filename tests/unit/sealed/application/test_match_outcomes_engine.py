@@ -36,7 +36,7 @@ def _supervisor(tmp_path, *, allow_degraded: bool = False) -> MatchOutcomeSuperv
 
 
 def _log(supervisor: MatchOutcomeSupervisor, line: str) -> None:
-    log = supervisor._worker_logs.get(0)
+    log = supervisor._worker_logs.log_file(0)
     log.write(f"{line}\n".encode())
     log.flush()
 
@@ -158,5 +158,5 @@ def test_a_plain_run_without_effect_records_never_judges(tmp_path):
     supervisor._start_worker = fake_start_worker
     supervisor.run()  # raises nothing
 
-    assert supervisor._log_report is None
+    assert supervisor._worker_logs is None
     assert supervisor._pool._on_status is None

@@ -6,33 +6,32 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from forge_runner.worker_pool._log_files import WorkerLogFiles
-from forge_runner.worker_pool._log_report import WorkerLogReport
+from forge_runner.worker_pool import WorkerLogs
 from run_files.run_manifest import MANIFEST_NAME, refused_run_ids
+from tests.unit.worker_log_lines import slot_log
 from tests.unit.worker_status_line import hooks_document, status_line
 
 _GAP = "hook X is absent"
 
 
-def _report_over(tmp_path: Path, *, gaps: tuple[str, ...]) -> WorkerLogReport:
-    logs = WorkerLogFiles(tmp_path, "run")
-    with open(logs.path_for(0), "ab") as handle:
+def _logs_over(tmp_path: Path, *, gaps: tuple[str, ...]) -> WorkerLogs:
+    with open(slot_log(tmp_path, "run"), "ab") as handle:
         handle.write(status_line("a", hooks=hooks_document(gaps=gaps)).encode("utf-8"))
         handle.write(b"\n")
-    report = WorkerLogReport(logs, 1)
-    report.scan()
-    report.review_engine(played=True)
-    return report
+    logs = WorkerLogs(tmp_path, "run", 1)
+    logs.scan(tmp_path / "progress.txt")
+    logs.review_engine()
+    return logs
 
 
 def test_a_refused_run_records_why_in_the_manifest_fields(tmp_path):
-    fields = _report_over(tmp_path, gaps=(_GAP,)).manifest_fields()
+    fields = _logs_over(tmp_path, gaps=(_GAP,)).manifest_fields()
 
     assert _GAP in fields["engine_refusal"]
 
 
 def test_a_whole_engine_adds_no_member_to_the_manifest_fields(tmp_path):
-    assert "engine_refusal" not in _report_over(tmp_path, gaps=()).manifest_fields()
+    assert "engine_refusal" not in _logs_over(tmp_path, gaps=()).manifest_fields()
 
 
 def _manifest(directory: Path, *invocations: dict) -> None:

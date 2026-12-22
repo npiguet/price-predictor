@@ -13,6 +13,7 @@ from tests.unit.effects.application.collect_coverage_support import _convert_act
 from tests.unit.effects.domain.test_coverage import _record
 from tests.unit.effects.file_builders import FORGE_SOURCES, PlainShard, write_plain_shard
 from tests.unit.effects.record_builders import make_entity
+from tests.unit.worker_log_lines import slot_log
 
 
 def _one_card_run(
@@ -210,8 +211,7 @@ class TestARoundEndsInItsReport:
         def pool_run(pool):
             played.append(pool)
             supervisor = pool._spawn_worker.func.__self__
-            log = supervisor._worker_logs.path_for(0)
-            log.parent.mkdir(parents=True, exist_ok=True)
+            log = slot_log(supervisor.logs_dir.parent, supervisor.run_id)
             with open(log, "ab") as handle:
                 handle.write(b"Error generating match: deck cannot be materialized: x\n")
 
