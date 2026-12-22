@@ -1,0 +1,190 @@
+# Registry of deepening patterns
+
+Leaks found in this repo's deep-module passes, and the interface shape that hid them. Use it in
+step 3 of the skill: for each exported name, read how callers use it, match the symptom here, and
+apply the fix shape. After a pass, add each new pattern (or a new example of an old one) with its
+commit.
+
+Each entry: **symptom** (what callers do that gives the leak away), **fix** (the interface that
+hides it), **example** (package, commit), **watch out**.
+
+## Index
+
+| # | Pattern | Symptom in one line |
+|---|---|---|
+| 1 | Built object instead of payload | Callers rebuild objects from what a loader returns |
+| 2 | Typed value object, converted at the edge | A mapping of wire names crosses the boundary and is parsed back |
+| 3 | Slot object instead of path pairs | Callers receive paths and do `exists()`/read/write themselves |
+| 4 | Owner keeps its defaults | Several callers compute the same `x or y` fallback |
+| 5 | Writer object owns the format and resume | The package returns a formatted line; callers own open mode, newline, resume |
+| 6 | One format, one writer, one reader | Another package writes the same file format by hand |
+| 7 | One-call resolver for a repeated call sequence | Several callers repeat the same 4–5 calls in the same order |
+| 8 | Writer beside its reader | The code writing a record lives in another layer than the code reading it |
+| 9 | Run-files object owns names and save order | Callers name checkpoint files and decide what is saved first |
+| 10 | Shared helper with the variance left outside | The same algorithm is copied across packages with small differences |
+| 11 | Flag group: register + validate into a value object | Callers add flags one by one and run several `*_error(args)` checks |
+| 12 | Composition root package | Tests import `run_*` and `_parse_*` from CLI modules |
+| 13 | Merge adapters that drive the same thing | Two connectors launch the same worker |
+| 14 | Delete surface only tests use | Parameters, fields or methods with no production caller |
+| 15 | Drop pass-through re-exports | A package re-exports another package's name |
+| 16 | Give the method instead of the attribute | A caller reads `obj._private` |
+
+Anti-patterns, rejected in review: at the end.
+
+## 1. Built object instead of payload
+
+- **Symptom:** the loader returns the stored fields (`config`, `model_state_dict`,
+  `optimizer_state_dict`, `epoch`). Every caller writes `Model(ckpt.config);
+  load_state_dict(...)`, computes `epoch + 1`, moves optimizer state to the device, and sniffs the
+  payload to tell kinds or phases apart (`encoder_state_dict is not None`, `"n_pool_queries" in
+  config`).
+- **Fix:** `load_scorer(path, device) -> DeckScorer` for inference; `load_scorer_checkpoint(path)
+  -> ScorerCheckpoint` for resuming, with the model already built, `.phase`, `.next_epoch` and
+  `.restore(optimizer, device)`. The kind dispatch exists only inside the package.
+- **Example:** `sealed.infrastructure.checkpoints`, `ee194c1bf`.
+- **Watch out:** the name count goes up (6 → 12): judge by what callers no longer know. Payload
+  keys stay byte-identical and old checkpoints must load: characterise with real old files.
+
+## 2. Typed value object, converted at the edge
+
+- **Symptom:** a typed object is serialised to wire names (`Mapping[str, object]` of JVM `-D`
+  properties) before it crosses a boundary, and the receiver parses it back (`== "true"`, dict
+  merges, a readers table).
+- **Fix:** pass the typed object (`CollectionCaps`); the adapter that talks to the wire converts
+  at the last moment (`as_system_properties()`), and the manifest writer asks for its own form
+  (`as_document()`). The wire names become private to one module.
+- **Example:** `forge_workers` caps, `b607c125f`.
+- **Watch out:** manifests (`run.json`) must keep their keys and values; member order may move,
+  so say so.
+
+## 3. Slot object instead of path pairs
+
+- **Symptom:** the package yields `(txt_path, npz_path)` pairs or `expected_path(name, ".npz")`;
+  callers check `exists()`, read one file and write the other.
+- **Fix:** yield a slot: `EmbeddingSlot` with `.label`, `.encoded`, `.text()`, `.save(embedding)`.
+  Extensions, layout and the atomic write stay inside.
+- **Example:** `card_files.ConvertedCards.embedding_slots()`, `f19dea4cb`.
+
+## 4. Owner keeps its defaults
+
+- **Symptom:** the same fallback in several callers: `card_embeddings_path or cards_path`.
+- **Fix:** the constructor takes the optional value and applies the default itself
+  (`ConvertedCards(cards_path, *, card_embeddings_path=None)`).
+- **Example:** `f19dea4cb`.
+- **Watch out:** grep for the expression after the move; one copy survived in
+  `command_line/_main.py`.
+
+## 5. Writer object owns the format and resume
+
+- **Symptom:** the package exports `format_x(...) -> str` "without newline"; callers choose the
+  open mode, buffering, newline, and count lines to resume.
+- **Fix:** a context-manager writer: `GeneratedDecksWriter(path, label, *, resume=False)` with
+  `.already_written` and `.write(...)`. It validates its arguments in the constructor (define the
+  error out of the write path).
+- **Example:** `corpus_files`, `87ae5005a`.
+
+## 6. One format, one writer, one reader
+
+- **Symptom:** another package writes the same file format by hand, often with an extra column
+  the reader does not know.
+- **Fix:** route that writer through the owner's writer, and teach the reader the extra field.
+  Finding the second writer often finds a bug: the reader folded a fourth `RULE` column into the
+  last card name.
+- **Example:** effects coverage decks through `GeneratedDecksWriter`; reader fix `7ce11053f`.
+
+## 7. One-call resolver for a repeated call sequence
+
+- **Symptom:** four callers repeat load → check → find missing → resolve → `Config(**resolved)`,
+  each with its own wrapper class and its own copy of the error message.
+- **Fix:** one object, one call: `ResumableFlags(names, *, paths, required_paths,
+  required_entries).resolve(args, config_cls, load) -> Resumed`, raising one `ResumeRefused`
+  naming the flag or entry. The refusal order is inside.
+- **Example:** `sealed.infrastructure.resume`, `aa8619be6`.
+- **Watch out:** callers that import their config class lazily cannot pass it to a module-level
+  constructor: put it in the call. Characterise every refusal and their precedence.
+
+## 8. Writer beside its reader
+
+- **Symptom:** the record format's reader is in one package, its writer (`_build_training_config`)
+  copied in each application module.
+- **Fix:** move the writer next to the reader (`recorded_config(config)` in `resume`), so one
+  module owns the format.
+- **Example:** `aa8619be6` (three copies gone).
+
+## 9. Run-files object owns names and save order
+
+- **Symptom:** callers name `latest`/`best` files and decide what is written first. Ordering
+  spread across callers is where bugs hide: the scorer wrote `latest` with the previous best
+  before updating it.
+- **Fix:** `ScorerRunFiles(directory, ...).save(snapshot, *, new_best)` owns the names and the
+  order.
+- **Example:** bug `e345cbcd3`, then `ee194c1bf`.
+
+## 10. Shared helper with the variance left outside
+
+- **Symptom:** "load each distinct card once, remember the missing ones, give rows indices" copied
+  five times across sealed and draft, each with small differences.
+- **Fix:** one class holding only the common part (`CardEmbeddingTable(cards)` with `row`, `load`,
+  `clear`, `matrix`, `missing`); each caller keeps what is truly its own (its log line, its flags,
+  its empty-table shape). Accept a protocol (anything with `embedding(name)`) rather than the
+  concrete class, so tests can pass fakes.
+- **Example:** `e78ec10a8`.
+- **Watch out:** small differences can be load-bearing (a per-round loader keeps the width it
+  learnt: `clear()` instead of a fresh table). Characterise every copy's output.
+
+## 11. Flag group: register + validate into a value object
+
+- **Symptom:** callers call `add_cap_flags`, `add_directed_fork_flags`, `rule_list`, then
+  `caps_from_args`, `random_player_error`, `candidate_rate_error`, ...
+- **Fix:** `add_collection_flags(parser, *, directed_forks=mode)` and `collection_caps(args) ->
+  CollectionCaps`, raising one `ValueError` that names the flag.
+- **Example:** `collection_flags`, `0a5821fc1`.
+- **Watch out:** folding checks changes which error wins when two fail; a check that runs a JVM
+  is stubbed at its owning module.
+
+## 12. Composition root package
+
+- **Symptom:** tests import `run_build_decks`, `_parse_label`; CLI modules form a flat set that
+  every test reaches into.
+- **Fix:** `command_line` exporting `main(argv=None)` and `build_parser`; big commands become
+  private subpackages exposing `add_parser` to their parent; tests go through
+  `build_parser().parse_args(argv).func(args)`.
+- **Example:** `98356eeb1`.
+
+## 13. Merge adapters that drive the same thing
+
+- **Symptom:** two connectors launch the same worker JVM with overlapping setup.
+- **Fix:** one connector with one method per job (`PlaytestConnector.generate_pools`).
+- **Example:** `forge_workers`, `0a17203fa`.
+
+## 14. Delete surface only tests use
+
+- **Symptom:** constructor parameters, config fields or methods with no caller in `src/` or
+  `scripts/` (`tree=`, `script_file()`, `EncodeCardsConfig` paths nothing reads once a package
+  owns them).
+- **Fix:** delete them and the tests that pin them.
+- **Example:** `c8467fa94`, `f19dea4cb`.
+
+## 15. Drop pass-through re-exports
+
+- **Symptom:** a package re-exports a name it does not own (`BASIC_LAND_NAMES`,
+  `count_complete_lines_and_truncate_partial`).
+- **Fix:** callers import from the owner; the re-export goes.
+
+## 16. Give the method instead of the attribute
+
+- **Symptom:** a caller reads `obj._private` (`locator._cards_path`). The import boundary test
+  cannot see attribute access, so grep for `\._[a-z]` on the package's objects.
+- **Fix:** give the caller what it needed as a method or property, or move its work inside.
+
+## Anti-patterns (rejected)
+
+- **Moving a type to `domain` to cut the name count** when it holds paths, run ids or other
+  adapter settings (`WorkerLaunch` and friends stayed in `forge_workers`).
+- **Folding a field into a pinned type** (a Java twin, a manifest, a one-to-one field test): keep
+  a separate public name (`directed_fork_needs` beside `CollectionCaps`).
+- **A facade over adapters with the same knowledge** (`ForgeWorkers` over three connectors): fewer
+  names, nothing hidden.
+- **Moving training logic into infrastructure** to shrink an interface (the train/validation split
+  stays in application).
+- **A one-consumer abstraction** (a full `ScorerDataset`).

@@ -11,8 +11,9 @@ matters at folder scale is the **package**: its interface is every name any outs
 from it, by any path. A folder of 33 modules that outside code imports one by one is 33 shallow
 modules, however it is nested.
 
-**Core rule: a restructuring is done when the measured interface is narrower, not when the files
-have moved.** Moving files into subfolders and exporting whatever callers import today only
+**Core rule: a restructuring is done when callers know less, not when the files have moved.** The
+measured interface width is the first check; the knowledge each exported name still hands out is
+the second (step 3b). Moving files into subfolders and exporting whatever callers import today only
 relocates the leakage into `__init__.py`.
 
 ## Procedure
@@ -94,6 +95,26 @@ Example of the shape (illustrative): a flag module that exports `add_cap_flags`,
 `directed_fork_error`, … (20 names, each CLI calling six of them in the same order) becomes
 `add_collection_flags(parser)` and `CollectionSettings.from_args(args)`, which raises one
 `ValueError` naming the bad flag. Two names; the flags, their ranges and their checks are hidden.
+
+### 3b. Review the abstraction level of what stays exported
+
+Counting names is not enough. For every exported class, its public methods, attributes and
+constructor parameters are interface too. For each one, read how the production callers use it
+(`interface_report.py --by-caller`): which attributes they read, which calls they sequence, what
+they assemble or compute themselves. Knowledge a caller holds that belongs to the package is a
+leak even when the name count is low: a file format, a path or extension, a wire or property name,
+a checkpoint key, a tensor layout, an argparse `Namespace`, a default, a validation, an ordering
+rule, a call sequence several callers repeat.
+
+Match each leak against the registry in [patterns.md](patterns.md) (built objects instead of
+payloads, typed values converted at the edge, slot objects, writer objects, one-call resolvers,
+shared helpers with the variance left outside, ...) and apply the fix shape. Such a redesign may
+add names (a loader returning built objects exports the object's type): judge it by what callers
+no longer know and by the outside files reaching in, not by the count alone. Its anti-patterns
+list holds the redesigns that hide nothing.
+
+After each pass, add to `patterns.md` every leak met that it does not list, or a new example of
+one it does, with the commit that fixed it.
 
 ### 4. Merge shallow modules, inside the CodeScene limits
 
@@ -194,6 +215,7 @@ Plant one violation per rule and watch the test fail before trusting it.
 | Conjoined methods | Two public functions always called in sequence |
 | Hard to name / describe | The package's one-sentence description needs "and" or "misc" |
 | Interface = today's usage | `__all__` was produced by listing what callers import now |
+| Payload interface | Callers rebuild objects, sniff fields or repeat call sequences on what the package returns ([patterns.md](patterns.md)) |
 
 ## Common mistakes
 
