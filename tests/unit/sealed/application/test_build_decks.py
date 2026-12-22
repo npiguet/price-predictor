@@ -6,21 +6,16 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
+import pytest
 
 from sealed.application.build_decks import BuildDecksConfig, BuildDecksUseCase
-from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
-from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
+from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND
+from sealed.domain.deck_search import DeckSearch, DeckSearchSettings
+from sealed.infrastructure.command_line import build_parser
+from tests.unit.sealed.checkpoint_files import TINY_SCORER, tiny_scorer
 
-D_MODEL = total_dim(256)
+D_MODEL = TINY_SCORER.d_model
 _IS_LAND_OFFSET = D_MODEL - FEATURE_COUNT + IS_LAND
-
-
-def _make_model() -> DeckScorer:
-    model = DeckScorer(ScorerConfig(
-        n_layers=1, n_heads=4, n_seeds=4, d_ff=544, mlp_hidden=64,
-    ))
-    model.eval()
-    return model
 
 
 def _write_pools(path: Path, pools: list[tuple[str, list[str]]]) -> None:
@@ -78,19 +73,22 @@ def _build_decks(
     ``known`` (default: every pool card); return the decks written and the config.
 
     The config labels decks ``gen-test`` and writes ``decks.txt`` under
-    ``tmp_path`` unless ``config_fields`` says otherwise.
+    ``tmp_path``, and searches greedily for two steps (the search has its own
+    tests), unless ``config_fields`` says otherwise.
     """
     pools_path = tmp_path / "pools.txt"
     _write_pools(pools_path, pools)
     if known is None:
         known = {name for _, names in pools for name in names}
-    use_case, locator_patch = _patch_use_case(_make_model(), _make_locator(known))
+    use_case, locator_patch = _patch_use_case(tiny_scorer().eval(), _make_locator(known))
     config = BuildDecksConfig(**{
         "pools_path": pools_path,
         "label": "gen-test",
         "checkpoint": tmp_path / "fake.pt",
         "cards_path": tmp_path / "cards",
         "output": tmp_path / "decks.txt",
+        "sa_temperature": 0.0,
+        "sa_max_iterations": 2,
         **config_fields,
     })
     with locator_patch:
@@ -154,6 +152,30 @@ class TestBuildDecksUseCase:
         )
 
         assert config.output.exists()
+
+
+class TestSearchSettings:
+    """What the search runs with, read off the search ``execute`` builds."""
+
+    _FIELDS = {"sa_temperature": 0.5, "sa_cooling": 0.7, "sa_max_iterations": 3, "restarts": 2}
+
+    def test_the_config_s_four_settings_reach_the_search(self, tmp_path):
+        with patch("sealed.application.build_decks.DeckSearch", side_effect=DeckSearch) as search:
+            _build_decks(tmp_path, [("MH3", _POOL)], **self._FIELDS)
+
+        assert search.call_args.args[2] == DeckSearchSettings(
+            temperature=0.5, cooling=0.7, max_iterations=3, restarts=2,
+        )
+
+    @pytest.mark.parametrize("field", _FIELDS)
+    def test_the_config_and_the_command_share_a_default(self, tmp_path, field):
+        flags = build_parser().parse_args([
+            "build-decks", "--pools-path", "p.txt", "--label", "x", "--cards-path", "cards",
+            "--checkpoint", "s.pt", "--output", "d.txt",
+        ])
+        config = BuildDecksConfig(tmp_path, "x", tmp_path, tmp_path, tmp_path)
+
+        assert getattr(flags, field) == getattr(config, field)
 
 
 _ALL_CARDS = [f"card_{i}" for i in range(90)]
@@ -240,17 +262,3 @@ class TestResume:
         assert "old-label" not in text
         assert "old_card_1" not in text
         assert text.count("\n") == 3
-
-
-class TestGeneratedDecksFixture:
-    """Verify the shared fixture round-trips correctly through parsing."""
-
-    def test_fixture_yields_three_decks(self, synthetic_generated_decks_file):
-        from sealed.infrastructure.corpus_files import read_generated_decks
-
-        decks = read_generated_decks(synthetic_generated_decks_file)
-        assert len(decks) == 3
-        for deck in decks:
-            assert deck.label == "gen-test"
-            assert deck.set_code in {"MH3", "BLB"}
-            assert len(deck.cards) == 40

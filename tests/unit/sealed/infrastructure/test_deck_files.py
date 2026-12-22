@@ -204,3 +204,15 @@ class TestGeneratedDecksWriter:
     def test_a_label_the_line_cannot_hold_is_refused(self, tmp_path, label):
         with pytest.raises(ValueError, match="--label must"):
             GeneratedDecksWriter(tmp_path / "decks.txt", label)
+
+
+class TestGeneratedDecksFixture:
+    """Verify the shared fixture round-trips correctly through parsing."""
+
+    def test_fixture_yields_three_decks(self, synthetic_generated_decks_file):
+        decks = read_generated_decks(synthetic_generated_decks_file)
+        assert len(decks) == 3
+        for deck in decks:
+            assert deck.label == "gen-test"
+            assert deck.set_code in {"MH3", "BLB"}
+            assert len(deck.cards) == 40
