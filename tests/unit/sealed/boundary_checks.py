@@ -1,0 +1,186 @@
+"""What the boundary tests of ``sealed``'s layers share: how a folder of
+packages is parsed and held to the interfaces a test declares for it.
+
+The source tree is parsed, never imported, so a boundary test loads no torch.
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+@dataclass(frozen=True)
+class BoundedFolder:
+    """A folder of packages and the interface each one shows the rest of the code.
+
+    ``prefix`` is the folder's dotted name (``sealed.domain``), ``interfaces``
+    each entry's declared ``__all__``. An entry is a package or a single
+    module. The test folder named like the entry,
+    ``tests/unit/<prefix as a path>/<entry>/``, is the one place outside it
+    that may reach its private modules. ``partial`` leaves the entries the
+    table does not list unchecked.
+    """
+
+    prefix: str
+    interfaces: Mapping[str, set[str]]
+    partial: bool = False
+
+    @property
+    def folder(self) -> Path:
+        return ROOT / "src" / Path(*self.prefix.split("."))
+
+    def entries(self) -> set[str]:
+        """The packages and modules the folder holds, by name."""
+        return {
+            path.stem for path in self.folder.iterdir()
+            if path.name not in ("__init__.py", "__pycache__")
+        }
+
+    def package_files(self, package: str) -> list[Path]:
+        module = self.folder / f"{package}.py"
+        if module.is_file():
+            return [module]
+        return python_files(self.folder / package)
+
+    def declared_interface(self, package: str) -> set[str]:
+        """The package's ``__all__``, read from its source."""
+        module = self.folder / f"{package}.py"
+        source = module if module.is_file() else self.folder / package / "__init__.py"
+        for node in parsed(source).body:
+            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "__all__":
+                return set(ast.literal_eval(node.value))
+        return set()
+
+    def reexports_nothing(self) -> bool:
+        """Whether the folder's own ``__init__.py`` is a docstring only."""
+        body = parsed(self.folder / "__init__.py").body
+        return all(isinstance(node, ast.Expr) for node in body)
+
+    def interface_violations(self) -> list[str]:
+        """Every place outside a package that reaches past its interface: an
+        import, or a string naming an attribute as a ``monkeypatch`` target does."""
+        violations = []
+        for path, tree in self._files_naming_the_folder():
+            owner = self._owner(path)
+            where = path.relative_to(ROOT).as_posix()
+            for module, names, lineno in imports_of(tree):
+                problem = self._import_violation(module, names, owner)
+                if problem is not None:
+                    violations.append(f"{where}:{lineno} {problem}")
+            violations.extend(
+                f"{where}: {problem}" for problem in self._string_violations(tree, owner)
+            )
+        return violations
+
+    def _files_naming_the_folder(self) -> Iterator[tuple[Path, ast.Module]]:
+        """Every source, script and test file that names the folder, parsed."""
+        for top in ("src", "scripts", "tests"):
+            for path in python_files(ROOT / top):
+                if self.prefix in path.read_text(encoding="utf-8"):
+                    yield path, parsed(path)
+
+    def _owner(self, path: Path) -> str | None:
+        """The package ``path`` belongs to: one of its source files, or a file
+        of its own test folder."""
+        own_tests = ROOT / "tests" / "unit" / Path(*self.prefix.split("."))
+        for package in self.interfaces:
+            if path in self.package_files(package) or own_tests / package in path.parents:
+                return package
+        return None
+
+    def _import_violation(
+        self, module: str, names: tuple[str, ...], owner: str | None,
+    ) -> str | None:
+        """Why an import from the folder reaches past an interface, or None."""
+        if module != self.prefix and not module.startswith(self.prefix + "."):
+            return None
+        package, _, inside = module.removeprefix(self.prefix).lstrip(".").partition(".")
+        if package == owner:
+            return None
+        if package not in self.interfaces:
+            return None if self.partial else (
+                f"imports {module}: name the package, "
+                f"as `from {self.prefix}.<package> import ...`"
+            )
+        if inside:
+            return f"imports {module}, a module inside the package {package}"
+        undeclared = sorted(set(names) - self.interfaces[package])
+        if undeclared or not names:
+            return f"imports {undeclared or 'the whole module'} from {package}, outside its __all__"
+        return None
+
+    def _string_violations(self, tree: ast.Module, owner: str | None) -> list[str]:
+        """The strings naming an attribute of a package that is not in its interface."""
+        attribute = re.compile(rf"{re.escape(self.prefix)}\.(\w+)\.(\w+)")
+        return [
+            f"line {lineno} names {self.prefix}.{package}.{name} in a string"
+            for text, lineno in _strings(tree)
+            for package, name in attribute.findall(text)
+            if self._hidden(package, name, owner)
+        ]
+
+    def _hidden(self, package: str, name: str, owner: str | None) -> bool:
+        """Whether ``package.name``, named by a file of ``owner``, is hidden from it."""
+        if package == owner or package not in self.interfaces:
+            return False
+        return name not in self.interfaces[package]
+
+
+def python_files(folder: Path) -> list[Path]:
+    return sorted(p for p in folder.rglob("*.py") if "__pycache__" not in p.parts)
+
+
+def parsed(path: Path) -> ast.Module:
+    return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+
+
+def imports_of(tree: ast.Module) -> list[tuple[str, tuple[str, ...], int]]:
+    """The tree's absolute imports, as ``(module, names, line)``: ``names`` is
+    empty for a plain ``import x.y``."""
+    return [
+        (module, names, node.lineno)
+        for node in ast.walk(tree)
+        for module, names in _node_imports(node)
+    ]
+
+
+def _node_imports(node: ast.AST) -> list[tuple[str, tuple[str, ...]]]:
+    if isinstance(node, ast.Import):
+        return [(alias.name, ()) for alias in node.names]
+    if isinstance(node, ast.ImportFrom):
+        return _absolute_from_import(node)
+    return []
+
+
+def _absolute_from_import(node: ast.ImportFrom) -> list[tuple[str, tuple[str, ...]]]:
+    if node.level or node.module is None:
+        return []
+    return [(node.module, tuple(alias.name for alias in node.names))]
+
+
+def _strings(tree: ast.Module) -> list[tuple[str, int]]:
+    """Every string constant of the tree, with its line."""
+    constants = (node for node in ast.walk(tree) if isinstance(node, ast.Constant))
+    return [(node.value, node.lineno) for node in constants if isinstance(node.value, str)]
+
+
+def import_violations(paths: list[Path], refused) -> list[str]:
+    """The imports of ``paths`` that ``refused(module)`` turns away, as
+    ``file:line imports module``."""
+    return [
+        f"{path.relative_to(ROOT).as_posix()}:{lineno} imports {module}"
+        for path in paths
+        for module, _names, lineno in imports_of(parsed(path))
+        if refused(module)
+    ]
+
+
+def report(heading: str, violations: list[str]) -> str:
+    """The message of a failed boundary assertion: one violation per line."""
+    return "\n  ".join([heading, *violations])
