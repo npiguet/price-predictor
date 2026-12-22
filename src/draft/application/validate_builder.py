@@ -204,7 +204,7 @@ def fresh_draft_pools(set_code: str | None, limit: int) -> list[list[str]]:
         DraftWorkerConnector,
         DraftWorkerLaunch,
     )
-    from price_predictor.infrastructure.jvm_processes import kill_process_tree
+    from forge_runner.jvm import kill_process_tree
 
     mix = format_agent_mix(parse_agent_mix("forge-full:6,forge-r30:1,forge-r100:1"))
     connector = DraftWorkerConnector()

@@ -484,7 +484,7 @@ class TestTheUntargetedRound:
         self, tmp_path, monkeypatch, fake_supervisor, caplog,
     ):
         """The one-shot JVM is killed at its timeout; the run says so."""
-        from price_predictor.infrastructure.jvm_processes import ForgeWorkerTimeout
+        from forge_runner.jvm import ForgeWorkerTimeout
 
         collect_altered_cards, config = self._fixture(
             _RoundEnv(tmp_path, monkeypatch, fake_supervisor))

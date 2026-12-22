@@ -253,11 +253,11 @@ def _check_workers_can_start(command: str, config: Any) -> None:
     """The connector JAR, ``java`` and the list files the run reads, checked
     before any worker starts, so a missing one exits 1 naming it
     rather than in a traceback."""
-    import price_predictor.infrastructure.forge_classpath as forge_classpath
+    from forge_runner import jvm
 
     holdout = config.deck_holdout
     try:
-        forge_classpath.check_worker_prerequisites(files={
+        jvm.check_worker_prerequisites(files={
             "--exclude-cards": holdout.exclude_cards, "--only-cards": holdout.only_cards,
             "--split-from": holdout.split_from,
             "--wording-cards": getattr(config, "wording_cards", None),

@@ -12,9 +12,9 @@ import signal
 import subprocess
 from collections.abc import Mapping
 
-from price_predictor.infrastructure.custom_card_staging import clear_stale_staging
-from price_predictor.infrastructure.forge_classpath import build_forge_classpath
-from price_predictor.infrastructure.job_objects import bind_to_this_process
+from forge_runner.jvm._classpath import build_forge_classpath
+from forge_runner.jvm._custom_cards import clear_stale_staging
+from forge_runner.jvm._job_objects import bind_to_this_process
 
 #: The opt-in that keeps JDK 24 and later (JEP 498) from printing a
 #: deprecation warning to every worker's stderr the first time Guava's

@@ -26,7 +26,7 @@ from effects.domain.records import is_game_end
 from effects.infrastructure.deck_file import write_deck_file
 from effects.infrastructure.one_shot_workers import write_altered_card_sidecars
 from effects.infrastructure.shard_io import read_records
-from price_predictor.infrastructure.jvm_processes import kill_process_tree
+from forge_runner.jvm import kill_process_tree
 from sealed.domain.collection_settings import CollectionCaps
 from sealed.infrastructure.forge_workers import (
     WorkerDecks,

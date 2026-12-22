@@ -19,7 +19,7 @@ from unittest.mock import patch
 import pytest
 
 from effects.infrastructure import cli
-from price_predictor.infrastructure import forge_classpath
+from forge_runner import jvm
 from tests.unit.conversion_fixtures import (
     DIGEST,
     FORGE_COMMIT,
@@ -41,7 +41,7 @@ _COLLECTORS = [
 @pytest.fixture(autouse=True)
 def _no_real_checkouts(monkeypatch):
     fix_commits(monkeypatch)
-    monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_kw: None)
+    monkeypatch.setattr(jvm, "check_worker_prerequisites", lambda **_kw: None)
 
 
 @dataclass
@@ -61,7 +61,7 @@ class Collector:
         """The connector JAR at ``commit`` and collection ``version``, beside
         a checkout at ``commit`` holding scripts of digest ``scripts``."""
         jar = write_jar(self.tmp_path / "forge-connector.jar", commit, version)
-        self.monkeypatch.setattr(forge_classpath, "resolve_connector_jar", lambda: jar)
+        self.monkeypatch.setattr(jvm, "resolve_connector_jar", lambda: jar)
         stand_in_checkout(self.monkeypatch, commit or FORGE_COMMIT, scripts=scripts)
         return jar
 

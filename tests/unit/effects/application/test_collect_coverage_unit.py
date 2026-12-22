@@ -242,7 +242,7 @@ class TestAHungConsultOnlyRanks:
     def test_a_timed_out_consult_yields_no_verdicts(self, caplog):
         from effects.application import collect_coverage
         from effects.infrastructure import one_shot_workers
-        from price_predictor.infrastructure.jvm_processes import ForgeWorkerTimeout
+        from forge_runner.jvm import ForgeWorkerTimeout
 
         with patch.object(one_shot_workers, "castability_verdicts",
                           side_effect=ForgeWorkerTimeout("CastabilityMain ran past its timeout")):

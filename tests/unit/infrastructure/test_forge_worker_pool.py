@@ -23,7 +23,7 @@ from price_predictor.infrastructure.forge_worker_pool import (
 )
 from price_predictor.infrastructure.worker_log_mark import LogMark
 from price_predictor.infrastructure.worker_stops import STARTUP_LINE, GracefulStop
-from tests.unit.infrastructure.real_processes import SLEEPER
+from tests.unit.forge_runner.real_processes import SLEEPER
 
 KILL = "price_predictor.infrastructure.forge_worker_pool.kill_process_tree"
 BIND = "price_predictor.infrastructure.forge_worker_pool.bind_to_this_process"

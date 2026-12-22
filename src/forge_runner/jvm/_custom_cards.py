@@ -8,7 +8,7 @@ import os
 import platform
 from pathlib import Path
 
-from price_predictor.infrastructure.forge_classpath import forge_dir
+from forge_runner.jvm._classpath import forge_dir
 
 #: The list an altered-card staging writes of the scripts it copied into Forge's
 #: custom-cards directory (``ForgeEnvironmentInitializer.STAGED_MANIFEST``):

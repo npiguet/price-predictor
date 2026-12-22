@@ -604,7 +604,7 @@ class GenerateDraftDataSupervisor:
     ) -> Generator[DraftRecord, None, bool]:
         """Yield one worker's records, then terminate it. Returns whether its
         stdout ended without a forced restart."""
-        from price_predictor.infrastructure.jvm_processes import kill_process_tree
+        from forge_runner.jvm import kill_process_tree
 
         try:
             yield from self._records_of(proc, labeler)

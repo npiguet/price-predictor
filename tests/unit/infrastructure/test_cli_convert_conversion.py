@@ -12,13 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from price_predictor.infrastructure import (
-    cli,
-    cli_corpus,
-    converted_provenance,
-    forge_classpath,
-    jvm_processes,
-)
+from price_predictor.infrastructure import cli, cli_corpus, converted_provenance
 from price_predictor.infrastructure.converted_provenance import script_digest, sidecar_digest
 from run_files.run_manifest import dispatch, tag_subcommands
 from tests.unit.run_manifests import fix_commits
@@ -45,9 +39,9 @@ def jvm(monkeypatch) -> dict:
             raise behaviour["raise"]
         return subprocess.CompletedProcess(cmd, behaviour["code"])
 
-    monkeypatch.setattr(forge_classpath, "build_forge_classpath", lambda **_kw: "forge.jar")
+    monkeypatch.setattr("forge_runner.jvm.build_forge_classpath", lambda **_kw: "forge.jar")
     monkeypatch.setattr(
-        jvm_processes, "build_jvm_command",
+        "forge_runner.jvm.build_jvm_command",
         lambda **kw: ["java", kw["main_class"], *kw["main_args"]],
     )
     monkeypatch.setattr(subprocess, "run", run)

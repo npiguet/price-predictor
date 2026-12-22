@@ -20,7 +20,7 @@ import pytest
 
 from effects.infrastructure.deck_file import write_deck_file
 from effects.infrastructure.shard_io import read_records
-from price_predictor.infrastructure.jvm_processes import kill_process_tree
+from forge_runner.jvm import kill_process_tree
 from sealed.infrastructure.forge_workers import (
     WorkerDecks,
     WorkerLaunch,

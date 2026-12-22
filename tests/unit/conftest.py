@@ -11,7 +11,8 @@ from types import ModuleType
 
 import pytest
 
-from price_predictor.infrastructure import custom_card_staging, jvm_processes
+from forge_runner import jvm
+from forge_runner.jvm import _processes
 from sealed.infrastructure.forge_workers import WorkerLaunch
 from tests import tree_kill_guard
 from tests.unit.worker_starts import WorkerStarts
@@ -23,10 +24,12 @@ from tests.unit.worker_starts import WorkerStarts
 tree_kill_guard.install()
 
 #: The packages whose modules can hold a name for the process-tree kill.
-OWN_PACKAGES = ("run_files", "cards", "price_predictor", "sealed", "draft", "effects")
+OWN_PACKAGES = (
+    "run_files", "cards", "forge_runner", "price_predictor", "sealed", "draft", "effects",
+)
 
 #: The real ``kill_process_tree``, taken before anything replaces it.
-_REAL_KILL = jvm_processes.kill_process_tree
+_REAL_KILL = _processes.kill_process_tree
 
 
 #: Threads each pytest-xdist worker gives torch and the BLAS/OpenMP pools, so
@@ -144,9 +147,9 @@ def _no_stale_staging_check(monkeypatch):
     The first JVM command a process builds clears the altered-card scripts a
     killed ``collect-altered-cards`` left staged there; a unit test building a
     command would otherwise reach the real ``../forge``."""
-    monkeypatch.setattr(jvm_processes, "clear_stale_staging", lambda: None)
+    monkeypatch.setattr(_processes, "clear_stale_staging", lambda: None)
     # A collect-altered-cards claims the real directory before its sidecar pass.
-    monkeypatch.setattr(custom_card_staging, "claim_staging", lambda directory=None: None)
+    monkeypatch.setattr(jvm, "claim_staging", lambda directory=None: None)
 
 
 @pytest.fixture(autouse=True)
@@ -160,7 +163,7 @@ def _no_java_version_probe(monkeypatch):
     unidentified JVM gets the command a pre-24 JDK gets, which is what every
     command-shape assertion was written against.
     """
-    monkeypatch.setattr(jvm_processes, "java_feature_version", lambda: None)
+    monkeypatch.setattr(_processes, "java_feature_version", lambda: None)
 
 
 @pytest.fixture

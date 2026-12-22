@@ -41,9 +41,9 @@ from price_predictor.infrastructure.worker_stops import (
     STOP_FILE_PROPERTY,
     WorkerStopSettings,
 )
+from tests.unit.forge_runner.real_processes import end_tree, wait_for_file
 from tests.unit.forge_sources import connector_source
 from tests.unit.infrastructure import stand_in_worker as stand_in
-from tests.unit.infrastructure.real_processes import end_tree, wait_for_file
 
 STAND_IN = Path(stand_in.__file__)
 

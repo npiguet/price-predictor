@@ -64,7 +64,7 @@ def worker_registers(monkeypatch, *rules: str) -> None:
     """Stand in for the directed-fork check's one JVM query: the worker lists
     a board precondition for each of ``rules``."""
     monkeypatch.setattr(
-        "price_predictor.infrastructure.jvm_processes.run_forge_worker",
+        "forge_runner.jvm.run_forge_worker",
         lambda *_args, **_kwargs: SimpleNamespace(
             returncode=0, stdout="\n".join(rules), stderr="",
         ),
@@ -375,11 +375,11 @@ class TestWorkersAndTheEnd:
     def test_a_run_that_recorded_nothing_exits_1(self, monkeypatch, collected_nothing, code):
         from unittest.mock import MagicMock
 
-        from price_predictor.infrastructure import forge_classpath
+        from forge_runner import jvm
 
         supervisor = MagicMock(collected_nothing=collected_nothing)
         monkeypatch.setattr(_SUPERVISOR, lambda **_: supervisor)
-        monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_: None)
+        monkeypatch.setattr(jvm, "check_worker_prerequisites", lambda **_: None)
         args = parse("match-outcomes", "--effect-records", "records", "--workers", "1")
 
         assert run_match_outcomes(args) == code
@@ -437,7 +437,7 @@ class TestTheWorkerStopFlags:
     def _settings(monkeypatch, *argv):
         from unittest.mock import MagicMock
 
-        from price_predictor.infrastructure import forge_classpath
+        from forge_runner import jvm
 
         made = {}
 
@@ -446,7 +446,7 @@ class TestTheWorkerStopFlags:
             return MagicMock(collected_nothing=False)
 
         monkeypatch.setattr(_SUPERVISOR, supervisor)
-        monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_: None)
+        monkeypatch.setattr(jvm, "check_worker_prerequisites", lambda **_: None)
         assert run_match_outcomes(parse("match-outcomes", "--workers", "1", *argv)) == 0
         return made["options"].worker_stop
 
@@ -485,7 +485,7 @@ class TestWhereTheTwoSealedCorporaGo:
     def _made(monkeypatch, *argv):
         from unittest.mock import MagicMock
 
-        from price_predictor.infrastructure import forge_classpath
+        from forge_runner import jvm
 
         made = {}
 
@@ -494,7 +494,7 @@ class TestWhereTheTwoSealedCorporaGo:
             return MagicMock(collected_nothing=False)
 
         monkeypatch.setattr(_SUPERVISOR, supervisor)
-        monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_: None)
+        monkeypatch.setattr(jvm, "check_worker_prerequisites", lambda **_: None)
         assert run_match_outcomes(parse("match-outcomes", "--workers", "1", *argv)) == 0
         return made
 
@@ -507,12 +507,12 @@ class TestTheEngineRefusal:
     def test_it_is_off_by_default_and_reaches_the_supervisor(self, monkeypatch):
         from unittest.mock import MagicMock
 
-        from price_predictor.infrastructure import forge_classpath
+        from forge_runner import jvm
 
         made = []
         monkeypatch.setattr(_SUPERVISOR, lambda **kwargs: (
             made.append(kwargs["options"].allow_degraded) or MagicMock(collected_nothing=False)))
-        monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_: None)
+        monkeypatch.setattr(jvm, "check_worker_prerequisites", lambda **_: None)
         for extra in ((), ("--allow-degraded",)):
             run_match_outcomes(parse("match-outcomes", "--effect-records", "records", *extra))
 
@@ -528,14 +528,14 @@ class TestTheEngineRefusal:
     ):
         from unittest.mock import MagicMock
 
+        from forge_runner import jvm
         from price_predictor.domain.worker_status import WorkerEngineRefused
-        from price_predictor.infrastructure import forge_classpath
         from run_files.run_manifest import REFUSAL_DEST
 
         supervisor = MagicMock()
         supervisor.run.side_effect = WorkerEngineRefused("the engine is not whole: mode degraded")
         monkeypatch.setattr(_SUPERVISOR, lambda **_: supervisor)
-        monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_: None)
+        monkeypatch.setattr(jvm, "check_worker_prerequisites", lambda **_: None)
         args = parse("match-outcomes", "--effect-records", "records")
 
         assert run_match_outcomes(args) == 1

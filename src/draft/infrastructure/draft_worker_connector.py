@@ -17,8 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
-from price_predictor.infrastructure.forge_classpath import build_forge_classpath
-from price_predictor.infrastructure.jvm_processes import JvmOptions, build_jvm_command
+from forge_runner.jvm import JvmOptions, build_forge_classpath, build_jvm_command
 
 _MAIN_CLASS = "com.pricepredictor.connector.DraftWorkerMain"
 

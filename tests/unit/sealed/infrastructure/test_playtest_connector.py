@@ -12,14 +12,14 @@ from sealed.infrastructure.forge_workers import PlaytestConnector
 from tests.unit.fake_process import FakeProcess
 
 #: Where the connector's one-shot workers are run.
-RUN_FORGE_WORKER = "price_predictor.infrastructure.jvm_processes.run_forge_worker"
+RUN_FORGE_WORKER = "forge_runner.jvm.run_forge_worker"
 
 
 @pytest.fixture
 def stub_classpath():
     """Stub the Forge classpath the workers' commands carry."""
     with patch(
-        "price_predictor.infrastructure.forge_classpath.build_forge_classpath",
+        "forge_runner.jvm.build_forge_classpath",
         return_value="fake-classpath",
     ):
         yield

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from price_predictor.infrastructure import jvm_processes
+from forge_runner import jvm
 from sealed.domain.match import PlaytestOutcome
 from sealed.infrastructure.forge_workers._playtest_workers import run_workers
 from sealed.infrastructure.forge_workers._round_robin import (
@@ -26,7 +26,7 @@ class PlaytestConnector:
     so ``sealed`` needs no import of ``effects``, which owns the holdout it
     comes from.
 
-    Its workers start through ``price_predictor.infrastructure.jvm_processes``,
+    Its workers start through ``forge_runner.jvm``,
     looked up on that module at each call (a test patches it there).
     """
 
@@ -58,7 +58,7 @@ class PlaytestConnector:
             RuntimeError: If the worker exits with a non-zero code.
         """
         pools_path.mkdir(parents=True, exist_ok=True)
-        result = jvm_processes.run_forge_worker(
+        result = jvm.run_forge_worker(
             "com.pricepredictor.connector.PoolMain",
             main_args=self._pool_args(set_code, pool_count, pools_path, one_random_set),
         )
@@ -91,10 +91,10 @@ class PlaytestConnector:
         """
         stdin_text = "\n".join("|".join(pool) for pool in pools) + "\n"
 
-        result = jvm_processes.run_forge_worker(
+        result = jvm.run_forge_worker(
             "com.pricepredictor.connector.DeckBuilderMain",
             input_text=stdin_text,
-            run=jvm_processes.OneShotRun(xmx="1200m"),
+            run=jvm.OneShotRun(xmx="1200m"),
         )
 
         if result.returncode != 0:

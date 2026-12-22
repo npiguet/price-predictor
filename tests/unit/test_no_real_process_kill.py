@@ -26,8 +26,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from price_predictor.infrastructure import jvm_processes
-from price_predictor.infrastructure.jvm_processes import kill_process_tree as real_kill
+from forge_runner import jvm
+from forge_runner.jvm import _processes
+from forge_runner.jvm import kill_process_tree as real_kill
 from tests import tree_kill_guard
 from tests.unit.conftest import OWN_PACKAGES
 from tests.unit.fake_process import FakeProcess
@@ -36,7 +37,7 @@ from tests.unit.fake_process import FakeProcess
 _PROBE = "effects._real_kill_probe"
 
 #: What the kill called when this module was collected.
-_TREE_KILL_AT_IMPORT = jvm_processes._kill_tree
+_TREE_KILL_AT_IMPORT = _processes._kill_tree
 
 #: What a test leaves for the test after it: the pairs below need two setups.
 _HANDOVER: dict = {}
@@ -65,7 +66,7 @@ _HOLDERS = {
 def os_kills(monkeypatch) -> list:
     """What would have gone to the operating system; nothing does."""
     calls: list = []
-    monkeypatch.setattr(jvm_processes.subprocess, "run", lambda *a, **k: calls.append(a))
+    monkeypatch.setattr(_processes.subprocess, "run", lambda *a, **k: calls.append(a))
     monkeypatch.setattr(os, "killpg", lambda *a: calls.append(a), raising=False)
     monkeypatch.setattr(os, "getpgid", lambda pid: pid, raising=False)
     return calls
@@ -92,10 +93,10 @@ def _between_tests():
     """What the kill is outside any one test: before this file's first test
     sets up and after its last one tears down, when a pool's monitor thread
     that outlived its test would look it up."""
-    state = {"real_before": jvm_processes.kill_process_tree is real_kill}
+    state = {"real_before": _processes.kill_process_tree is real_kill}
     yield state
     sys.modules.pop(_PROBE, None)
-    assert jvm_processes.kill_process_tree is not real_kill, "the real kill is back between tests"
+    assert _processes.kill_process_tree is not real_kill, "the real kill is back between tests"
     assert _holders_of_the_real_kill() == []
 
 
@@ -106,13 +107,13 @@ def test_the_kill_is_replaced_before_any_test_sets_up(_between_tests):
 def test_every_module_that_binds_the_kill_as_it_loads_is_a_site(_kill_guard):
     """``test_process_kill_sources.py`` keeps ``BOUND_AT_LOAD`` complete."""
     patched = {module for module, _attr in _kill_guard.sites}
-    assert {jvm_processes, *tree_kill_guard.BOUND_AT_LOAD} <= patched
+    assert {_processes, *tree_kill_guard.BOUND_AT_LOAD} <= patched
 
 
 def test_a_module_first_loaded_now_binds_the_stand_in(tmp_path, os_kills, killed_process_trees):
     source = tmp_path / "late_binder.py"
     source.write_text(
-        "from price_predictor.infrastructure.jvm_processes import kill_process_tree\n"
+        "from forge_runner.jvm import kill_process_tree\n"
         "class Holder:\n    kill = staticmethod(kill_process_tree)\n",
         encoding="utf-8",
     )
@@ -166,7 +167,7 @@ def test_the_real_kill_held_any_other_way_never_reaches_the_os(holder, os_kills)
 ], ids=["a fake", "a mock passing isinstance"])
 def test_a_fake_never_reaches_the_os_under_the_marker(fake, os_kills):
     """A thread that outlived an earlier test can kill its fake then."""
-    jvm_processes.kill_process_tree(fake)
+    _processes.kill_process_tree(fake)
 
     assert os_kills == []
 
@@ -183,13 +184,13 @@ def _real_child_class_instance() -> subprocess.Popen:
 
 @pytest.mark.real_process_kill
 def test_the_marker_lets_the_tree_kill_end_a_real_child(os_kills):
-    jvm_processes._kill_tree(_real_child_class_instance())
+    _processes._kill_tree(_real_child_class_instance())
 
     assert len(os_kills) == 1
 
 
 def test_without_the_marker_a_real_child_is_ended_alone(os_kills):
-    jvm_processes._kill_tree(_real_child_class_instance())
+    _processes._kill_tree(_real_child_class_instance())
 
     assert os_kills == []
 
@@ -201,11 +202,35 @@ def test_the_guard_was_in_place_before_this_module_was_collected():
 def test_the_pool_kill_never_reaches_the_os(os_kills, killed_process_trees):
     proc = FakeProcess(pid=1000, hang=True)
 
-    jvm_processes.kill_process_tree(proc)
+    _processes.kill_process_tree(proc)
 
     assert os_kills == []
     assert killed_process_trees == [proc]
     assert proc.poll() is not None, "the stand-in still ends the fake process"
+
+
+def test_the_kill_reached_through_the_package_never_reaches_the_os(os_kills, killed_process_trees):
+    """How ``sealed`` and ``effects`` call it: ``jvm.kill_process_tree(proc)``."""
+    proc = FakeProcess(pid=1000, hang=True)
+
+    jvm.kill_process_tree(proc)
+
+    assert os_kills == []
+    assert killed_process_trees == [proc]
+
+
+def test_the_kill_imported_inside_a_function_never_reaches_the_os(os_kills, killed_process_trees):
+    proc = FakeProcess(pid=1000, hang=True)
+
+    def stop() -> None:
+        from forge_runner.jvm import kill_process_tree
+
+        kill_process_tree(proc)
+
+    stop()
+
+    assert os_kills == []
+    assert killed_process_trees == [proc]
 
 
 def test_each_test_gets_its_own_record(killed_process_trees):
@@ -220,7 +245,7 @@ def test_a_monitor_thread_outlives_its_test(killed_process_trees):
 
     def monitor() -> None:
         go.wait(timeout=30)
-        jvm_processes.kill_process_tree(proc)
+        _processes.kill_process_tree(proc)
 
     thread = threading.Thread(target=monitor, daemon=True)
     thread.start()

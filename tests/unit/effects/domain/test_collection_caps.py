@@ -309,7 +309,7 @@ class TestTheDirectedForks:
     def test_the_sealed_supervisor_writes_the_same_properties(self, monkeypatch):
         """The flags' check of the two rules asks the JVM once, stubbed here."""
         monkeypatch.setattr(
-            "price_predictor.infrastructure.jvm_processes.run_forge_worker",
+            "forge_runner.jvm.run_forge_worker",
             lambda *_args, **_kwargs: SimpleNamespace(
                 returncode=0, stdout="704.5f\n702.19b\n", stderr="",
             ),

@@ -1,4 +1,4 @@
-"""Only ``jvm_processes`` kills a process by its PID, and the modules that bind
+"""Only ``forge_runner.jvm`` kills a process by its PID, and the modules that bind
 its kill as they load are known.
 
 ``tests/tree_kill_guard.py`` keeps a made-up PID from the operating system by
@@ -21,7 +21,7 @@ from tests.unit.boundary_checks import ROOT, python_files, sources
 _SRC = ROOT / "src"
 
 #: The one module that may.
-_THE_KILLER = _SRC / "price_predictor" / "infrastructure" / "jvm_processes.py"
+_THE_KILLER = _SRC / "forge_runner" / "jvm" / "_processes.py"
 
 #: Kill by PID (or by a handle opened from one) whatever they are reached through.
 _KILLING_NAMES = {"killpg", "TerminateProcess", "psutil"}
@@ -93,7 +93,7 @@ def _sources_beside_the_killer() -> Iterator[tuple[Path, str]]:
     return zip(files, sources(files))
 
 
-def test_only_jvm_processes_kills_by_pid():
+def test_only_forge_runner_jvm_kills_by_pid():
     found = [
         f"{path.relative_to(_SRC).as_posix()}:{line}"
         for path, source in _sources_beside_the_killer()
@@ -140,7 +140,7 @@ def _run_at_load(node: ast.AST) -> Iterator[ast.AST]:
 
 def _import_names_the_kill(node: ast.ImportFrom) -> bool:
     names = {alias.name for alias in node.names}
-    star = "*" in names and (node.module or "").endswith("jvm_processes")
+    star = "*" in names and node.module in ("forge_runner.jvm", "forge_runner.jvm._processes")
     return star or _KILL in names
 
 
@@ -154,7 +154,7 @@ def _names_the_kill(node: ast.AST) -> bool:
 
 
 def _binds_the_kill_at_load(source: str) -> bool:
-    if "jvm_processes" not in source:
+    if "forge_runner" not in source:
         return False
     return any(_names_the_kill(node) for node in _run_at_load(ast.parse(source)))
 
@@ -167,17 +167,21 @@ def test_the_modules_that_bind_the_kill_at_load_are_known():
 
 
 @pytest.mark.parametrize("source", [
-    "from x.jvm_processes import kill_process_tree as end",
-    "from x.jvm_processes import *",
-    "from x import jvm_processes\nend = jvm_processes.kill_process_tree",
-    "from x import jvm_processes\nclass A:\n    end = jvm_processes.kill_process_tree",
-    "from x import jvm_processes\ndef f(end=jvm_processes.kill_process_tree): pass",
-    "from x import jvm_processes\nend = getattr(jvm_processes, 'kill_process_tree')",
+    "from forge_runner.jvm import kill_process_tree as end",
+    "from forge_runner.jvm import *",
+    "from forge_runner.jvm._processes import *",
+    "from forge_runner import jvm\nend = jvm.kill_process_tree",
+    "from forge_runner import jvm\nclass A:\n    end = jvm.kill_process_tree",
+    "from forge_runner import jvm\ndef f(end=jvm.kill_process_tree): pass",
+    "from forge_runner import jvm\nend = getattr(jvm, 'kill_process_tree')",
 ])
 def test_a_load_time_binding_is_found(source):
     assert _binds_the_kill_at_load(source)
 
 
-def test_a_lookup_inside_a_function_binds_nothing_at_load():
-    source = "def f():\n    from x.jvm_processes import kill_process_tree\n    kill_process_tree(1)"
+@pytest.mark.parametrize("source", [
+    "def f():\n    from forge_runner.jvm import kill_process_tree\n    kill_process_tree(1)",
+    "from forge_runner import jvm\ndef f():\n    jvm.kill_process_tree(1)",
+])
+def test_a_lookup_inside_a_function_binds_nothing_at_load(source):
     assert not _binds_the_kill_at_load(source)

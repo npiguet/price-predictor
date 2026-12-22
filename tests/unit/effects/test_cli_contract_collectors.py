@@ -20,12 +20,11 @@ from effects.infrastructure.cli import (
     run_collect_altered_cards,
     run_collect_coverage,
 )
-from price_predictor.infrastructure.forge_classpath import (
-    check_worker_prerequisites as real_check_worker_prerequisites,
-)
+from forge_runner.jvm import check_worker_prerequisites as real_check_worker_prerequisites
 from sealed.infrastructure.collection_flags import collection_caps
 from sealed.infrastructure.command_line import build_parser as sealed_parser
 from tests.unit.conversion_fixtures import STAND_IN_CONVERSION, TREES_CONVERSION
+from tests.unit.forge_on_disk import connector_jar_and_java
 
 #: Every cap and its default, read off the dataclass the workers receive.
 #: ``random_player_probability`` is left out: its flag defaults to None so that a
@@ -66,7 +65,7 @@ def caps_refusal(args) -> str | None:
 
 
 #: Where the directed-fork check asks the connector for its registered rules.
-RUN_FORGE_WORKER = "price_predictor.infrastructure.jvm_processes.run_forge_worker"
+RUN_FORGE_WORKER = "forge_runner.jvm.run_forge_worker"
 
 
 def worker_registering(*rules: str):
@@ -77,7 +76,7 @@ def worker_registering(*rules: str):
 
 #: Stands in for the JAR, ``java`` and input-file check, which a
 #: unit test must not make depend on a built connector.
-PREREQUISITES = "price_predictor.infrastructure.forge_classpath.check_worker_prerequisites"
+PREREQUISITES = "forge_runner.jvm.check_worker_prerequisites"
 
 
 @pytest.fixture(autouse=True)
@@ -642,8 +641,7 @@ class TestTheBounds:
     def test_a_missing_wording_list_exits_1_naming_it(self, tmp_path, caplog):
         def files_only(*, files):
             """The real check of the list files, without the JAR and java."""
-            with patch("price_predictor.infrastructure.forge_classpath.resolve_connector_jar"), \
-                 patch("shutil.which", return_value="java"):
+            with connector_jar_and_java():
                 real_check_worker_prerequisites(files=files)
 
         held = tmp_path / "h.txt"

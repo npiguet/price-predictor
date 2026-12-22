@@ -29,11 +29,9 @@ _ALLOWED: dict[str, set[str] | None] = {
     "cards.domain.tokenizer": None,
     "cards.infrastructure.vocabulary_file": None,
     "cards.application.build_vocabulary": None,
-    # The Forge JVM helpers and the worker pool, one module per concern.
-    "price_predictor.infrastructure.forge_classpath": None,
-    "price_predictor.infrastructure.custom_card_staging": None,
-    "price_predictor.infrastructure.job_objects": None,
-    "price_predictor.infrastructure.jvm_processes": None,
+    # Running Forge: its JVMs and the worker pool.
+    "forge_runner": {"jvm"},
+    "forge_runner.jvm": None,
     "price_predictor.infrastructure.worker_stops": None,
     "price_predictor.infrastructure.worker_log_files": None,
     "price_predictor.infrastructure.worker_log_mark": None,
@@ -103,7 +101,7 @@ _ALLOWED: dict[str, set[str] | None] = {
 }
 
 #: The packages ``effects`` may import (``tests/unit/test_package_order.py``).
-_LOWER_PACKAGES = ("run_files", "cards", "price_predictor", "sealed")
+_LOWER_PACKAGES = ("run_files", "cards", "forge_runner", "price_predictor", "sealed")
 
 
 def _python_files(package: str) -> list[Path]:

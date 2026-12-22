@@ -17,7 +17,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from price_predictor.infrastructure import forge_classpath
+from forge_runner import jvm
 from sealed.infrastructure.command_line import main
 from tests.unit.conversion_fixtures import (
     DIGEST,
@@ -46,9 +46,9 @@ def started(monkeypatch, tmp_path) -> list:
         return MagicMock(collected_nothing=False)
 
     monkeypatch.setattr(_SUPERVISOR, supervisor)
-    monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_kw: None)
+    monkeypatch.setattr(jvm, "check_worker_prerequisites", lambda **_kw: None)
     jar = write_jar(tmp_path / "forge-connector.jar", FORGE_COMMIT)
-    monkeypatch.setattr(forge_classpath, "resolve_connector_jar", lambda: jar)
+    monkeypatch.setattr(jvm, "resolve_connector_jar", lambda: jar)
     stand_in_checkout(monkeypatch)
     fix_commits(monkeypatch)
     return built
@@ -110,7 +110,7 @@ def test_a_connector_naming_no_commit_is_refused_naming_the_jar(
 ):
     converted = write_conversion(tmp_path / "converted")
     jar = write_jar(tmp_path / "old-connector.jar", None)
-    monkeypatch.setattr(forge_classpath, "resolve_connector_jar", lambda: jar)
+    monkeypatch.setattr(jvm, "resolve_connector_jar", lambda: jar)
 
     code, entry = _run(monkeypatch, tmp_path, "--cards-folder", str(converted / "cardsfolder"))
 
@@ -146,7 +146,7 @@ def test_a_collection_names_its_tree_and_a_plain_run_must_not(capsys):
 def test_a_plain_run_reads_no_conversion(started, monkeypatch, tmp_path):
     outcomes = tmp_path / "outcomes"
     argv = ["match-outcomes", "--workers", "1", "--outcomes-dir", str(outcomes)]
-    monkeypatch.setattr(forge_classpath, "resolve_connector_jar", lambda: tmp_path / "absent.jar")
+    monkeypatch.setattr(jvm, "resolve_connector_jar", lambda: tmp_path / "absent.jar")
 
     with pytest.raises(SystemExit) as exit_:
         main(argv)
@@ -161,7 +161,7 @@ def test_a_directory_recording_another_conversion_is_refused_with_both(
     first = write_conversion(tmp_path / "x")
     assert _run(monkeypatch, tmp_path, "--cards-folder", str(first / "cardsfolder"))[0] == 0
     jar = write_jar(tmp_path / "forge-connector.jar", OTHER_COMMIT)
-    monkeypatch.setattr(forge_classpath, "resolve_connector_jar", lambda: jar)
+    monkeypatch.setattr(jvm, "resolve_connector_jar", lambda: jar)
     stand_in_checkout(monkeypatch, OTHER_COMMIT)
     other = write_conversion(
         tmp_path / "y", conversion_member(OTHER_COMMIT) | {"sidecar_digest": "e" * 64})
@@ -179,7 +179,7 @@ def test_a_directory_recording_another_collection_version_is_refused(
     converted = write_conversion(tmp_path / "x")
     assert _run(monkeypatch, tmp_path, "--cards-folder", str(converted / "cardsfolder"))[0] == 0
     jar = write_jar(tmp_path / "forge-connector.jar", FORGE_COMMIT, "2")
-    monkeypatch.setattr(forge_classpath, "resolve_connector_jar", lambda: jar)
+    monkeypatch.setattr(jvm, "resolve_connector_jar", lambda: jar)
 
     code, entry = _run(monkeypatch, tmp_path, "--cards-folder", str(converted / "cardsfolder"))
 

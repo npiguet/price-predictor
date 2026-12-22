@@ -12,7 +12,7 @@ RUN_ID = "a3f4b8c2-1234-4abc-9def-0123456789ab"
 BEST_OF = 3
 
 #: The Forge classpath a worker's command carries.
-CLASSPATH = "price_predictor.infrastructure.forge_classpath.build_forge_classpath"
+CLASSPATH = "forge_runner.jvm.build_forge_classpath"
 
 
 @pytest.fixture
@@ -54,7 +54,7 @@ def _has_property(cmd: list[str], prefix: str) -> bool:
 def _started_properties(launch: WorkerLaunch) -> dict[str, str]:
     """The JVM system properties ``launch`` starts its worker with."""
     with patch(
-        "price_predictor.infrastructure.jvm_processes.build_jvm_command",
+        "forge_runner.jvm.build_jvm_command",
         return_value=["java"],
     ) as build, patch(CLASSPATH, return_value="cp"), patch("subprocess.Popen"):
         launch.start()

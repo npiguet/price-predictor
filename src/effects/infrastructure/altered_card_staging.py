@@ -13,25 +13,25 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-import price_predictor.infrastructure.custom_card_staging as custom_card_staging
+from forge_runner import jvm
 
 logger = logging.getLogger(__name__)
 
 #: The staging's manifest, ``ForgeEnvironmentInitializer.STAGED_MANIFEST``.
-STAGED_MANIFEST = custom_card_staging.STAGED_MANIFEST
+STAGED_MANIFEST = jvm.STAGED_MANIFEST
 
 
 def custom_cards_dir() -> Path:
     """Forge's ``USER_CUSTOM_CARDS_DIR`` as a worker resolves it."""
-    return custom_card_staging.custom_cards_dir()
+    return jvm.custom_cards_dir()
 
 
 def claim_staging() -> None:
     """Record this process as the staging's owner before anything is staged,
     so another command's first JVM leaves the staging alone while this run
-    lasts (``custom_card_staging.clear_stale_staging``); :func:`unstage_altered_cards`
+    lasts (``jvm.build_jvm_command``); :func:`unstage_altered_cards`
     drops the record."""
-    custom_card_staging.claim_staging()
+    jvm.claim_staging()
 
 
 def unstage_altered_cards(directory: Path | None = None) -> int:
@@ -41,10 +41,10 @@ def unstage_altered_cards(directory: Path | None = None) -> int:
     put there is not in the manifest and stays. A manifest that cannot be
     read is reported and left. A run killed too hard to get here leaves its
     scripts staged: the next command's first JVM clears them once this
-    process is gone (``custom_card_staging.clear_stale_staging``)."""
+    process is gone (``jvm.build_jvm_command``)."""
     directory = custom_cards_dir() if directory is None else Path(directory)
     try:
-        removed = custom_card_staging.unstage_custom_cards(directory)
+        removed = jvm.unstage_custom_cards(directory)
     except (OSError, ValueError) as exc:
         logger.warning("Could not unstage the altered-card scripts in %s: %s", directory, exc)
         return 0

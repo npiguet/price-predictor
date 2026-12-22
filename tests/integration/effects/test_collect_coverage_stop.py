@@ -37,7 +37,7 @@ import pytest
 from effects.domain.records import RecordKind, TurnActionSubkind
 from effects.infrastructure.record_codec import record_from_dict
 from effects.infrastructure.shard_io import ended_games, iter_shard_lines, iter_shards
-from price_predictor.infrastructure.jvm_processes import kill_process_tree
+from forge_runner.jvm import kill_process_tree
 from price_predictor.infrastructure.worker_stops import STARTUP_LINE, STOPPED_LINE
 from tests.integration.conftest import assert_no_lost_output, require_jar
 

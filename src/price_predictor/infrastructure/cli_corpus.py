@@ -196,8 +196,7 @@ def run_convert(args: argparse.Namespace) -> int:
     """
     import subprocess
 
-    from price_predictor.infrastructure.forge_classpath import build_forge_classpath
-    from price_predictor.infrastructure.jvm_processes import build_jvm_command
+    from forge_runner.jvm import build_forge_classpath, build_jvm_command
 
     try:
         # ConvertMain calls ForgeEnvironmentInitializer.initialize(), which
@@ -311,9 +310,9 @@ def _conversion_record(args: argparse.Namespace, read: dict) -> dict:
 
 def _connector_digest() -> str:
     """The connector JAR's key-code digest, empty when no JAR is built."""
+    from forge_runner.jvm import resolve_connector_jar
     from price_predictor.domain.converted_provenance import ConversionRefused
     from price_predictor.infrastructure.converted_provenance import connector_digest
-    from price_predictor.infrastructure.forge_classpath import resolve_connector_jar
 
     try:
         return connector_digest(resolve_connector_jar())

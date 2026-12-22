@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.unit.infrastructure import real_processes
+from tests.unit.forge_runner import real_processes
 
 
 def test_a_grandchild_that_cannot_be_owned_is_ended_with_its_parent(tmp_path, monkeypatch):

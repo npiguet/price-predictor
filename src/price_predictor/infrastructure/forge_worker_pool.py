@@ -11,8 +11,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from price_predictor.infrastructure.job_objects import bind_to_this_process
-from price_predictor.infrastructure.jvm_processes import kill_process_tree
+from forge_runner.jvm import bind_to_this_process, kill_process_tree
 from price_predictor.infrastructure.worker_log_mark import LogMark, past_forge_start, stop_line_of
 from price_predictor.infrastructure.worker_pool_books import PoolWorker, WorkerBooks
 from price_predictor.infrastructure.worker_stops import GracefulStop, WorkerStops

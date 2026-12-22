@@ -11,6 +11,7 @@ import torch
 
 from sealed.infrastructure.command_line import build_parser
 from sealed.infrastructure.forge_workers import WorkerDecks
+from tests.unit.forge_on_disk import connector_jar_and_java
 from tests.unit.sealed.checkpoint_files import best_checkpoint, save_scorer_checkpoint, tiny_scorer
 from tests.unit.sealed.commands import handler
 
@@ -31,9 +32,6 @@ def run_train_scorer(args: Namespace) -> int:
     return handler("train-scorer")(args)
 
 
-#: Where the worker prerequisites check looks the JAR and ``java`` up.
-CONNECTOR_JAR = "price_predictor.infrastructure.forge_classpath.resolve_connector_jar"
-WHICH = "price_predictor.infrastructure.forge_classpath.shutil.which"
 #: The supervisor ``match-outcomes`` starts.
 SUPERVISOR = "sealed.application.match_outcomes.MatchOutcomeSupervisor"
 
@@ -42,10 +40,7 @@ SUPERVISOR = "sealed.application.match_outcomes.MatchOutcomeSupervisor"
 def _workers_could_start():
     """The JAR and ``java`` exist, as far as these tests know (the
     check must not make a unit test depend on a built connector)."""
-    with (
-        patch(CONNECTOR_JAR),
-        patch(WHICH, return_value="java"),
-    ):
+    with connector_jar_and_java():
         yield
 
 
@@ -513,16 +508,14 @@ class TestMatchOutcomesWorkerPrerequisites:
     the run with an error instead of restarting forever."""
 
     def test_a_missing_exclude_cards_file_exits_before_any_supervisor(self, tmp_path, capsys):
-        with patch(SUPERVISOR) as mock_sup, patch(CONNECTOR_JAR), \
-                patch(WHICH, return_value="java"):
+        with patch(SUPERVISOR) as mock_sup, connector_jar_and_java():
             rc = run_match_outcomes(_args(exclude_cards=str(tmp_path / "missing.txt")))
         assert rc == 2
         mock_sup.assert_not_called()
         assert "--exclude-cards" in capsys.readouterr().err
 
     def test_a_missing_java_exits_before_any_supervisor(self, capsys):
-        with patch(SUPERVISOR) as mock_sup, patch(CONNECTOR_JAR), \
-                patch(WHICH, return_value=None):
+        with patch(SUPERVISOR) as mock_sup, connector_jar_and_java(None):
             rc = run_match_outcomes(_args())
         assert rc == 2
         mock_sup.assert_not_called()

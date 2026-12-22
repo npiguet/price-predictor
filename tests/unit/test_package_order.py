@@ -18,10 +18,11 @@ _SRC = ROOT / "src"
 _MAY_IMPORT: dict[str, set[str]] = {
     "run_files": set(),
     "cards": set(),
-    "price_predictor": {"run_files", "cards"},
-    "sealed": {"run_files", "cards", "price_predictor"},
-    "draft": {"run_files", "cards", "price_predictor", "sealed"},
-    "effects": {"run_files", "cards", "price_predictor", "sealed"},
+    "forge_runner": {"run_files"},
+    "price_predictor": {"run_files", "cards", "forge_runner"},
+    "sealed": {"run_files", "cards", "forge_runner", "price_predictor"},
+    "draft": {"run_files", "cards", "forge_runner", "price_predictor", "sealed"},
+    "effects": {"run_files", "cards", "forge_runner", "price_predictor", "sealed"},
 }
 
 _NOT_INSTALLED = {"scripts", "tests"}

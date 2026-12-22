@@ -26,7 +26,7 @@ from effects.domain.sampling import SamplingClass
 from effects.domain.strata import DROPPED_STRATA, OUTPUT_STRATA, Stratum
 from effects.domain.text_holdout import normalize_script_text
 from effects.infrastructure.build_inputs import code_version
-from price_predictor.infrastructure.forge_classpath import project_root
+from forge_runner.jvm import project_root
 
 if TYPE_CHECKING:
     from effects.application.build_corpus_config import BuildCorpusConfig

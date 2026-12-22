@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 from typing import IO
 
-from price_predictor.infrastructure import forge_classpath, jvm_processes
+from forge_runner import jvm
 from price_predictor.infrastructure.worker_stops import graceful_popen_options
 from sealed.domain.collection_settings import CollectionCaps
 from sealed.infrastructure.forge_workers._properties import system_properties
@@ -140,8 +140,7 @@ class WorkerLaunch:
         and stderr; None discards them.
 
         The Forge classpath and the JVM command come from
-        ``price_predictor.infrastructure``'s ``forge_classpath`` and
-        ``jvm_processes``, looked up on those modules at each start (a test
+        ``forge_runner.jvm``, looked up on the package at each start (a test
         patches them there).
 
         A worker under the stop protocol (a stop file) runs in a process
@@ -156,10 +155,10 @@ class WorkerLaunch:
             FileNotFoundError: If the JAR is not found or java is not on PATH.
         """
         self._check()
-        cmd = jvm_processes.build_jvm_command(
+        cmd = jvm.build_jvm_command(
             main_class="com.pricepredictor.connector.MatchWorkerMain",
-            classpath=forge_classpath.build_forge_classpath(),
-            options=jvm_processes.JvmOptions(
+            classpath=jvm.build_forge_classpath(),
+            options=jvm.JvmOptions(
                 system_properties=system_properties(self), xmx=WORKER_XMX,
             ),
         )

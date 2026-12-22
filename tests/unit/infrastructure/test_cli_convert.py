@@ -6,13 +6,8 @@ import subprocess
 
 import pytest
 
-from price_predictor.infrastructure import (
-    cli,
-    cli_corpus,
-    converted_provenance,
-    forge_classpath,
-    jvm_processes,
-)
+from forge_runner import jvm
+from price_predictor.infrastructure import cli, cli_corpus, converted_provenance
 
 PATHS = [
     "--cards-path", "forge/cardsfolder",
@@ -31,8 +26,8 @@ def launched(monkeypatch) -> dict:
         seen.update(kwargs)
         return ["java", kwargs["main_class"], *kwargs["main_args"]]
 
-    monkeypatch.setattr(forge_classpath, "build_forge_classpath", lambda **_kw: "forge.jar")
-    monkeypatch.setattr(jvm_processes, "build_jvm_command", build)
+    monkeypatch.setattr(jvm, "build_forge_classpath", lambda **_kw: "forge.jar")
+    monkeypatch.setattr(jvm, "build_jvm_command", build)
     # Read before the JVM runs (test_cli_convert_conversion.py), through git.
     monkeypatch.setattr(converted_provenance, "scripts_checkout", lambda *_paths: (None, False))
     monkeypatch.setattr(cli_corpus, "_connector_digest", lambda: "")

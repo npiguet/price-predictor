@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
-from price_predictor.infrastructure import forge_classpath, jvm_processes
+from forge_runner import jvm
 from sealed.infrastructure.forge_workers._round_robin import outcomes_file_of
 
 #: How long a worker may go without writing an outcome before it is restarted.
@@ -42,10 +42,10 @@ def _count_outcomes(path: Path) -> int:
 
 def _worker_command(matches_file: Path, best_of: int) -> list[str]:
     """The Java command of a playtest worker."""
-    return jvm_processes.build_jvm_command(
+    return jvm.build_jvm_command(
         main_class="com.pricepredictor.connector.PlaytestWorkerMain",
-        classpath=forge_classpath.build_forge_classpath(),
-        options=jvm_processes.JvmOptions(
+        classpath=jvm.build_forge_classpath(),
+        options=jvm.JvmOptions(
             system_properties={
                 "matches.file": str(matches_file),
                 "best.of": str(best_of),
@@ -121,7 +121,7 @@ def _poll_worker(w: _ManagedWorker, best_of: int) -> None:
         w.last_progress = now
     elif now - w.last_progress >= _IDLE_TIMEOUT_S:
         print(f"Worker restarted (idle): {w.matches_file.name}")
-        jvm_processes.kill_process_tree(w.proc)
+        jvm.kill_process_tree(w.proc)
         _restart(w, best_of)
 
 

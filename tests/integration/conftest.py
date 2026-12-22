@@ -15,8 +15,7 @@ import pytest
 
 from effects.domain.records import EffectRecord
 from effects.infrastructure.shard_io import read_records
-from price_predictor.infrastructure.forge_classpath import resolve_connector_jar
-from price_predictor.infrastructure.jvm_processes import kill_process_tree
+from forge_runner.jvm import kill_process_tree, resolve_connector_jar
 from sealed.infrastructure.forge_workers import (
     WorkerLaunch,
 )

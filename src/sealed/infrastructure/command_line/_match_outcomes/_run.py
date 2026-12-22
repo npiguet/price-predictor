@@ -84,9 +84,10 @@ def _supervise_match_outcomes(
     worker cannot start, 1 when the converted tree's conversion or the
     workers' engine was refused (the reason reaches ``run.json``) or when
     matches recorded nothing, else 0."""
+    from forge_runner import jvm
     from price_predictor.domain.converted_provenance import ConversionRefused
     from price_predictor.domain.worker_status import WorkerEngineRefused
-    from price_predictor.infrastructure import forge_classpath, forge_worker_pool
+    from price_predictor.infrastructure import forge_worker_pool
     from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions
 
     output_path = outcomes_dir(args) / MATCH_OUTCOMES_FILE
@@ -110,7 +111,7 @@ def _supervise_match_outcomes(
     try:
         # Before any worker: a missing JAR, java or list file would otherwise
         # surface only inside each worker's start.
-        forge_classpath.check_worker_prerequisites(files={"--exclude-cards": exclude_cards})
+        jvm.check_worker_prerequisites(files={"--exclude-cards": exclude_cards})
         check_conversion(args, effect_records_dir)
         supervisor = MatchOutcomeSupervisor(
             worker_count=args.workers, output_path=output_path, best_of=args.best_of,

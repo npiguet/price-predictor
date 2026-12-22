@@ -285,7 +285,7 @@ def _checked_against_checkout(
     the sibling ``forge`` of the workers' working directory) is dirty; refused
     when it is at another commit than the JAR's, or its card scripts are not
     the ones ``conversion`` converted."""
-    from price_predictor.infrastructure.forge_classpath import forge_dir
+    from forge_runner.jvm import forge_dir
 
     forge = forge_dir() if forge is None else Path(forge)
     commit, dirty = forge_checkout(forge)
@@ -316,7 +316,7 @@ def workers_script_digest(forge: Path) -> str:
 
 
 def _connector_jar() -> Path:
-    from price_predictor.infrastructure.forge_classpath import resolve_connector_jar
+    from forge_runner.jvm import resolve_connector_jar
 
     try:
         return resolve_connector_jar()

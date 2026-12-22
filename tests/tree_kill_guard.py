@@ -1,7 +1,7 @@
 """No made-up PID reaches the operating system's process-tree kill.
 
-``jvm_processes.kill_process_tree`` runs ``taskkill /F /T /PID <pid>`` on
-Windows (``os.killpg`` elsewhere) through ``jvm_processes._kill_tree``, which it
+``forge_runner.jvm``'s ``kill_process_tree`` runs ``taskkill /F /T /PID <pid>`` on
+Windows (``os.killpg`` elsewhere) through ``_processes._kill_tree``, which it
 looks up at each call. A test's fake process has a made-up PID, which may be the
 PID of a real process on the machine. :func:`install` replaces ``_kill_tree``,
 so the real tree kill is out of reach however a caller came to hold
@@ -15,22 +15,25 @@ import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from price_predictor.infrastructure import forge_worker_pool, jvm_processes
+from forge_runner import jvm
+from forge_runner.jvm import _processes
+from price_predictor.infrastructure import forge_worker_pool
 
 #: The real tree kill, taken before :func:`install` replaces it.
-REAL_KILL_TREE = jvm_processes._kill_tree
+REAL_KILL_TREE = _processes._kill_tree
 
-#: The modules of ours that bind ``kill_process_tree`` as they load. Loading
+#: The modules of ours that bind ``kill_process_tree`` as they load, the package
+#: that shows it included. Loading
 #: them here, with the real kill still in place, lets a test that puts it back
 #: at the names that held it (``real_process_kill``) reach theirs too.
-BOUND_AT_LOAD = (forge_worker_pool,)
+BOUND_AT_LOAD = (jvm, forge_worker_pool)
 
 #: The real class, whatever a test puts at ``subprocess.Popen``.
 _POPEN = subprocess.Popen
 
 
 class _TreeKillGuard:
-    """What stands at ``jvm_processes._kill_tree``."""
+    """What stands at ``_processes._kill_tree``."""
 
     def __init__(self) -> None:
         self.real_children_allowed = False
@@ -52,7 +55,7 @@ _GUARD = _TreeKillGuard()
 def install() -> None:
     """Put the guard in place for the rest of the process. It is never taken
     out: a daemon thread can outlive the last test and still kill."""
-    jvm_processes._kill_tree = _GUARD
+    _processes._kill_tree = _GUARD
 
 
 @contextmanager

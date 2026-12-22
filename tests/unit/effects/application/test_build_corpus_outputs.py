@@ -20,7 +20,7 @@ from effects.domain.sampling import SamplingClass
 from effects.domain.strata import OUTPUT_STRATA
 from effects.infrastructure.corpus_store import CorpusStore
 from effects.infrastructure.shard_io import iter_shards, read_shard
-from price_predictor.infrastructure.forge_classpath import project_root
+from forge_runner.jvm import project_root
 from tests.unit.effects.application.build_corpus_support import (
     CorpusFixture,
     _write_corpus,

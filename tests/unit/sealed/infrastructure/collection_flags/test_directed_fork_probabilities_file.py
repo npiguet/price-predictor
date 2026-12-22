@@ -118,7 +118,7 @@ def test_the_supervisor_starts_from_the_file_and_is_steered_by_it(tmp_path, monk
     from types import SimpleNamespace
     from unittest.mock import MagicMock
 
-    from price_predictor.infrastructure import forge_classpath
+    from forge_runner import jvm
 
     built = {}
 
@@ -128,10 +128,10 @@ def test_the_supervisor_starts_from_the_file_and_is_steered_by_it(tmp_path, monk
         return built["supervisor"]
 
     monkeypatch.setattr(_SUPERVISOR, supervisor)
-    monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_: None)
+    monkeypatch.setattr(jvm, "check_worker_prerequisites", lambda **_: None)
     # The directed-fork check's one JVM query: the worker registers both rules.
     monkeypatch.setattr(
-        "price_predictor.infrastructure.jvm_processes.run_forge_worker",
+        "forge_runner.jvm.run_forge_worker",
         lambda *_args, **_kwargs: SimpleNamespace(
             returncode=0, stdout="\n".join(RULES), stderr="",
         ),
