@@ -15,6 +15,10 @@ REPO = Path(__file__).resolve().parents[3]
 
 _DRAFT_CARDS = ("--cards-path",)
 _GRID = ("checkpoint.pt",)
+# The embedding probes refuse in turn: their inputs, then their output, then a
+# script's own flags.
+_BATTERY_INPUTS = ("--checkpoint", "--abilities-root")
+_INPUTS_GIVEN = ("--checkpoint", "c.pt", "--abilities-root", "abilities")
 
 # (command line after the interpreter, the flags its usage error must name)
 COMMANDS = {
@@ -49,11 +53,17 @@ COMMANDS = {
         ["scripts/analyze_keyword_combat_avoidance.py", "records"],
         ("--cards-folder", "--tokenscripts", "--altered-card-scripts")),
     "effect_embedding_probes/build_texts": (
-        ["scripts/effect_embedding_probes/build_texts.py"],
-        ("--checkpoint", "--abilities-root", "--reports-dir", "--altered-card-scripts")),
+        ["scripts/effect_embedding_probes/build_texts.py"], _BATTERY_INPUTS),
+    "effect_embedding_probes/build_texts, its inputs given": (
+        ["scripts/effect_embedding_probes/build_texts.py", *_INPUTS_GIVEN], ("--reports-dir",)),
+    "effect_embedding_probes/build_texts, its reports too": (
+        ["scripts/effect_embedding_probes/build_texts.py", *_INPUTS_GIVEN, "--reports-dir", "r"],
+        ("--altered-card-scripts",)),
     "effect_embedding_probes/effect_profiles": (
-        ["scripts/effect_embedding_probes/effect_profiles.py"],
-        ("--checkpoint", "--abilities-root", "--reports-dir")),
+        ["scripts/effect_embedding_probes/effect_profiles.py"], _BATTERY_INPUTS),
+    "effect_embedding_probes/effect_profiles, its inputs given": (
+        ["scripts/effect_embedding_probes/effect_profiles.py", *_INPUTS_GIVEN],
+        ("--reports-dir",)),
     "effect_knowledge_probes/run": (
         ["scripts/effect_knowledge_probes/run.py"], ("--reports-dir",)),
     "effect_knowledge_probes/combat_grid": (
@@ -64,11 +74,6 @@ COMMANDS = {
         ["scripts/effect_knowledge_probes/evasion_grid.py", *_GRID], ("--probe-set-dir",)),
     "effect_knowledge_probes/ladder_check": (
         ["scripts/effect_knowledge_probes/ladder_check.py", *_GRID], ("--probe-set-dir",)),
-}
-
-# Flags the battery's shared parser refuses first, before a script's own flags are read.
-REFUSED_FIRST = {
-    "effect_embedding_probes/build_texts": ("--checkpoint", "--abilities-root", "--reports-dir"),
 }
 
 # Under ``output/`` or ``models/``, over line wraps
@@ -97,8 +102,10 @@ def test_started_without_its_path_flags_the_command_refuses_naming_them(name, en
     _command, flags = COMMANDS[name]
     result = ended[name, ""]
     assert result.code == 2, result.stderr[-600:]
-    for flag in REFUSED_FIRST.get(name, flags):
-        assert flag in result.stderr, f"{flag} not named in: {result.stderr[-600:]}"
+    # After the usage, which names every flag, the optional ones included.
+    _usage, _, error = result.stderr.rpartition(" error: ")
+    for flag in flags:
+        assert flag in error, f"{flag} not named in: {result.stderr[-600:]}"
 
 
 @pytest.mark.parametrize("name", COMMANDS)
