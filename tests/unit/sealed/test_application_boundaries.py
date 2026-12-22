@@ -26,6 +26,7 @@ _INTERFACES: dict[str, set[str]] = {
     "deck_building": {"Builder", "format_decks_for_display", "generate_decks", "score_decks"},
     "encode_cards": {"encode_cards"},
     "match_outcomes": {"MatchOutcomeSupervisor", "MatchRunOptions"},
+    "playtest_scorer": {"ScorerPlaytestConfig", "run_scorer_playtest"},
 }
 
 #: The entries that load no torch: a script that only reads labels imports one alone.

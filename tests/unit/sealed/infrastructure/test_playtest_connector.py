@@ -1,5 +1,5 @@
 """Unit tests for the playtest connector: pool generation, the forge-best deck
-builder and the playtest workers' commands."""
+builder and the round robin."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from sealed.infrastructure.forge_workers import PlaytestConnector
+from tests.unit.fake_process import FakeProcess
 
 #: Where the connector's one-shot workers are run.
 RUN_FORGE_WORKER = "price_predictor.infrastructure.jvm_processes.run_forge_worker"
@@ -24,33 +25,83 @@ def stub_classpath():
         yield
 
 
-def _launched(tmp_path: Path, **launch_options) -> tuple[list[str], list[Path]]:
-    """The command one playtest worker over ``matches-0.txt`` starts with, and
-    the outcome files ``launch_workers`` returns; the worker exits at once."""
-    matches = tmp_path / "matches-0.txt"
-    with patch("subprocess.Popen") as popen:
-        popen.return_value.poll.return_value = 0
-        outcome_files = PlaytestConnector().launch_workers([matches], **launch_options)
-    return popen.call_args[0][0], outcome_files
+_TWO_DECKS_A_SIDE = ([["a0", "x"], ["a1"]], [["b0"], ["b1"]])
 
 
-class TestWorkerCommandConstruction:
-    def test_builds_java_command(self, tmp_path, stub_classpath):
-        cmd, _ = _launched(tmp_path)
-        assert cmd[0] == "java"
-        assert any("matches-0.txt" in str(arg) for arg in cmd)
+@pytest.fixture
+def workers(monkeypatch, stub_classpath) -> list[list[str]]:
+    """The command of each worker started. A worker appends the outcome its
+    matches file asks for: ``2;1`` to A deck a0, ``0;2`` to any other."""
+    commands: list[list[str]] = []
 
-    def test_correct_main_class(self, tmp_path, stub_classpath):
-        cmd, _ = _launched(tmp_path)
-        assert "com.pricepredictor.connector.PlaytestWorkerMain" in cmd
+    def start(command, **_kwargs):
+        commands.append(command)
+        (matches,) = [
+            Path(arg.partition("=")[2]) for arg in command if arg.startswith("-Dmatches.file=")]
+        outcomes = Path(f"{matches}-outcomes.txt")
+        done = len(outcomes.read_text().splitlines()) if outcomes.exists() else 0
+        rows = [row for row in matches.read_text().splitlines() if row][done:]
+        if rows:
+            with outcomes.open("a") as out:
+                out.writelines("2;1\n" if row.startswith("a0") else "0;2\n" for row in rows)
+        return FakeProcess()
 
-    def test_best_of_included_in_command(self, tmp_path, stub_classpath):
-        cmd, _ = _launched(tmp_path, best_of=5)
-        assert "-Dbest.of=5" in cmd
+    monkeypatch.setattr("subprocess.Popen", start)
+    return commands
 
-    def test_default_best_of_is_three(self, tmp_path, stub_classpath):
-        cmd, _ = _launched(tmp_path)
-        assert "-Dbest.of=3" in cmd
+
+def _wins(grid) -> list[list[tuple[int, int]]]:
+    return [[(outcome.wins_a, outcome.wins_b) for outcome in row] for row in grid]
+
+
+class TestRoundRobin:
+    def test_the_matches_are_shared_out_in_row_major_order(self, tmp_path):
+        PlaytestConnector().lay_out_round_robin(tmp_path, _TWO_DECKS_A_SIDE, 3)
+        assert {path.name: path.read_text() for path in tmp_path.iterdir()} == {
+            "playtest-matches-0.txt": "a0|x;b0\na0|x;b1\n",
+            "playtest-matches-1.txt": "a1;b0\n",
+            "playtest-matches-2.txt": "a1;b1\n",
+        }
+
+    @pytest.mark.parametrize("shares", [1, 3, 12])
+    def test_each_outcome_is_credited_to_the_decks_that_played(self, tmp_path, workers, shares):
+        """With more workers than matches, some have none and leave no outcomes
+        file; past ten, the files' names no longer sort in their order."""
+        connector = PlaytestConnector()
+        connector.lay_out_round_robin(tmp_path, _TWO_DECKS_A_SIDE, shares)
+        grid = connector.play_round_robin(tmp_path, 3)
+        assert _wins(grid) == [[(2, 1), (2, 1)], [(0, 2), (0, 2)]]
+        assert len(workers) == shares
+
+    def test_a_resumed_round_robin_keeps_the_outcomes_it_has(self, tmp_path, workers, capsys):
+        connector = PlaytestConnector()
+        connector.lay_out_round_robin(tmp_path, _TWO_DECKS_A_SIDE, 2)
+        (tmp_path / "playtest-matches-0.txt-outcomes.txt").write_text("1;2\n")
+        grid = connector.play_round_robin(tmp_path, 3, resume=True)
+        assert _wins(grid) == [[(1, 2), (2, 1)], [(0, 2), (0, 2)]]
+        assert capsys.readouterr().out.splitlines()[:2] == [
+            f"Resuming from {tmp_path}: 2 worker shard(s), 2x2 round-robin (4 matches total)",
+            "Launching 2 workers (best-of-3)...",
+        ]
+
+    def test_a_worker_is_told_its_matches_file_and_the_best_of(self, tmp_path, workers):
+        connector = PlaytestConnector()
+        connector.lay_out_round_robin(tmp_path, _TWO_DECKS_A_SIDE, 1)
+        connector.play_round_robin(tmp_path, 5)
+        (command,) = workers
+        assert command[0] == "java"
+        assert command[-1] == "com.pricepredictor.connector.PlaytestWorkerMain"
+        assert f"-Dmatches.file={tmp_path / 'playtest-matches-0.txt'}" in command
+        assert "-Dbest.of=5" in command
+
+    def test_a_directory_without_matches_is_refused(self, tmp_path):
+        with pytest.raises(RuntimeError, match=r"--resume: no playtest-matches-\*\.txt files in"):
+            PlaytestConnector().play_round_robin(tmp_path, 3, resume=True)
+
+    def test_part_of_a_round_robin_is_refused(self, tmp_path):
+        (tmp_path / "playtest-matches-0.txt").write_text("a;b\na;c\na;d\n")
+        with pytest.raises(RuntimeError, match="total 3 rows, which is not a perfect square"):
+            PlaytestConnector().play_round_robin(tmp_path, 3, resume=True)
 
 
 class TestDeckBuilderCommand:
@@ -69,14 +120,6 @@ class TestDeckBuilderCommand:
         assert mock.call_args[0][0] == (
             "com.pricepredictor.connector.DeckBuilderMain"
         )
-
-
-class TestOutcomeFilePath:
-    def test_each_worker_writes_its_outcomes_beside_its_matches(
-        self, tmp_path, stub_classpath,
-    ):
-        _, outcome_files = _launched(tmp_path)
-        assert outcome_files == [tmp_path / "matches-0.txt-outcomes.txt"]
 
 
 class TestBuildForgeDecks:

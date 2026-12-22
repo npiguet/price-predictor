@@ -1,21 +1,25 @@
-"""PlaytestConnector: the Java processes of a scorer playtest, and the pool
-generator that opens its pools."""
+"""PlaytestConnector: the pools, the forge-best decks and the round robin of a
+scorer playtest, each made by Java workers."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from price_predictor.infrastructure import jvm_processes
-from sealed.infrastructure.forge_workers._playtest_workers import (
-    outcome_file_path,
-    poll_until_done,
-    spawn_workers,
+from sealed.domain.playtest_results import PlaytestOutcome
+from sealed.infrastructure.forge_workers._playtest_workers import run_workers
+from sealed.infrastructure.forge_workers._round_robin import (
+    decks_per_side,
+    find_matches_files,
+    read_outcomes,
+    write_matches,
 )
 
 
 class PlaytestConnector:
     """Runs the forge-connector's one-shot workers (pool generation, the
-    forge-best deck builder) and a playtest's match workers.
+    forge-best deck builder) and a playtest's round robin, whose whole state is
+    the files of its work directory.
 
     ``exclude_cards`` is an optional newline-delimited file of card names no
     generated booster may contain. A plain file rather than a computed rule,
@@ -110,42 +114,36 @@ class PlaytestConnector:
             )
         return decks
 
-    def launch_workers(
-        self,
-        split_files: list[Path],
-        best_of: int = 3,
-        idle_timeout_s: float = 300.0,
-        poll_interval_s: float = 10.0,
-    ) -> list[Path]:
-        """Launch Java workers in parallel and wait for completion.
+    def lay_out_round_robin(
+        self, work_dir: Path, decks: tuple[list[list[str]], list[list[str]]], workers: int,
+    ) -> None:
+        """Write to ``work_dir`` the matches of every A deck against every B
+        deck (``decks`` is the two sides), shared out over ``workers`` workers."""
+        write_matches(work_dir, decks, workers)
 
-        Watchdog: each worker is polled every ``poll_interval_s`` seconds.
-        If a worker has not appended a new outcome line for ``idle_timeout_s``
-        seconds, or if it exits with a non-zero code before finishing all
-        matches, it is killed and restarted on the same matches file.
-        ``PlaytestMatchPlayer`` skips already-completed matches based on
-        the outcomes file line count, so a restart resumes where the
-        previous attempt left off.
+    def play_round_robin(
+        self, work_dir: Path, best_of: int, *, resume: bool = False,
+    ) -> list[list[PlaytestOutcome]]:
+        """Play the round robin laid out in ``work_dir``, one worker per share.
 
-        Returns outcome file paths in the same order as ``split_files``.
+        Matches already played there are not played again, by a worker that
+        stalled or failed and was restarted or by a run that is resumed;
+        ``resume`` only says so to the reader of the log.
+
+        Returns ``outcome[a][b]``, that of A deck ``a`` against B deck ``b``.
+
+        Raises:
+            RuntimeError: If ``work_dir`` holds no round robin, or part of one.
         """
-        outcome_files = [outcome_file_path(f) for f in split_files]
-
-        workers = spawn_workers(
-            split_files, outcome_files, best_of=best_of,
-        )
-        try:
-            poll_until_done(
-                workers,
-                best_of=best_of,
-                idle_timeout_s=idle_timeout_s,
-                poll_interval_s=poll_interval_s,
+        matches_files = find_matches_files(work_dir)
+        if not matches_files:
+            raise RuntimeError(f"--resume: no playtest-matches-*.txt files in {work_dir}")
+        n = decks_per_side(matches_files)
+        if resume:
+            print(
+                f"Resuming from {work_dir}: {len(matches_files)} worker shard(s),"
+                f" {n}x{n} round-robin ({n * n} matches total)"
             )
-        finally:
-            for w in workers:
-                try:
-                    w.log_file.close()
-                except Exception:
-                    pass
-
-        return outcome_files
+        print(f"Launching {len(matches_files)} workers (best-of-{best_of})...")
+        run_workers(matches_files, best_of)
+        return read_outcomes(matches_files, n)

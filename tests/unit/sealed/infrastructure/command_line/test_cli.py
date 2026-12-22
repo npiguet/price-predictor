@@ -238,11 +238,11 @@ class TestPlaytestScorerBestOf:
             cards_path="cards", pools=1, workers=1, set_code=None,
         )
         with patch(
-            "sealed.application.playtest_scorer.ScorerPlaytestUseCase"
-        ) as mock_use_case:
+            "sealed.application.playtest_scorer.run_scorer_playtest"
+        ) as run:
             rc = run_playtest_scorer(args)
         assert rc == 2
-        mock_use_case.assert_not_called()
+        run.assert_not_called()
         assert "positive odd integer" in capsys.readouterr().err
 
 

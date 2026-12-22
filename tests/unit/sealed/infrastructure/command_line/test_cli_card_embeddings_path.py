@@ -18,18 +18,9 @@ from sealed.infrastructure.command_line._main import RUN_MANIFESTS
 _CARDS = "output/sealed/gen1/converted/cardsfolder"
 _CACHE = "output/sealed/gen1/cache/2026-11-15-encoder"
 
-#: Each reader: its argv (without the flag) and the use case run.
-_READERS = {
-    "playtest-scorer": (
-        ["playtest-scorer", "--checkpoint", "s.pt", "--cards-path", _CARDS],
-        "sealed.application.playtest_scorer.ScorerPlaytestUseCase",
-    ),
-    "train-scorer": (
-        ["train-scorer", "--cards-path", _CARDS, "--outcomes-path", "o.txt",
-         "--checkpoint-dir", "run"],
-        "sealed.application.train_scorer.TrainScorerUseCase",
-    ),
-}
+_TRAIN_SCORER = ["train-scorer", "--cards-path", _CARDS, "--outcomes-path", "o.txt",
+                 "--checkpoint-dir", "run"]
+_TRAIN_SCORER_USE_CASE = "sealed.application.train_scorer.TrainScorerUseCase"
 
 
 def _config_of(monkeypatch, argv, use_case):
@@ -43,18 +34,23 @@ def _config_of(monkeypatch, argv, use_case):
     return seen[0]
 
 
-@pytest.mark.parametrize("command", sorted(_READERS))
-def test_a_reader_looks_for_the_embeddings_where_the_flag_says(monkeypatch, command):
-    argv, use_case = _READERS[command]
-    config = _config_of(monkeypatch, [*argv, "--card-embeddings-path", _CACHE], use_case)
-    assert config.card_embeddings_path == Path(_CACHE)
+@pytest.mark.parametrize("extra", [[], ["--card-embeddings-path", _CACHE]])
+def test_train_scorer_reads_the_embeddings_where_the_flag_says(monkeypatch, extra):
+    config = _config_of(monkeypatch, [*_TRAIN_SCORER, *extra], _TRAIN_SCORER_USE_CASE)
     assert config.cards_path == Path(_CARDS)
+    assert config.card_embeddings_path == (Path(_CACHE) if extra else None)
 
 
-@pytest.mark.parametrize("command", sorted(_READERS))
-def test_unset_a_reader_looks_beside_the_cards(monkeypatch, command):
-    argv, use_case = _READERS[command]
-    assert _config_of(monkeypatch, argv, use_case).card_embeddings_path is None
+@pytest.mark.parametrize("extra", [[], ["--card-embeddings-path", _CACHE]])
+def test_the_playtest_reads_the_embeddings_where_the_flag_says(monkeypatch, extra):
+    seen = []
+    monkeypatch.setattr("sealed.application.playtest_scorer.run_scorer_playtest", seen.append)
+    args = build_parser().parse_args(
+        ["playtest-scorer", "--checkpoint", "s.pt", "--cards-path", _CARDS, *extra])
+    assert args.func(args) == 0
+    (config,) = seen
+    assert config.cards.cards_dir == Path(_CARDS)
+    assert config.cards.embeddings_dir == Path(_CACHE if extra else _CARDS)
 
 
 #: The commands that build decks: argv, and the builder each makes.

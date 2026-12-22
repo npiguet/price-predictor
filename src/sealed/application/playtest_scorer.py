@@ -1,10 +1,12 @@
-"""Scorer playtest use case: from each fresh sealed pool, deck search with the
-scorer builds one deck and forge-best another, and every scorer deck plays
-every forge-best deck."""
+"""The scorer playtest: the scorer's decks against the forge-best decks of fresh
+pools, every deck of one side against every deck of the other.
+
+Hides the order of the steps, how the two sides stay paired pool by pool, and
+the decks files and report a playtest leaves.
+"""
 
 from __future__ import annotations
 
-import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,131 +14,84 @@ from pathlib import Path
 import torch
 
 from sealed.application.deck_building import Builder, format_decks_for_display, score_decks
-from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.domain.playtest_results import PlaytestResults, aggregate_results
-from sealed.domain.round_robin_scheduling import row_major_pairings, split_evenly
 from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import load_scorer
 from sealed.infrastructure.corpus_files import read_pools
 from sealed.infrastructure.forge_workers import PlaytestConnector
 
+__all__ = ["ScorerPlaytestConfig", "run_scorer_playtest"]
+
 
 @dataclass
 class ScorerPlaytestConfig:
     checkpoint: Path
-    cards_path: Path
+    cards: ConvertedCards
     pools: int = 12
     best_of: int = 3
     workers: int = 4
     work_dir: Path | None = None
     set_code: str | None = None
     resume: bool = False
-    #: The ``.npz`` embeddings' tree, laid out like ``cards_path``; None
-    #: reads them beside the cards.
-    card_embeddings_path: Path | None = None
 
 
-class ScorerPlaytestUseCase:
-    """Scorer playtest: build N scorer decks (A) and N forge-best decks (B), play N² matches."""
+def run_scorer_playtest(config: ScorerPlaytestConfig) -> PlaytestResults:
+    """Build a scorer deck (A) and a forge-best deck (B) from each of N pools,
+    play the N² matches and print the results. ``config.resume`` goes on with
+    the matches already laid out in ``config.work_dir``."""
+    work_dir = config.work_dir or Path(tempfile.mkdtemp(prefix="playtest_"))
+    work_dir.mkdir(parents=True, exist_ok=True)
+    connector = PlaytestConnector()
 
-    def execute(self, config: ScorerPlaytestConfig) -> PlaytestResults:
-        work_dir = self._prepare_work_dir(config.work_dir)
-        playtest_connector = PlaytestConnector()
+    if not config.resume:
+        decks = _build_both_sides(config, work_dir, connector)
+        n = len(decks[0])
+        print(f"Writing {n}² = {n * n} round-robin match pairings...")
+        connector.lay_out_round_robin(work_dir, decks, config.workers)
 
-        if config.resume:
-            worker_files = _discover_worker_files(work_dir)
-            if not worker_files:
-                raise RuntimeError(
-                    f"--resume: no playtest-matches-*.txt files in {work_dir}"
-                )
-            n = _infer_n_pools(worker_files)
-            print(
-                f"Resuming from {work_dir}: {len(worker_files)} worker shard(s),"
-                f" {n}x{n} round-robin ({n * n} matches total)"
-            )
-        else:
-            model = self._load_model(config.checkpoint)
-            locator = ConvertedCards(
-                config.cards_path, card_embeddings_path=config.card_embeddings_path,
-            )
-
-            pools = self._generate_pools(config.pools, work_dir, config.set_code)
-
-            deck_pairs = build_deck_pairs(
-                Builder.searching(model, locator), pools, playtest_connector,
-            )
-            self._dump_decks(work_dir, model, deck_pairs, locator)
-            a_decks, b_decks = deck_pairs
-
-            n = len(a_decks)
-            print(f"Writing {n}² = {n * n} round-robin match pairings...")
-            worker_files = write_round_robin_matches(
-                a_decks, b_decks, config.workers, work_dir,
-            )
-
-        print(f"Launching {len(worker_files)} workers (best-of-{config.best_of})...")
-        outcome_files = playtest_connector.launch_workers(
-            worker_files, best_of=config.best_of,
-        )
-
-        result = aggregate_results(outcome_files, n_pools=n)
-        print(result.format_report())
-        return result
-
-    def _load_model(self, checkpoint_path: Path) -> DeckScorer:
-        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        model = load_scorer(checkpoint_path, device)
-        print(f"Scorer model on device: {device}")
-        return model
-
-    def _prepare_work_dir(self, work_dir: Path | None) -> Path:
-        if work_dir:
-            path = Path(work_dir)
-        else:
-            path = Path(tempfile.mkdtemp(prefix="playtest_"))
-        path.mkdir(parents=True, exist_ok=True)
-        return path
-
-    def _generate_pools(
-        self, n_pools: int, work_dir: Path, set_code: str | None,
-    ) -> list[list[str]]:
-        """Open ``n_pools`` pools of ``set_code``, or of one sealed-legal set
-        the Java worker draws when None, and name the set they came from."""
-        pools_path = work_dir / "pools"
-        print(f"Generating pools from set: {set_code or 'one random sealed-legal set'}")
-        PlaytestConnector().generate_pools(
-            set_code, n_pools, pools_path, one_random_set=set_code is None,
-        )
-        pools = read_pools(pools_path / "pools.txt")
-        print(f"Pools opened from set: {', '.join(sorted({pool.set_code for pool in pools}))}")
-        return [pool.cards for pool in pools]
-
-    def _dump_decks(
-        self,
-        work_dir: Path,
-        model: DeckScorer,
-        deck_pairs: tuple[list[list[str]], list[list[str]]],
-        locator: ConvertedCards,
-    ) -> None:
-        """Write the scorer decks (A) and the forge-best decks (B), each deck
-        with its score, beside the matches."""
-        a_decks, b_decks = deck_pairs
-        a_scores = score_decks(model, a_decks, locator)
-        b_scores = score_decks(model, b_decks, locator)
-        for name, decks, scores in (
-            ("decks-scorer.txt", a_decks, a_scores),
-            ("decks-forge-best.txt", b_decks, b_scores),
-        ):
-            (work_dir / name).write_text(
-                format_decks_for_display(decks, locator, scores), encoding="utf-8",
-            )
+    result = aggregate_results(
+        connector.play_round_robin(work_dir, config.best_of, resume=config.resume))
+    print(result.format_report())
+    return result
 
 
-def build_deck_pairs(
-    builder: Builder,
-    pools: list[list[str]],
-    playtest_connector: PlaytestConnector,
+def _build_both_sides(
+    config: ScorerPlaytestConfig, work_dir: Path, connector: PlaytestConnector,
+) -> tuple[list[list[str]], list[list[str]]]:
+    """The scorer decks (A) and the forge-best decks (B) of fresh pools, each
+    side also written to ``work_dir`` with its scores."""
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    scorer = load_scorer(config.checkpoint, device)
+    print(f"Scorer model on device: {device}")
+
+    pools = _open_pools(config, work_dir, connector)
+    decks = _build_deck_pairs(Builder.searching(scorer, config.cards), pools, connector)
+    for name, side in zip(("decks-scorer.txt", "decks-forge-best.txt"), decks):
+        scores = score_decks(scorer, side, config.cards)
+        (work_dir / name).write_text(
+            format_decks_for_display(side, config.cards, scores), encoding="utf-8")
+    return decks
+
+
+def _open_pools(
+    config: ScorerPlaytestConfig, work_dir: Path, connector: PlaytestConnector,
+) -> list[list[str]]:
+    """Open the pools from the set asked for, or from one sealed-legal set the
+    Java worker draws when None, and name the set they came from."""
+    set_code = config.set_code
+    pools_path = work_dir / "pools"
+    print(f"Generating pools from set: {set_code or 'one random sealed-legal set'}")
+    connector.generate_pools(
+        set_code, config.pools, pools_path, one_random_set=set_code is None,
+    )
+    pools = read_pools(pools_path / "pools.txt")
+    print(f"Pools opened from set: {', '.join(sorted({pool.set_code for pool in pools}))}")
+    return [pool.cards for pool in pools]
+
+
+def _build_deck_pairs(
+    builder: Builder, pools: list[list[str]], connector: PlaytestConnector,
 ) -> tuple[list[list[str]], list[list[str]]]:
     """Build a scorer deck (A) and a forge-best deck (B) for every usable pool.
 
@@ -156,53 +111,4 @@ def build_deck_pairs(
     a_decks = [deck for deck in map(builder.build, usable) if deck is not None]
 
     print(f"Building {len(usable)} forge-best decks (B)...")
-    b_decks = playtest_connector.build_forge_best_decks(usable)
-    return a_decks, b_decks
-
-
-def write_round_robin_matches(
-    a_decks: list[list[str]],
-    b_decks: list[list[str]],
-    n_workers: int,
-    work_dir: Path,
-) -> list[Path]:
-    """Write N² match lines split into per-worker files (row-major A-vs-B order)."""
-    lines = [
-        "|".join(a) + ";" + "|".join(b)
-        for a, b in row_major_pairings(a_decks, b_decks)
-    ]
-    worker_files: list[Path] = []
-    for i, chunk in enumerate(split_evenly(lines, n_workers)):
-        worker_file = work_dir / f"playtest-matches-{i}.txt"
-        worker_file.write_text("\n".join(chunk) + "\n", encoding="utf-8")
-        worker_files.append(worker_file)
-    return worker_files
-
-
-_WORKER_FILE_RE = re.compile(r"^playtest-matches-(\d+)\.txt$")
-
-
-def _discover_worker_files(work_dir: Path) -> list[Path]:
-    """Return `playtest-matches-*.txt` shards in numeric order."""
-    matched: list[tuple[int, Path]] = []
-    for path in work_dir.iterdir():
-        m = _WORKER_FILE_RE.match(path.name)
-        if m and path.is_file():
-            matched.append((int(m.group(1)), path))
-    matched.sort()
-    return [p for _, p in matched]
-
-
-def _infer_n_pools(worker_files: list[Path]) -> int:
-    """Infer the pool count N from the total match-line count (N² rows)."""
-    total = 0
-    for f in worker_files:
-        with f.open("r", encoding="utf-8") as fh:
-            total += sum(1 for line in fh if line.strip())
-    n = int(round(total ** 0.5))
-    if n * n != total:
-        raise RuntimeError(
-            f"--resume: match files total {total} rows, which is not a perfect"
-            f" square (cannot infer the pool count)"
-        )
-    return n
+    return a_decks, connector.build_forge_best_decks(usable)

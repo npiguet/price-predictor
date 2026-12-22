@@ -11,7 +11,7 @@ from sealed.application.playtest_scorer import ScorerPlaytestConfig
 from sealed.infrastructure.command_line._paths import (
     _add_card_embeddings_path,
     _add_cards_path,
-    _card_embeddings_path,
+    converted_cards,
 )
 
 
@@ -68,7 +68,7 @@ def _build_playtest_scorer_parser(subparsers) -> None:
 
 def run_playtest_scorer(args: argparse.Namespace) -> int:
     """Execute the playtest-scorer command."""
-    from sealed.application.playtest_scorer import ScorerPlaytestUseCase
+    from sealed.application.playtest_scorer import run_scorer_playtest
 
     if args.resume and not args.work_dir:
         print("Error: --resume requires --work-dir", file=sys.stderr)
@@ -84,8 +84,7 @@ def run_playtest_scorer(args: argparse.Namespace) -> int:
 
     config = ScorerPlaytestConfig(
         checkpoint=Path(args.checkpoint),
-        cards_path=Path(args.cards_path),
-        card_embeddings_path=_card_embeddings_path(args),
+        cards=converted_cards(args),
         pools=args.pools,
         best_of=args.best_of,
         workers=args.workers,
@@ -95,11 +94,7 @@ def run_playtest_scorer(args: argparse.Namespace) -> int:
     )
 
     try:
-        use_case = ScorerPlaytestUseCase()
-        use_case.execute(config)
-    except FileNotFoundError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 2
+        run_scorer_playtest(config)
     except Exception as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

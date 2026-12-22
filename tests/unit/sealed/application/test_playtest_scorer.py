@@ -1,168 +1,103 @@
-"""Unit tests for the scorer playtest: its deck pairs, its round-robin match
-files, its pools and the checkpoint it loads."""
+"""The scorer playtest from its config to its results, the Java workers faked."""
 
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
 
-import numpy as np
 import pytest
 
 from price_predictor.domain.entities import TransformerConfig
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
-from sealed.application.deck_building import Builder
-from sealed.application.playtest_scorer import (
-    ScorerPlaytestUseCase,
-    build_deck_pairs,
-    write_round_robin_matches,
-)
-from sealed.domain.deck_scorer import DeckScorer
-from tests.unit.sealed.checkpoint_files import (
-    TINY_SCORER,
-    save_scorer_checkpoint,
-    tiny_scorer,
-)
+from sealed.application.playtest_scorer import ScorerPlaytestConfig, run_scorer_playtest
+from tests.unit.fake_process import FakeProcess
+from tests.unit.sealed.application.deck_building.card_trees import card_tree, pool_of
+from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint, tiny_scorer
+
+#: The middle pool has only 10 cards with an embedding, short of the 23 a deck takes.
+_POOLS = [pool_of("p"), pool_of("q"), pool_of("r")]
+_EMBEDDED = [*_POOLS[0], *_POOLS[1][:10], *_POOLS[2]]
 
 
-class TestWriteRoundRobinMatches:
-    @staticmethod
-    def _written(decks: tuple[list[list[str]], list[list[str]]], workers: int, work_dir: Path):
-        """The match lines of each worker's file, for the A- and the B-``decks``."""
-        files = write_round_robin_matches(*decks, n_workers=workers, work_dir=work_dir)
-        return [
-            [line for line in file.read_text(encoding="utf-8").splitlines() if line.strip()]
-            for file in files
-        ]
+class _FakeForge:
+    """The Java workers: pools from ``_POOLS``, a forge-best deck of its pool's
+    first card, and a scorer deck that wins only against its own pool's."""
 
-    @staticmethod
-    def _three_decks(side: str) -> list[list[str]]:
-        return [[f"{side}{deck}_card_{i}" for i in range(5)] for deck in range(3)]
+    def __init__(self) -> None:
+        self.pool_args: list[str] = []
 
-    def test_generates_n_squared_lines(self, tmp_path):
-        """3 A-decks × 3 B-decks = 9 total match lines."""
-        decks = self._three_decks("a"), self._three_decks("b")
-        (lines,) = self._written(decks, 1, tmp_path)
-        assert len(lines) == 9
-
-    def test_row_major_order(self, tmp_path):
-        """First line is A0 vs B0, second is A0 vs B1."""
-        decks = [["a0"], ["a1"]], [["b0"], ["b1"]]
-        assert self._written(decks, 1, tmp_path) == [["a0;b0", "a0;b1", "a1;b0", "a1;b1"]]
-
-    def test_splits_into_per_worker_files(self, tmp_path):
-        """9 matches across 2 workers are split ~evenly."""
-        decks = self._three_decks("a"), self._three_decks("b")
-        assert [len(lines) for lines in self._written(decks, 2, tmp_path)] == [5, 4]
-
-
-class _EmbeddedCardsLocator:
-    """A locator holding an embedding for the named cards only, and no card
-    text (the manabase then splits the basics over the five colors)."""
-
-    def __init__(self, embedded: set[str]):
-        self._embeddings = {
-            name: np.random.randn(TINY_SCORER.d_model).astype(np.float32) for name in embedded
-        }
-
-    def embedding(self, name: str):
-        emb = self._embeddings.get(name)
-        return None if emb is None else emb.copy()
-
-    def text(self, name: str):
-        return None
-
-
-class _PoolEchoConnector:
-    """A forge-best builder whose deck for a pool is that pool's first card."""
-
-    def __init__(self):
-        self.pools_sent: list[list[str]] = []
-
-    def build_forge_best_decks(self, pools):
-        self.pools_sent = pools
-        return [[pool[0]] for pool in pools]
-
-
-def _pool_of(card: str) -> str:
-    return card.split("_")[0]
-
-
-class TestBuildDeckPairs:
-    def test_short_pool_between_good_pools_is_skipped_for_both_sides(self):
-        """Pool p1 has only 10 embedded cards, short of the 23 a scorer deck
-        needs: neither side builds a deck for it, and the decks of p0 and p2
-        stay paired, each A-deck with the B-deck of its own pool."""
-        pools = [[f"p{p}_card_{i}" for i in range(30)] for p in range(3)]
-        embedded = {
-            name for p, pool in enumerate(pools)
-            for name in (pool[:10] if p == 1 else pool)
-        }
-        connector = _PoolEchoConnector()
-
-        a_decks, b_decks = build_deck_pairs(
-            Builder.searching(tiny_scorer().eval(), _EmbeddedCardsLocator(embedded)),
-            pools, connector,
-        )
-
-        assert connector.pools_sent == [pools[0], pools[2]]
-        assert len(a_decks) == len(b_decks) == 2
-        for a_deck, b_deck, pool_id in zip(a_decks, b_decks, ["p0", "p2"]):
-            nonlands = {_pool_of(c) for c in a_deck if c.startswith("p")}
-            assert nonlands == {pool_id}
-            assert _pool_of(b_deck[0]) == pool_id
-
-
-class TestGeneratePools:
-    """The Java pool worker draws the set; the playtest reads its pools back."""
+    def run(self, main_class, *, main_args=(), input_text="", run=None):
+        if main_class.endswith("PoolMain"):
+            self.pool_args = main_args
+            pools_path = Path(main_args[main_args.index("--pools-path") + 1])
+            (pools_path / "pools.txt").write_text(
+                "".join(f"MKM;{'|'.join(pool)}\n" for pool in _POOLS), encoding="utf-8")
+        decks = "".join(line.split("|")[0] + "\n" for line in input_text.splitlines())
+        return SimpleNamespace(returncode=0, stdout=decks, stderr="")
 
     @staticmethod
-    def _fake_generate(set_code, n_pools, pools_path, *, one_random_set):
-        drawn = set_code or "MKM"
-        pools_path.mkdir()
-        (pools_path / "pools.txt").write_text(
-            "".join(f"{drawn};a{i}|b{i}\n" for i in range(n_pools)), encoding="utf-8",
-        )
-        return 0
-
-    @pytest.fixture
-    def generate(self):
-        with patch(
-            "sealed.application.playtest_scorer.PlaytestConnector.generate_pools",
-            side_effect=self._fake_generate,
-        ) as generate:
-            yield generate
-
-    def test_no_set_asks_the_worker_for_one_random_set(self, tmp_path, generate):
-        pools = ScorerPlaytestUseCase()._generate_pools(2, tmp_path, None)
-        generate.assert_called_once_with(
-            None, 2, tmp_path / "pools", one_random_set=True,
-        )
-        assert pools == [["a0", "b0"], ["a1", "b1"]]
-
-    def test_a_named_set_reaches_the_worker_as_given(self, tmp_path, generate):
-        ScorerPlaytestUseCase()._generate_pools(1, tmp_path, "RVR")
-        generate.assert_called_once_with(
-            "RVR", 1, tmp_path / "pools", one_random_set=False,
-        )
+    def start(command, **_kwargs):
+        (matches,) = [
+            arg.partition("=")[2] for arg in command if arg.startswith("-Dmatches.file=")]
+        rows = [row.split(";") for row in Path(matches).read_text(encoding="utf-8").splitlines()]
+        Path(f"{matches}-outcomes.txt").write_text(
+            "".join("2;0\n" if a[0] == b[0] else "0;2\n" for a, b in rows), encoding="utf-8")
+        return FakeProcess()
 
 
-class TestPlaytestScorerToleratesPhaseBCheckpoints:
-    """The playtest-scorer loader ignores Phase B-only keys
-    (`encoder_state_dict`, `encoder_config`, `training_config`) so the same code
-    path scores Phase A and Phase B checkpoints identically (SC-003)."""
+@pytest.fixture
+def forge(monkeypatch) -> _FakeForge:
+    fake = _FakeForge()
+    infrastructure = "price_predictor.infrastructure"
+    monkeypatch.setattr(f"{infrastructure}.jvm_processes.run_forge_worker", fake.run)
+    monkeypatch.setattr(
+        f"{infrastructure}.forge_classpath.build_forge_classpath", lambda: "classpath")
+    monkeypatch.setattr("subprocess.Popen", fake.start)
+    return fake
 
-    def test_load_phase_b_checkpoint(self, tmp_path):
-        encoder_cfg = TransformerConfig(
-            d_model=16, n_layers=1, n_heads=2, ff_dim=32,
-            max_seq_len=8, vocab_size=32, dropout=0.0,
-        )
-        encoder = CardPriceTransformerModel(encoder_cfg)
-        path = tmp_path / "phase_b.pt"
-        save_scorer_checkpoint(
-            path, tiny_scorer(), encoder, epoch=3, best_scorer_accuracy=0.7,
-            training_config={"lr": 1e-5, "card_encoder_lr": 1e-7},
-        )
-        loaded_model = ScorerPlaytestUseCase()._load_model(path)
-        assert isinstance(loaded_model, DeckScorer)
-        assert loaded_model.config == TINY_SCORER
+
+@pytest.fixture
+def config(tmp_path) -> ScorerPlaytestConfig:
+    save_scorer_checkpoint(tmp_path / "scorer.pt", tiny_scorer())
+    return ScorerPlaytestConfig(
+        checkpoint=tmp_path / "scorer.pt", cards=card_tree(tmp_path / "cards", _EMBEDDED),
+        pools=3, workers=1, work_dir=tmp_path / "work",
+    )
+
+
+def test_a_pool_too_small_for_a_deck_is_left_out_of_both_sides(config, forge, capsys):
+    """The two decks of each other pool stay paired: a pool's scorer deck wins
+    only against its own pool's forge-best deck, so the wins are the diagonal."""
+    results = run_scorer_playtest(config)
+
+    assert "Skipping 1 of 3 pools" in capsys.readouterr().out
+    assert (results.n_pools, results.n_matches) == (2, 4)
+    assert results.scorer_deck_match_win_rates == [0.5, 0.5]
+    lines = (config.work_dir / "playtest-matches-0.txt").read_text(encoding="utf-8").splitlines()
+    sides = [tuple(deck[0] for deck in line.split(";")) for line in lines]
+    assert sides == [("p", "p"), ("p", "r"), ("r", "p"), ("r", "r")]
+
+
+@pytest.mark.parametrize("set_code, asked", [
+    (None, ["--one-random-set"]), ("RVR", ["--set", "RVR"]),
+])
+def test_the_pools_come_from_the_set_asked_for_or_one_the_worker_draws(
+    config, forge, set_code, asked,
+):
+    config.set_code = set_code
+    run_scorer_playtest(config)
+    assert forge.pool_args == [
+        *asked, "--size", "3", "--pools-path", str(config.work_dir / "pools")]
+
+
+def test_a_scorer_trained_with_its_card_encoder_is_playtested_like_any_other(config, forge):
+    """Its checkpoint also holds the encoder, which decks built from stored
+    embeddings have no use for."""
+    encoder = CardPriceTransformerModel(TransformerConfig(
+        d_model=16, n_layers=1, n_heads=2, ff_dim=32, max_seq_len=8, vocab_size=32, dropout=0.0,
+    ))
+    save_scorer_checkpoint(
+        config.checkpoint, tiny_scorer(), encoder, epoch=3, best_scorer_accuracy=0.7,
+        training_config={"lr": 1e-5, "card_encoder_lr": 1e-7},
+    )
+    assert run_scorer_playtest(config).n_matches == 4

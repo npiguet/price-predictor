@@ -1,10 +1,9 @@
-"""Aggregate a scorer playtest's match outcomes into a typed result."""
+"""A scorer playtest's match outcomes, and the win rates they add up to."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 
 from sealed.domain.match import Side, match_winner
 
@@ -127,21 +126,19 @@ def _signed_pct(value: float) -> str:
     return f"{sign}{value:.1%}"
 
 
-def aggregate_results(outcome_files: list[Path], n_pools: int) -> PlaytestResults:
-    """Aggregate a scorer playtest's match outcomes from per-worker outcome files.
-
-    Outcomes are written in row-major order: match index ``k`` corresponds to
-    A deck ``k // n_pools`` vs B deck ``k % n_pools``.
-    """
-    outcomes = _read_outcomes(outcome_files)
+def aggregate_results(grid: Sequence[Sequence[PlaytestOutcome]]) -> PlaytestResults:
+    """The results of a round robin whose ``grid[a][b]`` is the match of pool
+    ``a``'s scorer deck against pool ``b``'s forge-best deck."""
+    n_pools = len(grid)
+    outcomes = [outcome for row in grid for outcome in row]
     n_matches = len(outcomes)
     total_games = sum(o.total_games for o in outcomes)
 
-    if n_pools == 0 or n_matches == 0:
+    if n_matches == 0:
         return PlaytestResults.empty(n_pools, n_matches, total_games)
 
-    games = _WinRates.of(outcomes, n_pools, _game_credit)
-    matches = _WinRates.of(outcomes, n_pools, _match_credit)
+    games = _WinRates.of(grid, _game_credit)
+    matches = _WinRates.of(grid, _match_credit)
     return PlaytestResults(
         n_pools=n_pools,
         n_matches=n_matches,
@@ -157,16 +154,6 @@ def aggregate_results(outcome_files: list[Path], n_pools: int) -> PlaytestResult
         scorer_aggregate_match_win_rate=matches.scorer_aggregate,
         forge_best_aggregate_match_win_rate=matches.forge_best_aggregate,
     )
-
-
-def _read_outcomes(outcome_files: list[Path]) -> list[PlaytestOutcome]:
-    return [o for f in outcome_files if f.exists() for o in _outcomes_in(f)]
-
-
-def _outcomes_in(outcome_file: Path) -> list[PlaytestOutcome]:
-    lines = outcome_file.read_text(encoding="utf-8").strip().splitlines()
-    rows = [line.strip().split(";") for line in lines if line.strip()]
-    return [PlaytestOutcome(int(parts[0]), int(parts[1])) for parts in rows]
 
 
 @dataclass(frozen=True)
@@ -201,40 +188,40 @@ class _WinRates:
     @classmethod
     def of(
         cls,
-        outcomes: list[PlaytestOutcome],
-        n_pools: int,
+        grid: Sequence[Sequence[PlaytestOutcome]],
         credit: Callable[[PlaytestOutcome], _Credit],
     ) -> _WinRates:
-        credits = [credit(o) for o in outcomes]
-        a_rates, b_rates = _deck_rates_per_pool(credits, n_pools)
-        played = max(sum(c.played for c in credits), 1)
+        rows = [[credit(outcome) for outcome in row] for row in grid]
+        a_rates, b_rates = _deck_rates_per_pool(rows)
+        a_aggregate, b_aggregate = _aggregate_rates([c for row in rows for c in row])
         return cls(
             scorer_deck_rates=a_rates,
             forge_best_deck_rates=b_rates,
             pool_deltas=[a - b for a, b in zip(a_rates, b_rates)],
-            scorer_aggregate=sum(c.a_won for c in credits) / played,
-            forge_best_aggregate=sum(c.b_won for c in credits) / played,
+            scorer_aggregate=a_aggregate,
+            forge_best_aggregate=b_aggregate,
         )
 
 
-def _deck_rates_per_pool(
-    credits: list[_Credit], n_pools: int,
-) -> tuple[list[float], list[float]]:
-    """Per-pool rates of the A decks and the B decks: match ``k`` plays A deck
-    ``k // n_pools`` against B deck ``k % n_pools``."""
-    a_won = [0] * n_pools
-    a_played = [0] * n_pools
+def _deck_rates_per_pool(rows: list[list[_Credit]]) -> tuple[list[float], list[float]]:
+    """Per-pool rates of the A decks, one per row, and of the B decks, one per column."""
+    n_pools = len(rows)
+    a_won = [sum(c.a_won for c in row) for row in rows]
+    a_played = [sum(c.played for c in row) for row in rows]
     b_won = [0] * n_pools
     b_played = [0] * n_pools
-
-    for k, c in enumerate(credits):
-        i, j = divmod(k, n_pools)
-        a_won[i] += c.a_won
-        a_played[i] += c.played
-        b_won[j] += c.b_won
-        b_played[j] += c.played
+    for row in rows:
+        for j, c in enumerate(row):
+            b_won[j] += c.b_won
+            b_played[j] += c.played
 
     return _ratios(a_won, a_played), _ratios(b_won, b_played)
+
+
+def _aggregate_rates(credits: list[_Credit]) -> tuple[float, float]:
+    """The A side's and the B side's rate over every match."""
+    played = max(sum(c.played for c in credits), 1)
+    return sum(c.a_won for c in credits) / played, sum(c.b_won for c in credits) / played
 
 
 def _ratios(won: list[int], played: list[int]) -> list[float]:

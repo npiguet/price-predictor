@@ -2,8 +2,9 @@
 
 Hides how each is launched (main class, classpath, heap, process group), the
 ``-D`` properties and arguments a launch becomes and their order, how a
-playtest worker is watched and restarted, and the dropped-event files the match
-workers leave beside their shards. Callers describe a match worker with
+playtest worker is watched and restarted, the files a playtest's round robin is
+laid out in and read back from, and the dropped-event files the match workers
+leave beside their shards. Callers describe a match worker with
 ``WorkerLaunch`` and start it with its ``start``.
 """
 

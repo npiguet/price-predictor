@@ -10,6 +10,11 @@ from pathlib import Path
 from typing import IO
 
 from price_predictor.infrastructure import forge_classpath, jvm_processes
+from sealed.infrastructure.forge_workers._round_robin import outcomes_file_of
+
+#: How long a worker may go without writing an outcome before it is restarted.
+_IDLE_TIMEOUT_S = 300.0
+_POLL_INTERVAL_S = 10.0
 
 
 @dataclass
@@ -35,12 +40,7 @@ def _count_outcomes(path: Path) -> int:
         return 0
 
 
-def outcome_file_path(matches_file: Path) -> Path:
-    """The outcomes file a worker writes beside its matches file."""
-    return Path(str(matches_file) + "-outcomes.txt")
-
-
-def worker_command(matches_file: Path, best_of: int = 3) -> list[str]:
+def _worker_command(matches_file: Path, best_of: int) -> list[str]:
     """The Java command of a playtest worker."""
     return jvm_processes.build_jvm_command(
         main_class="com.pricepredictor.connector.PlaytestWorkerMain",
@@ -57,82 +57,73 @@ def worker_command(matches_file: Path, best_of: int = 3) -> list[str]:
 
 def _spawn(matches_file: Path, log_file: IO[bytes], best_of: int) -> subprocess.Popen:
     return subprocess.Popen(
-        worker_command(matches_file, best_of=best_of),
+        _worker_command(matches_file, best_of),
         stdout=log_file, stderr=log_file, start_new_session=True,
     )
 
 
-def spawn_workers(
-    split_files: list[Path],
-    outcome_files: list[Path],
-    *,
-    best_of: int,
-) -> list[_ManagedWorker]:
-    now = time.monotonic()
-    workers: list[_ManagedWorker] = []
-    for matches_file, outcomes_file in zip(split_files, outcome_files):
-        log_path = matches_file.with_suffix(".worker.log")
-        log_file = log_path.open("ab")
-        proc = _spawn(matches_file, log_file, best_of)
-        workers.append(_ManagedWorker(
-            proc=proc,
-            matches_file=matches_file,
-            outcomes_file=outcomes_file,
-            log_file=log_file,
-            last_count=_count_outcomes(outcomes_file),
-            last_progress=now,
-        ))
-    return workers
+def run_workers(matches_files: list[Path], best_of: int) -> None:
+    """Play every match of ``matches_files``, one worker per file, in parallel.
 
-def poll_until_done(
-    workers: list[_ManagedWorker],
-    *,
-    best_of: int,
-    idle_timeout_s: float,
-    poll_interval_s: float,
-) -> None:
-    while True:
-        all_done = True
+    A worker that writes no outcome for ``_IDLE_TIMEOUT_S``, or exits with a
+    non-zero code, is killed and restarted on the same file. A worker skips as
+    many matches as its outcomes file has lines, so it resumes where the
+    previous attempt left off.
+    """
+    workers = [_start(matches_file, best_of) for matches_file in matches_files]
+    try:
+        while not _all_done(workers, best_of):
+            time.sleep(_POLL_INTERVAL_S)
+    finally:
         for w in workers:
-            if w.done:
-                continue
-            if _poll_worker(
-                w, best_of=best_of, idle_timeout_s=idle_timeout_s,
-            ):
-                all_done = False
-        if all_done:
-            break
-        time.sleep(poll_interval_s)
+            w.log_file.close()
 
-def _poll_worker(
-    w: _ManagedWorker,
-    *,
-    best_of: int,
-    idle_timeout_s: float,
-) -> bool:
-    """Advance one worker's state. Returns True if it's still running."""
+
+def _start(matches_file: Path, best_of: int) -> _ManagedWorker:
+    outcomes_file = outcomes_file_of(matches_file)
+    log_file = matches_file.with_suffix(".worker.log").open("ab")
+    return _ManagedWorker(
+        proc=_spawn(matches_file, log_file, best_of),
+        matches_file=matches_file,
+        outcomes_file=outcomes_file,
+        log_file=log_file,
+        last_count=_count_outcomes(outcomes_file),
+        last_progress=time.monotonic(),
+    )
+
+
+def _all_done(workers: list[_ManagedWorker], best_of: int) -> bool:
+    """Advance every worker still running; whether none is left."""
+    for w in workers:
+        if not w.done:
+            _poll_worker(w, best_of)
+    return all(w.done for w in workers)
+
+
+def _poll_worker(w: _ManagedWorker, best_of: int) -> None:
+    """Advance one worker's state: finished, restarted, or left running."""
     rc = w.proc.poll()
 
     if rc == 0:
         print(f"Worker completed: {w.matches_file.name}")
         w.done = True
-        return False
+        return
 
     if rc is not None:
         print(f"Worker restarted (rc={rc}): {w.matches_file.name}")
         _restart(w, best_of)
-        return True
+        return
 
     current_count = _count_outcomes(w.outcomes_file)
     now = time.monotonic()
     if current_count > w.last_count:
         w.last_count = current_count
         w.last_progress = now
-    elif now - w.last_progress >= idle_timeout_s:
+    elif now - w.last_progress >= _IDLE_TIMEOUT_S:
         print(f"Worker restarted (idle): {w.matches_file.name}")
         jvm_processes.kill_process_tree(w.proc)
         _restart(w, best_of)
-    return True
+
 
 def _restart(w: _ManagedWorker, best_of: int) -> None:
     w.proc = _spawn(w.matches_file, w.log_file, best_of)

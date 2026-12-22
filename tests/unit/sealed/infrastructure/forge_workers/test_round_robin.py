@@ -1,31 +1,10 @@
-"""Unit tests for round-robin scheduling helpers."""
+"""How a round robin's matches are shared out over the workers."""
 
 from __future__ import annotations
 
 import pytest
 
-from sealed.domain.round_robin_scheduling import row_major_pairings, split_evenly
-
-
-class TestRowMajorPairings:
-    def test_all_pairs_generated(self):
-        a = [["a0"], ["a1"]]
-        b = [["b0"], ["b1"], ["b2"]]
-        pairs = row_major_pairings(a, b)
-        assert len(pairs) == 6
-
-    def test_row_major_order(self):
-        a = [["a0"], ["a1"]]
-        b = [["b0"], ["b1"]]
-        pairs = row_major_pairings(a, b)
-        assert pairs[0] == (["a0"], ["b0"])
-        assert pairs[1] == (["a0"], ["b1"])
-        assert pairs[2] == (["a1"], ["b0"])
-        assert pairs[3] == (["a1"], ["b1"])
-
-    def test_empty_inputs_yield_empty_pairs(self):
-        assert row_major_pairings([], [["b"]]) == []
-        assert row_major_pairings([["a"]], []) == []
+from sealed.infrastructure.forge_workers._round_robin import split_evenly
 
 
 class TestSplitEvenly:
