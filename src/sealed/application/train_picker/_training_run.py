@@ -11,13 +11,13 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from sealed.application.picker_pools import PreparedPool
+from sealed.application.train_picker._pools import PreparedPool
 from sealed.domain.deck_picker import DeckPicker
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.checkpoints import RunCheckpoints
 
 if TYPE_CHECKING:
-    from sealed.application.train_picker import TrainPickerConfig
+    from sealed.application.train_picker._run import TrainPickerConfig
 
 
 @dataclass(frozen=True)

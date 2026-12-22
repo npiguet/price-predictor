@@ -21,7 +21,7 @@ _CACHE = "output/sealed/gen1/cache/2026-11-15-encoder"
 #: What each trainer's command runs.
 _RUNS = {
     "train-scorer": "sealed.application.train_scorer.train_scorer",
-    "train-picker": "sealed.application.train_picker.TrainPickerUseCase.execute",
+    "train-picker": "sealed.application.train_picker.train_picker",
 }
 _TRAIN_SCORER = ["train-scorer", "--cards-path", _CARDS, "--outcomes-path", "o.txt",
                  "--checkpoint-dir", "run"]

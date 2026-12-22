@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import torch
 
-from sealed.application.picker_sampling import (
+from sealed.application.train_picker._sampling import (
     SampledDecks,
     SamplingSpec,
     _sample_decks,

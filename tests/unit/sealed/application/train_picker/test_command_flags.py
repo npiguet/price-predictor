@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.unit.sealed.application.train_picker_support import (
+from tests.unit.sealed.application.train_picker.train_picker_support import (
     make_picker_checkpoint,
     run_cli,
 )

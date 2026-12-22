@@ -7,8 +7,8 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-from sealed.application.picker_pools import PreparedPool
-from sealed.application.picker_sampling import SampledDecks
+from sealed.application.train_picker._pools import PreparedPool
+from sealed.application.train_picker._sampling import SampledDecks
 from sealed.domain.deck_scorer import DeckScorer
 
 _SCORE_CHUNK = 256  # sub-batch size for training-scorer forwards over many decks.

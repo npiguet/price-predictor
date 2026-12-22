@@ -5,13 +5,13 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from sealed.application.picker_pools import (
+from sealed.application.train_picker._pools import (
     PoolCardFlags,
     PreparedPool,
 )
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
-from tests.unit.sealed.application.train_picker_support import (
+from tests.unit.sealed.application.train_picker.train_picker_support import (
     WIDTH,
 )
 
@@ -21,7 +21,7 @@ from tests.unit.sealed.application.train_picker_support import (
 
 class TestAuditCorrelation:
     def test_spearman_perfect_and_inverse(self):
-        from sealed.application.picker_validation import _auditor_correlation
+        from sealed.application.train_picker._validation import _auditor_correlation
         assert _auditor_correlation(
             np.array([1.0, 2.0, 3.0, 4.0]), np.array([1.0, 2.0, 3.0, 4.0]),
         ) == pytest.approx(1.0)
@@ -46,7 +46,7 @@ class TestDistribSummaries:
         return emb
 
     def test_summaries(self):
-        from sealed.application.picker_validation import _distrib_summaries
+        from sealed.application.train_picker._validation import _distrib_summaries
         cards = np.stack([
             self._emb(color_idx=0, mana_value=2, power=2, toughness=2),  # W creature
             self._emb(color_idx=1, mana_value=4, power=0, toughness=0),  # U noncreature
@@ -64,8 +64,8 @@ class TestDistribSummaries:
 
     def test_creature_is_the_type_not_printed_power_toughness(self, tmp_path):
         """A Vehicle prints power/toughness but is no creature; a 0/0 creature is one."""
-        from sealed.application.picker_pools import _prepare_pools
-        from sealed.application.picker_validation import _distrib_summaries
+        from sealed.application.train_picker._pools import _prepare_pools
+        from sealed.application.train_picker._validation import _distrib_summaries
         from sealed.domain.deck import SealedPool
         from sealed.infrastructure.card_files import ConvertedCards
 

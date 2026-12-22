@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from price_predictor.infrastructure.torch_training import kl_divergence, policy_entropy
-from sealed.application.picker_losses import LossInputs, LossSpec, _compute_losses
+from sealed.application.train_picker._losses import LossInputs, LossSpec, _compute_losses
 
 # --------------------------------------------------------------------------- #
 # Losses

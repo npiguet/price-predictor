@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 import torch
 
-from sealed.application.train_picker import TrainPickerConfig
-from tests.unit.sealed.application.train_picker_support import (
+from sealed.application.train_picker import TrainPickerConfig, train_picker
+from tests.unit.sealed.application.train_picker.train_picker_support import (
     WIDTH,
     make_cards,
     make_picker_checkpoint,
@@ -30,9 +30,6 @@ class TestUseCaseEndToEnd:
             encoding="utf-8",
         )
 
-        from sealed.application.train_picker import (
-            TrainPickerUseCase,
-        )
         config = TrainPickerConfig(
             pools_path=pools_path,
             scorer_checkpoint=scorer_path,
@@ -44,7 +41,7 @@ class TestUseCaseEndToEnd:
             patience=10,
             validation_fraction=0.2,
         )
-        result = TrainPickerUseCase().execute(config)
+        result = train_picker(config)
 
         from sealed.domain.deck_picker import DeckPicker
         from sealed.infrastructure.checkpoints import load_training_checkpoint
@@ -57,7 +54,7 @@ class TestUseCaseEndToEnd:
         assert loaded.training_config is not None
 
     def test_resumed_kl_run_keeps_its_reference_picker(self, tmp_path, monkeypatch):
-        import sealed.application.train_picker as tp
+        import sealed.application.train_picker._run as tp
         from sealed.domain.deck_picker import DeckPicker
         from sealed.infrastructure.checkpoints import load_training_checkpoint
         scorer_path = tmp_path / "scorer.pt"
@@ -102,8 +99,7 @@ class TestUseCaseEndToEnd:
     def test_evals_per_epoch_validates_more_often(self, tmp_path, monkeypatch):
         # With 4 train pools / batch_size 2 = 2 steps/epoch, evals_per_epoch=2
         # validates after every step → 2 evals in one epoch (vs 1 at default).
-        import sealed.application.picker_training_loop as loop
-        import sealed.application.train_picker as tp
+        import sealed.application.train_picker._training_loop as loop
         scorer_path = tmp_path / "scorer.pt"
         cards_dir = tmp_path / "cardsfolder"
         make_scorer_checkpoint(scorer_path)
@@ -128,7 +124,7 @@ class TestUseCaseEndToEnd:
             epochs=1, batch_size=2, n_samples=4, validation_fraction=0.2,
             evals_per_epoch=2, patience=10,
         )
-        tp.TrainPickerUseCase().execute(config)
+        train_picker(config)
         assert calls["n"] == 2
 
 
@@ -145,10 +141,9 @@ class TestAuditorEndToEnd:
             "\n".join(f"SET;{'|'.join(names)}" for _ in range(5)) + "\n",
             encoding="utf-8",
         )
-        from sealed.application.picker_pools import _prepare_pools
-        from sealed.application.picker_scoring import _select_device
-        from sealed.application.picker_validation import ValidationContext, _validate
-        from sealed.application.train_picker import TrainPickerUseCase
+        from sealed.application.train_picker._pools import _prepare_pools
+        from sealed.application.train_picker._scoring import _select_device
+        from sealed.application.train_picker._validation import ValidationContext, _validate
         from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
         from sealed.infrastructure.card_files import ConvertedCards
         from sealed.infrastructure.checkpoints import load_scorer
@@ -160,7 +155,7 @@ class TestAuditorEndToEnd:
             auditor_scorer_checkpoint=auditor_path, cards_path=cards_dir,
             checkpoint_dir=tmp_path / "picker", epochs=1, batch_size=2, n_samples=4,
         )
-        TrainPickerUseCase().execute(config)
+        train_picker(config)
 
         # And _validate reports an auditor_corr when an auditor is supplied, None
         # when it is not (FR-030).
@@ -184,14 +179,13 @@ class TestAuditorEndToEnd:
         names = make_cards(cards_dir)
         pools_path = tmp_path / "pools.txt"
         pools_path.write_text(f"SET;{'|'.join(names)}\n", encoding="utf-8")
-        from sealed.application.train_picker import TrainPickerUseCase
         config = TrainPickerConfig(
             pools_path=pools_path, scorer_checkpoint=scorer_path,
             auditor_scorer_checkpoint=auditor_path, cards_path=cards_dir,
             checkpoint_dir=tmp_path / "picker", epochs=1, batch_size=1, n_samples=2,
         )
         with pytest.raises(ValueError, match="wide") as raised:
-            TrainPickerUseCase().execute(config)
+            train_picker(config)
         assert "choose another checkpoint" in str(raised.value)
         assert "drop --resume" not in str(raised.value)
 
@@ -200,7 +194,7 @@ class TestAuditorEndToEnd:
 def test_picker_width_refusal_names_the_picker_remedy() -> None:
     from pathlib import Path
 
-    from sealed.application.picker_resume import (
+    from sealed.application.train_picker._resume import (
         _PICKER_REMEDY,
         _check_picker_width,
         _CheckpointWidth,

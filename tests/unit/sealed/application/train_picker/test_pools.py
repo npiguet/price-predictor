@@ -6,13 +6,13 @@ import random
 
 import numpy as np
 
-from sealed.application.picker_pools import (
+from sealed.application.train_picker._pools import (
     PoolCardFlags,
     PreparedPool,
     _shuffle_train,
     _split_pools,
 )
-from sealed.application.train_picker import RANDOM_SEED
+from sealed.application.train_picker._run import RANDOM_SEED
 
 # --------------------------------------------------------------------------- #
 # Pool split + shuffle determinism

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from sealed.application.picker_training_loop import _EntropySchedule, _should_stop
+from sealed.application.train_picker._training_loop import _EntropySchedule, _should_stop
 
 
 class TestEntropySchedule:

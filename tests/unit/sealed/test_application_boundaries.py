@@ -28,6 +28,7 @@ _INTERFACES: dict[str, set[str]] = {
     "match_outcomes": {"MatchOutcomeSupervisor", "MatchRunOptions"},
     "playtest_scorer": {"ScorerPlaytestConfig", "run_scorer_playtest"},
     "train_encoder": {"PreFlightError", "TrainEncoderConfig", "train_encoder"},
+    "train_picker": {"TrainPickerConfig", "train_picker"},
     "train_scorer": {"TrainScorerConfig", "train_scorer"},
     "winnability_labels": {"LABEL_NAMES", "WinnabilityLabelTable", "split_cards"},
 }
@@ -35,11 +36,11 @@ _INTERFACES: dict[str, set[str]] = {
 #: The entries that load no torch: a script that only reads labels imports one alone.
 _TORCH_FREE = ("winnability_labels",)
 
-_LAYER = BoundedFolder(_PREFIX, _INTERFACES, partial=True)
+_LAYER = BoundedFolder(_PREFIX, _INTERFACES)
 
 
-def test_the_folder_re_exports_nothing():
-    assert set(_INTERFACES) <= _LAYER.entries()
+def test_the_folder_holds_only_the_declared_entries():
+    assert _LAYER.entries() == set(_INTERFACES)
     assert _LAYER.reexports_nothing(), "importing one entry must not load the others"
 
 

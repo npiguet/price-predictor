@@ -38,7 +38,7 @@ def _resolve_flags(args: argparse.Namespace) -> dict | int:
 
 
 def _execute_train_picker(args: argparse.Namespace, resolved: dict) -> int:
-    from sealed.application.train_picker import TrainPickerConfig, TrainPickerUseCase
+    from sealed.application.train_picker import TrainPickerConfig, train_picker
     from sealed.domain.deck_picker import PickerArchitectureError
 
     config = TrainPickerConfig(
@@ -46,16 +46,13 @@ def _execute_train_picker(args: argparse.Namespace, resolved: dict) -> int:
     )
 
     try:
-        TrainPickerUseCase().execute(config)
+        train_picker(config)
     except KeyboardInterrupt:
         print("\nInterrupted.", file=sys.stderr)
         return 130
     except PickerArchitectureError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 6
-    except FileNotFoundError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 2
     except Exception as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

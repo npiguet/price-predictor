@@ -22,7 +22,7 @@ from sealed.infrastructure.checkpoints import (
 )
 
 if TYPE_CHECKING:
-    from sealed.application.train_picker import TrainPickerConfig
+    from sealed.application.train_picker._run import TrainPickerConfig
 
 _PICKER_REMEDY = (
     "Re-run `sealed encode-cards` with the encoder this picker was trained on, "

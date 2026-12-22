@@ -11,16 +11,16 @@ from price_predictor.infrastructure.torch_training import (
     kl_divergence,
     policy_entropy,
 )
-from sealed.application.picker_losses import LossInputs, LossSpec, _compute_losses
-from sealed.application.picker_pools import PreparedPool, _collate
-from sealed.application.picker_sampling import (
+from sealed.application.train_picker._losses import LossInputs, LossSpec, _compute_losses
+from sealed.application.train_picker._pools import PreparedPool, _collate
+from sealed.application.train_picker._sampling import (
     SampledDecks,
     SamplingSpec,
     _sample_decks,
     _sampled_log_prob,
 )
-from sealed.application.picker_scoring import _score_sampled
-from sealed.application.picker_training_run import TrainingRun
+from sealed.application.train_picker._scoring import _score_sampled
+from sealed.application.train_picker._training_run import TrainingRun
 
 
 def _loss_spec(run: TrainingRun, entropy_coef: float) -> LossSpec:

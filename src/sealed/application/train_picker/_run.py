@@ -1,4 +1,4 @@
-"""Training use case for the deck picker.
+"""A deck picker's training run, from its config to its result.
 
 REINFORCE-from-random-init against the training scorer, with a per-pool
 empirical-mean baseline, an entropy bonus on a validation-reward-driven decay
@@ -29,8 +29,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from sealed.application.picker_pools import PreparedPool, _prepare_pools, _split_pools
-from sealed.application.picker_resume import (
+from sealed.application.train_picker._pools import PreparedPool, _prepare_pools, _split_pools
+from sealed.application.train_picker._resume import (
     _SCORER_REMEDY,
     _check_picker_width,
     _CheckpointWidth,
@@ -38,9 +38,9 @@ from sealed.application.picker_resume import (
     _restored_optimizer,
     _resume_or_build_picker,
 )
-from sealed.application.picker_scoring import _select_device
-from sealed.application.picker_training_loop import PickerTrainingLoop, _log
-from sealed.application.picker_training_run import (
+from sealed.application.train_picker._scoring import _select_device
+from sealed.application.train_picker._training_loop import PickerTrainingLoop, _log
+from sealed.application.train_picker._training_run import (
     BestSoFar,
     TrainingModels,
     TrainingRun,
@@ -155,45 +155,44 @@ def _load_auditor(
     return auditor
 
 
-class TrainPickerUseCase:
-    """Train a deck picker via REINFORCE against the training scorer."""
+def train_picker(config: TrainPickerConfig) -> TrainPickerResult:
+    """Train a deck picker via REINFORCE against the training scorer, writing
+    its checkpoints to ``config.checkpoint_dir``."""
+    torch.manual_seed(RANDOM_SEED)
+    np.random.seed(RANDOM_SEED)
+    device = _select_device()
 
-    def execute(self, config: TrainPickerConfig) -> TrainPickerResult:
-        torch.manual_seed(RANDOM_SEED)
-        np.random.seed(RANDOM_SEED)
-        device = _select_device()
+    t0 = time.monotonic()
+    scorer = load_scorer(config.scorer_checkpoint, device)
+    embedding_dim = scorer.config.d_model
+    _log(f"Loaded training scorer (d_model={embedding_dim}) on {device}")
 
-        t0 = time.monotonic()
-        scorer = load_scorer(config.scorer_checkpoint, device)
-        embedding_dim = scorer.config.d_model
-        _log(f"Loaded training scorer (d_model={embedding_dim}) on {device}")
+    prepared, card_embeddings_dir = _prepare_training_pools(config, scorer)
+    auditor = _load_auditor(config, device, prepared[0].dim, card_embeddings_dir)
 
-        prepared, card_embeddings_dir = _prepare_training_pools(config, scorer)
-        auditor = _load_auditor(config, device, prepared[0].dim, card_embeddings_dir)
+    validation_pools, training_pools = _split_pools(prepared, config.validation_fraction)
+    _log(
+        f"Pools ready: {len(training_pools)} training + {len(validation_pools)} validation "
+        f"({time.monotonic() - t0:.1f}s)"
+    )
 
-        validation_pools, training_pools = _split_pools(prepared, config.validation_fraction)
-        _log(
-            f"Pools ready: {len(training_pools)} training + {len(validation_pools)} validation "
-            f"({time.monotonic() - t0:.1f}s)"
-        )
+    resume = _resume_or_build_picker(config, embedding_dim, card_embeddings_dir)
+    picker = resume.model.to(device)
+    optimizer = _restored_optimizer(picker, config, resume, device)
+    reference = _reference_picker(config, device)
+    run = TrainingRun(
+        models=TrainingModels(picker, scorer, auditor, reference, optimizer),
+        config=config, device=device,
+        training_pools=training_pools, validation_pools=validation_pools,
+        checkpoints=RunCheckpoints(config, picker, optimizer),
+        rng=random.Random(RANDOM_SEED), start_epoch=resume.start_epoch,
+    )
+    best = BestSoFar(resume.best_validation_reward, resume.start_epoch)
+    last_epoch = PickerTrainingLoop(run, best).train()
 
-        resume = _resume_or_build_picker(config, embedding_dim, card_embeddings_dir)
-        picker = resume.model.to(device)
-        optimizer = _restored_optimizer(picker, config, resume, device)
-        reference = _reference_picker(config, device)
-        run = TrainingRun(
-            models=TrainingModels(picker, scorer, auditor, reference, optimizer),
-            config=config, device=device,
-            training_pools=training_pools, validation_pools=validation_pools,
-            checkpoints=RunCheckpoints(config, picker, optimizer),
-            rng=random.Random(RANDOM_SEED), start_epoch=resume.start_epoch,
-        )
-        best = BestSoFar(resume.best_validation_reward, resume.start_epoch)
-        last_epoch = PickerTrainingLoop(run, best).train()
-
-        best_path = run.checkpoints.best_path
-        _log(
-            f"Done (last epoch {last_epoch}). Best validation_reward={best.reward:.4f} "
-            f"at epoch {best.epoch}; best checkpoint: {best_path}"
-        )
-        return TrainPickerResult(picker, best.reward, best.epoch, best_path)
+    best_path = run.checkpoints.best_path
+    _log(
+        f"Done (last epoch {last_epoch}). Best validation_reward={best.reward:.4f} "
+        f"at epoch {best.epoch}; best checkpoint: {best_path}"
+    )
+    return TrainPickerResult(picker, best.reward, best.epoch, best_path)

@@ -10,8 +10,8 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 
-from sealed.application.picker_pools import PreparedPool, _collate
-from sealed.application.picker_scoring import _score_chosen_decks
+from sealed.application.train_picker._pools import PreparedPool, _collate
+from sealed.application.train_picker._scoring import _score_chosen_decks
 from sealed.domain.card_embedding_layout import (
     COLOR_FLAGS,
     FEATURE_COUNT,

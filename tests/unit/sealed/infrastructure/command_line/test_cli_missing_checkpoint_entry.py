@@ -70,8 +70,7 @@ def test_train_picker_resume_without_training_config_exits_2_naming_it(
     save_picker_checkpoint(resume, DeckPicker(config), epoch=1)
     edit_checkpoint(resume, lambda payload: payload.pop("training_config"))
     executed = []
-    monkeypatch.setattr("sealed.application.train_picker.TrainPickerUseCase.execute",
-                        lambda _self, config: executed.append(config))
+    monkeypatch.setattr("sealed.application.train_picker.train_picker", executed.append)
     code, err = run_cli("train-picker", "--resume", str(resume))
     assert code == 2
     assert executed == []
