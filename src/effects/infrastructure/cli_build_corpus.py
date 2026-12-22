@@ -17,6 +17,7 @@ from effects.infrastructure.cli_common import (
     exits_with,
     holdout_rule,
 )
+from price_predictor.domain.converted_provenance import ConversionRefused
 
 
 def _class_mix(text: str) -> dict[str, float]:
@@ -70,7 +71,7 @@ def _add_corpus_inputs(parser: argparse.ArgumentParser) -> None:
 # `CapHeap.merge`'s are internal invariants, worth a traceback.
 @exits_with({
     BuildCorpusError: 1, FileNotFoundError: 1, _MANIFEST_REFUSED: 1,
-    "price_predictor.domain.converted_provenance.ConversionRefused": 1,
+    ConversionRefused: 1,
     "effects.infrastructure.corpus_store.OutputsNotCleared": 1,
 })
 def run_build_corpus(args: argparse.Namespace) -> int:

@@ -33,6 +33,8 @@ from effects.infrastructure.cli_common import (
     exits_with,
     holdout_rule,
 )
+from price_predictor.domain.worker_status import WorkerEngineRefused
+from price_predictor.infrastructure.forge_worker_pool import WorkerStartError
 from sealed.infrastructure.collection_flags import add_collection_flags, collection_caps
 
 
@@ -294,8 +296,7 @@ def _collector_runner(command: str, config_type: type, module: str) -> Callable:
 
     @exits_with({
         CollectorRefusal: 1, _LAYOUT_REFUSED: 1, UnacceptedGenerationError: 1,
-        "price_predictor.infrastructure.forge_worker_pool.WorkerStartError": 1,
-        "price_predictor.domain.worker_status.WorkerEngineRefused": 1,
+        WorkerStartError: 1, WorkerEngineRefused: 1,
         "effects.application.steered_altered_cards.SteeredRoundStalled": 1,
     })
     def run(args: argparse.Namespace) -> int:

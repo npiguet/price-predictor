@@ -178,6 +178,20 @@ class TestBuildCorpusDispatch:
 
         assert run_build_corpus(parse("build-corpus")) == 1
 
+    def test_shards_of_another_conversion_are_refused_with_the_reason(self, monkeypatch, caplog):
+        from effects.infrastructure.cli import run_build_corpus
+        from price_predictor.domain.converted_provenance import ConversionRefused
+
+        def refuse(_records_dir, _cards_folders):
+            raise ConversionRefused("the shards name another conversion")
+
+        monkeypatch.setattr(
+            "effects.infrastructure.corpus_conversion.require_collected_against", refuse,
+        )
+
+        assert run_build_corpus(parse("build-corpus")) == 1
+        assert "the shards name another conversion" in caplog.text
+
     def test_an_internal_invariant_violation_keeps_its_traceback(self, monkeypatch):
         """A plain ``ValueError`` out of the builder is a bug, not a bad flag."""
         from effects.infrastructure.cli import run_build_corpus
