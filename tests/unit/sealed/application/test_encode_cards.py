@@ -1,4 +1,4 @@
-"""Unit tests for EncodeCardsUseCase."""
+"""Unit tests for ``encode_cards``."""
 
 from __future__ import annotations
 
@@ -7,21 +7,13 @@ from unittest.mock import MagicMock
 
 import numpy as np
 
-from sealed.application.encode_cards import (
-    EncodeCardsConfig,
-    EncodeCardsResult,
-    EncodeCardsUseCase,
-)
+from sealed.application.encode_cards import encode_cards
 from sealed.infrastructure.card_files import ConvertedCards
 
 
 def _execute(cards_dir, encoder, *, clean=False):
     """Encode ``cards_dir``, the embeddings written beside the cards."""
-    return EncodeCardsUseCase().execute(
-        EncodeCardsConfig(clean=clean),
-        encoder,
-        ConvertedCards(cards_dir),
-    )
+    return encode_cards(encoder, ConvertedCards(cards_dir), clean=clean)
 
 
 def _saved(path: Path) -> np.ndarray:
@@ -124,18 +116,6 @@ class TestEncodeCardsErrorHandling:
         assert len(result.errors) == 2
 
 
-class TestEncodeCardsResult:
-    def test_result_dataclass_fields(self):
-        r = EncodeCardsResult(processed=10, skipped=5, errors=["err1"])
-        assert r.processed == 10
-        assert r.skipped == 5
-        assert r.errors == ["err1"]
-
-    def test_empty_errors_by_default(self):
-        r = EncodeCardsResult(processed=0, skipped=0, errors=[])
-        assert r.errors == []
-
-
 class TestEncodeCards544DimSkipLogic:
     """Verify that 544-dim encoding correctly handles skip logic."""
 
@@ -205,10 +185,10 @@ class TestEmbeddingsApartFromTheCards:
         return cards, tmp_path / "cache" / "run"
 
     def _run(self, cards, embeddings, *, clean=False):
-        return EncodeCardsUseCase().execute(
-            EncodeCardsConfig(clean=clean),
+        return encode_cards(
             _mock_encoder(np.ones(4, dtype=np.float32)),
             ConvertedCards(cards, card_embeddings_path=embeddings),
+            clean=clean,
         )
 
     def test_the_embeddings_mirror_the_cards_tree_elsewhere(self, tmp_path):

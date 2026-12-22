@@ -6,9 +6,6 @@ import argparse
 import sys
 from pathlib import Path
 
-from price_predictor.infrastructure.cli_helpers import add_dataclass_arg
-from sealed.application.encode_cards import EncodeCardsConfig
-
 
 def _build_encode_cards_parser(subparsers) -> None:
     encode_parser = subparsers.add_parser(
@@ -52,9 +49,9 @@ def _build_encode_cards_parser(subparsers) -> None:
             "in --cards-path. --clean empties this directory's .npz files only."
         ),
     )
-    add_dataclass_arg(
-        encode_parser, EncodeCardsConfig, "clean",
-        help_text=(
+    encode_parser.add_argument(
+        "--clean", action="store_true",
+        help=(
             "Delete all existing .npz files where the embeddings are written "
             "before encoding (forces full re-encode)"
         ),
@@ -156,7 +153,7 @@ def _report_result(result, pooled_vector_dim: int) -> int:
 def run_encode_cards(args: argparse.Namespace) -> int:
     """Execute the encode-cards command."""
     from price_predictor.infrastructure.tokenizer_store import load_tokenizer
-    from sealed.application.encode_cards import EncodeCardsUseCase
+    from sealed.application.encode_cards import encode_cards
     from sealed.domain.card_encoder import CardEncoder
     from sealed.infrastructure.card_files import ConvertedCards
 
@@ -180,12 +177,9 @@ def run_encode_cards(args: argparse.Namespace) -> int:
     tokenizer = load_tokenizer(vocab_path)
 
     encoder = CardEncoder(model, tokenizer, max_seq_len=config.max_seq_len)
-    use_case = EncodeCardsUseCase()
-
-    result = use_case.execute(
-        EncodeCardsConfig(clean=args.clean),
+    result = encode_cards(
         encoder,
         ConvertedCards(cards_path, card_embeddings_path=card_embeddings_path),
-        progress=_report_progress,
+        clean=args.clean, progress=_report_progress,
     )
     return _report_result(result, config.pooled_dim)  # SealedEncoderConfig | TransformerConfig

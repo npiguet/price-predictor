@@ -20,7 +20,9 @@ from tests.unit.torch_free import torch_verdicts
 _PREFIX = "sealed.application"
 
 #: Each entry's interface. Widening one is a decision: it is made here.
-_INTERFACES: dict[str, set[str]] = {}
+_INTERFACES: dict[str, set[str]] = {
+    "encode_cards": {"encode_cards"},
+}
 
 #: The entries that load no torch: a script that only reads labels imports one alone.
 _TORCH_FREE: tuple[str, ...] = ()
