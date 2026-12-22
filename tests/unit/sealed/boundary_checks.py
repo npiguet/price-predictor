@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Iterator, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -84,10 +85,10 @@ class BoundedFolder:
 
     def _files_naming_the_folder(self) -> Iterator[tuple[Path, ast.Module]]:
         """Every source, script and test file that names the folder, parsed."""
-        for top in ("src", "scripts", "tests"):
-            for path in python_files(ROOT / top):
-                if self.prefix in _source(path):
-                    yield path, parsed(path)
+        paths = [path for top in ("src", "scripts", "tests") for path in python_files(ROOT / top)]
+        for path, source in zip(paths, _sources(paths)):
+            if self.prefix in source:
+                yield path, parsed(path)
 
     def _owner(self, path: Path) -> str | None:
         """The package ``path`` belongs to: one of its source files, or a file
@@ -154,6 +155,13 @@ def python_files(folder: Path) -> list[Path]:
 def _source(path: Path) -> str:
     """The file's text, read once for the three layers' tests."""
     return path.read_text(encoding="utf-8")
+
+
+def _sources(paths: list[Path]) -> list[str]:
+    """The files' texts. Windows takes about 10 ms to open a file it has not
+    seen lately, which one at a time is over 10 s for the whole tree."""
+    with ThreadPoolExecutor(max_workers=8) as readers:
+        return list(readers.map(_source, paths))
 
 
 def parsed(path: Path) -> ast.Module:

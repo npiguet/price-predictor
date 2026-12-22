@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import ast
 from collections.abc import Callable, Iterator
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -132,6 +133,7 @@ def _absolute_from_import(node: ast.ImportFrom) -> list[_Import]:
     return [(node.module, tuple(a.name for a in node.names), node.lineno)]
 
 
+@cache
 def _imported_modules(path: Path) -> list[_Import]:
     """Every absolute import in ``path`` as ``(module, names, lineno)``.
 
