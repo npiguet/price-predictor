@@ -16,6 +16,11 @@ measured interface width is the first check; the knowledge each exported name st
 the second (step 3b). Moving files into subfolders and exporting whatever callers import today only
 relocates the leakage into `__init__.py`.
 
+**Hard rule: every file stays at CodeScene 10.0** (the user, 2026-12-22). Every file a pass
+creates, moves or edits, callers and tests included, scores 10.0 under `cs review` before its
+commit, following the **codescene-refactoring** skill. A move or redesign that leaves a file below
+10.0 is not finished.
+
 ## Procedure
 
 ### 1. Measure the interface as it is used
