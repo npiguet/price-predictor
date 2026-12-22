@@ -1,19 +1,27 @@
-"""Shared fixtures for sealed unit tests."""
+"""Shared fixtures for sealed unit tests.
+
+Torch is imported by the fixtures that need it, never as this file loads: most
+sealed unit tests do without.
+"""
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
 
 from price_predictor.domain.entities import TransformerConfig
 from price_predictor.infrastructure.tokenizer_store import save_vocabulary
-from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
-from price_predictor.infrastructure.transformer_store import save_model
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
-from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
+
+if TYPE_CHECKING:
+    from sealed.domain.deck_scorer import ScorerConfig
+
+#: The width of the synthetic cards: narrow, as what reads them takes its width
+#: from the stored embeddings.
+_CARD_WIDTH = total_dim(16)
 
 
 def _zero_is_land(embedding: np.ndarray) -> np.ndarray:
@@ -38,7 +46,7 @@ def synthetic_cards_dir(tmp_path: Path) -> Path:
         np.savez_compressed(
             letter_dir / f"{name}.npz",
             embedding=_zero_is_land(
-                rng.standard_normal(total_dim(256)).astype(np.float32),
+                rng.standard_normal(_CARD_WIDTH).astype(np.float32),
             ),
         )
     return cards_dir
@@ -82,9 +90,11 @@ def phase_b_setup(tmp_path: Path):
       `vocab.txt` next to it.
     - A pre-trained Phase A scorer checkpoint.
 
-    Returns the four paths plus the encoder config. Slow to build (~1s) but
-    enables real Phase B forward passes in tests.
+    Returns the four paths plus the encoder config: enough for real Phase B
+    forward passes in tests.
     """
+    from sealed.domain.deck_scorer import ScorerConfig
+
     encoder_d_model = 16
     encoder_dir = tmp_path / "encoder"
     encoder_cfg = _save_tiny_price_encoder(encoder_dir, encoder_d_model)
@@ -116,6 +126,9 @@ def phase_b_setup(tmp_path: Path):
 
 def _save_tiny_price_encoder(encoder_dir: Path, d_model: int) -> TransformerConfig:
     """Save a tiny price encoder and a ``vocab.txt`` beside it; return its config."""
+    from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
+    from price_predictor.infrastructure.transformer_store import save_model
+
     encoder_cfg = TransformerConfig(
         d_model=d_model, n_layers=1, n_heads=2, ff_dim=32,
         max_seq_len=32, vocab_size=64, dropout=0.0,
@@ -170,6 +183,9 @@ def _write_phase_b_outcomes(outcomes: Path, card_names: list[str]) -> None:
 
 
 def _save_phase_a_scorer(path: Path, scorer_cfg: ScorerConfig, training_config: dict) -> None:
+    from sealed.domain.deck_scorer import DeckScorer
+    from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
+
     save_scorer_checkpoint(path, DeckScorer(scorer_cfg), training_config=training_config)
 
 
