@@ -4,7 +4,8 @@ Leaks found in this repo's deep-module passes, and the interface shape that hid 
 step 3 of the skill: for each exported name, read how callers use it, match the symptom here, and
 apply the fix shape. After a pass, add each new pattern (or a new example of an old one) with its
 commit, and update the `Seen` counts in the index. Passes so far: `sealed.infrastructure`
-(2026-12-21/22), `sealed.application` and `sealed.domain` (2026-12-22).
+(2026-12-21/22), `sealed.application` and `sealed.domain` (2026-12-22), `price_predictor`, split into
+`cards`, `forge_runner`, `run_files` and `price_predictor` (2026-12-22).
 
 Each entry: **symptom** (what callers do that gives the leak away), **fix** (the interface that
 hides it), **example** (package, commit), **watch out**.
@@ -17,32 +18,33 @@ and extend `Where` (or add a row); a pattern seen often is worth checking first 
 
 | # | Pattern | Symptom in one line | Seen | Where |
 |---|---|---|---|---|
-| 1 | Built object instead of payload | Callers rebuild objects from what a loader returns | 3 | checkpoints: scorer, picker, card encoder |
-| 2 | Typed value object, converted at the edge | A mapping of wire names crosses the boundary and is parsed back | 1 | forge_workers: collection caps |
+| 1 | Built object instead of payload | Callers rebuild objects from what a loader returns | 5 | checkpoints: scorer, picker, card encoder; price_predictor: the sklearn model, the price transformer |
+| 2 | Typed value object, converted at the edge | A mapping of wire names crosses the boundary and is parsed back | 2 | forge_workers: collection caps; worker_pool: the stop properties |
 | 3 | Slot object instead of path pairs | Callers receive paths and do `exists()`/read/write themselves | 1 | card_files: embedding slots |
-| 4 | Owner keeps its defaults | Several callers compute the same `x or y` fallback | 2 | card_files: embeddings beside the cards; command_line: `encode-cards` manifest directory |
+| 4 | Owner keeps its defaults | Several callers compute the same `x or y` fallback | 3 | card_files: embeddings beside the cards; command_line: `encode-cards` manifest directory; price_predictor: the model version (file stem, folder name or a literal, per caller) |
 | 5 | Writer object owns the format and resume | The package returns a formatted line; callers own open mode, newline, resume | 1 | corpus_files: generated decks |
 | 6 | One format, one writer, one reader | Another package writes the same file format by hand | 1 | corpus_files: effects coverage decks |
-| 7 | One-call resolver for a repeated call sequence | Several callers repeat the same 4–5 calls in the same order | 3 | trainer_resume; application: deck building; winnability labels in three scripts |
-| 8 | Writer beside its reader | The code writing a record lives in another layer than the code reading it | 2 | trainer_resume: training_config; forge_workers: the playtest round robin |
-| 9 | Run-files object owns names and save order | Callers name checkpoint files and decide what is saved first | 3 | checkpoints: scorer, picker; the scorer's file names (`84e94528a`) |
+| 7 | One-call resolver for a repeated call sequence | Several callers repeat the same 4–5 calls in the same order | 6 | trainer_resume; application: deck building; winnability labels in three scripts; forge_runner: classpath, then command, before staging is cleared; price_predictor: the MTGJSON join; cards: brace mana cost to `ManaCost` |
+| 8 | Writer beside its reader | The code writing a record lives in another layer than the code reading it | 3 | trainer_resume: training_config; forge_workers: the playtest round robin; conversion_record: `convert`'s record |
+| 9 | Run-files object owns names and save order | Callers name checkpoint files and decide what is saved first | 4 | checkpoints: scorer, picker; the scorer's file names (`84e94528a`); worker_pool: a run's slot logs |
 | 10 | Shared helper with the variance left outside | The same algorithm is copied across packages with small differences | 2 | card_files: embedding table; draft: missing-cards sample |
-| 11 | Flag group: register + validate into a value object | Callers add flags one by one and run several `*_error(args)` checks | 1 | collection_flags |
-| 12 | Composition root package | Tests import `run_*` and `_parse_*` from CLI modules | 1 | command_line |
+| 11 | Flag group: register + validate into a value object | Callers add flags one by one and run several `*_error(args)` checks | 2 | collection_flags; worker_pool: the stop flags |
+| 12 | Composition root package | Tests import `run_*` and `_parse_*` from CLI modules | 2 | command_line; price_predictor: command_line |
 | 13 | Merge adapters that drive the same thing | Two connectors launch the same worker | 1 | forge_workers: pool + playtest |
-| 14 | Delete surface only tests use | Parameters, fields or methods with no production caller | 5 | card_files: locator `tree=`/`script_file()`; `EncodeCardsConfig` paths; application: `validation_fraction`, `_count_output_lines`; forge_workers: playtest timeouts |
-| 15 | Drop pass-through re-exports | A package re-exports another package's name | 3 | `BASIC_LAND_NAMES`; `count_complete_lines_and_truncate_partial`; domain: `COLOR_ORDER` for `WUBRG` |
+| 14 | Delete surface only tests use | Parameters, fields or methods with no production caller | 7 | card_files: locator `tree=`/`script_file()`; `EncodeCardsConfig` paths; application: `validation_fraction`, `_count_output_lines`; forge_workers: playtest timeouts; worker_pool: `PoolOptions` intervals and the supervisors' pass-throughs; price_predictor: `TrainingExample` |
+| 15 | Drop pass-through re-exports | A package re-exports another package's name | 4 | `BASIC_LAND_NAMES`; `count_complete_lines_and_truncate_partial`; domain: `COLOR_ORDER` for `WUBRG`; run_files: `write_atomically` through `torch_checkpoint` |
 | 16 | Give the method instead of the attribute | A caller reads `obj._private` | 2 | card_files: `_cards_path`; application: a script calling two use cases' private methods |
 | 17 | One general-purpose entry instead of twins | One exported name per kind (scorer, picker) for the same shape | 2 | checkpoints (`cb66be430`, `84e94528a`); application: search and picker behind one `Builder` |
-| 18 | Un-export what callers neither build nor read | An exported type callers only name in a hint, or fill once as an argument bag | 5 | checkpoints: `*Snapshot`; forge_workers: `WorkerRecords`, `WorkerStopProtocol`; application: the results of `train-scorer`, `train-picker` and `encode-cards` |
+| 18 | Un-export what callers neither build nor read | An exported type callers only name in a hint, or fill once as an argument bag | 6 | checkpoints: `*Snapshot`; forge_workers: `WorkerRecords`, `WorkerStopProtocol`; application: the results of `train-scorer`, `train-picker` and `encode-cards`; price_predictor: the results of its loaders, training and evaluation |
 | 19 | Fix at construction what is fixed for the lifetime | Every call passes the same model, optimizer, directory | 4 | checkpoints: snapshots per save; trainer_resume: `load` per call; application: `Builder`, `WinnabilityLabelTable` |
-| 20 | Stateless class with one method → a function or a method of its argument | Callers build an object only to call one method on it | 8 | forge_workers: `MatchWorkerConnector`; checkpoints: `SealedEncoderStore`; application: the use-case classes |
-| 21 | Derive a list written twice | Two lists in each caller that must agree (one a subset of the other) | 3 | trainer_resume: resumable paths and manifest inputs; domain: cap defaults; price_predictor: the label file's columns |
+| 20 | Stateless class with one method → a function or a method of its argument | Callers build an object only to call one method on it | 12 | forge_workers: `MatchWorkerConnector`; checkpoints: `SealedEncoderStore`; application: the use-case classes; price_predictor: four use-case classes |
+| 21 | Derive a list written twice | Two lists in each caller that must agree (one a subset of the other) | 4 | trainer_resume: resumable paths and manifest inputs; domain: cap defaults; price_predictor: the label file's columns; cards: the tokenizer's reserved tokens |
 | 22 | Return the shape, not files in an order | A convention about line order or file names is known in several layers | 1 | forge_workers: the playtest round robin |
 | 23 | Resume from what the file says | A resumed run skips as many inputs as there are lines | 1 | application: `generate_decks` |
 | 24 | Name the input instead of guessing it beside another | A file is looked for next to the file a flag names | 1 | application: Phase B's vocabulary |
 | 25 | A layer that only forwards goes | A module calls one method of the layer below and nothing else | 1 | application: `generate_pools.py` |
 | 26 | Group for the map, keep the main module's import path | A flat folder whose names do not say what each file is part of | 1 | domain: `deck`, `match`, `deck_search`, `card_encoder`, `collection_settings` |
+| 27 | Shared code leaves the package it piled up in | Most importers of a package use code that is not about its subject | 4 | price_predictor: `cards`, `forge_runner`, `run_files`, and three modules moved to `sealed` |
 
 Anti-patterns, rejected in review: at the end.
 
@@ -61,6 +63,10 @@ Anti-patterns, rejected in review: at the end.
   checkpoint type, a run-files type and a snapshot type per model kind). Hiding the knowledge is
   half the job; fold the names back with patterns 17–19. Payload keys stay byte-identical and old
   checkpoints must load: characterise with real old files.
+- **Example:** `serve` built two dicts (`model`, `config`, `model_version`) that the service took apart,
+  and `predict` repeated the inverse transform and the rounding: `SklearnPriceModel.load(path)
+  .estimate(card)`, `PriceTransformerPredictor.load(dir, tokenizer).estimate(text)`, `fd51d8612`,
+  `f76b577eb`. Two objects, not one protocol: they read different inputs.
 
 ## 2. Typed value object, converted at the edge
 
@@ -73,6 +79,8 @@ Anti-patterns, rejected in review: at the end.
 - **Example:** `forge_workers` caps, `b607c125f`.
 - **Watch out:** manifests (`run.json`) must keep their keys and values; member order may move,
   so say so.
+- **Example:** the pool named one worker's `-D` stop properties; they are written with that worker's
+  other properties and the pool gives the paths, `15e8598dc`.
 
 ## 3. Slot object instead of path pairs
 
@@ -91,6 +99,8 @@ Anti-patterns, rejected in review: at the end.
 - **Example:** one copy survived the first pass in `command_line/_main.py`; `converted_cards(args)`
   builds the locator from the flags and the manifest asks it for its directory, `c0fe8421c`.
 - **Watch out:** grep for the expression after the move.
+- **Example:** the commands and the service made up a model's version from its path, so the rolling copy was reported as
+  `latest`; the store writes the version into the file and holds the one fallback, `fd51d8612`.
 
 ## 5. Writer object owns the format and resume
 
@@ -129,6 +139,10 @@ Anti-patterns, rejected in review: at the end.
   `WinnabilityLabelTable.from_games(...)`, `fd450f468`.
 - **Watch out:** a batched call is not bit for bit the single one (padding changes the last
   digits). Keep one method per behaviour and let each caller keep the one it had.
+- **Example:** four callers read MTGJSON and handed the two maps to a loader; the loaders take the paths,
+  `a7a04cef5`. `build_jvm_command` builds the classpath itself, so a missing JAR is refused before
+  anything is cleared, `7e7478a03`. `ManaCost.parse(convert_mana_cost(raw))` is
+  `ManaCost.parse_braces(raw)`, `e5db5e763`.
 
 ## 8. Writer beside its reader
 
@@ -139,6 +153,8 @@ Anti-patterns, rejected in review: at the end.
 - **Example:** `aa8619be6` (three copies gone).
 - **Example:** the playtest wrote its matches files in `application`, and `domain` read their
   outcomes; both are `forge_workers/_round_robin.py`, `c8fe9f845`.
+- **Example:** the `convert` command digested, compared and wrote the record every collector reads;
+  `convert_and_record(convert, run_dir, sources, outputs)` wraps the run, `da452d67a`.
 
 ## 9. Run-files object owns names and save order
 
@@ -153,6 +169,8 @@ Anti-patterns, rejected in review: at the end.
   the model (learning rates) still come from the trainer's config, read by field name.
 - **Example:** `RunCheckpoints(config, model, optimizer, card_encoder=None)`, `84e94528a`.
 - **Example:** bug `e345cbcd3`, then `ee194c1bf`.
+- **Example:** callers named slot logs, marked their ends and scanned them after the pool had written its
+  own status lines into one: `WorkerLogs` owns names, mark and order, `6418a8cba`.
 
 ## 10. Shared helper with the variance left outside
 
@@ -175,6 +193,8 @@ Anti-patterns, rejected in review: at the end.
 - **Example:** `collection_flags`, `0a5821fc1`.
 - **Watch out:** folding checks changes which error wins when two fail; a check that runs a JVM
   is stubbed at its owning module.
+- **Example:** `add_worker_stop_flags(parser, *, only_with)`, with the config fields made by
+  `stop_timeout_field()` and `recycle_seconds_field()`, `fa235350c`.
 
 ## 12. Composition root package
 
@@ -184,6 +204,7 @@ Anti-patterns, rejected in review: at the end.
   private subpackages exposing `add_parser` to their parent; tests go through
   `build_parser().parse_args(argv).func(args)`.
 - **Example:** `98356eeb1`.
+- **Example:** `price_predictor.infrastructure.command_line`, `4b627cde5`.
 
 ## 13. Merge adapters that drive the same thing
 
@@ -201,6 +222,8 @@ Anti-patterns, rejected in review: at the end.
 - **Example:** `TrainEncoderConfig.validation_fraction`, which no command set, `fd450f468`;
   `MatchOutcomeSupervisor._count_output_lines`, `1d1dd604a`.
 - **Watch out:** a config that a checkpoint records (`asdict(config)`) keeps its fields.
+- **Example:** four of `PoolOptions`' fields were set by tests only; they are class constants a test
+  patches, `790e163c6`.
 
 ## 15. Drop pass-through re-exports
 
@@ -294,6 +317,9 @@ Anti-patterns, rejected in review: at the end.
 - **Example:** twelve `DEFAULT_*` constants restated a dataclass's field defaults to its readers,
   which read `CollectionCaps()` instead, `867badad4`. A file's header was a tuple in its writer
   and another in its reader's package, kept equal by a test: `winnability_label_file`, `93466aa34`.
+- **Example:** `[MASK]`, `[PAD]`, `[UNK]` and `cardname` were spelled again by the vocabulary builder and
+  by the encoder's mask draw, which read `vocab.txt` a second time for their ids: `MtgTokenizer.MASK`
+  and `id_of`, `144560e27`.
 
 ## 22. Return the shape, not files in an order
 
@@ -339,6 +365,20 @@ Anti-patterns, rejected in review: at the end.
 - **Watch out:** grouping alone hides little. Count what each package hides, and keep torch out of a
   package a torch-free caller imports.
 
+## 27. Shared code leaves the package it piled up in
+
+- **Symptom:** a package named after one subject is imported for others, because it is the one every
+  package may import: `price_predictor.infrastructure` held the Forge JVMs, the run manifest and the
+  card format, and few of its outside importers wanted a price.
+- **Fix:** a top-level package per subject, below every package that uses it; a module only one
+  consumer's concepts explain moves to that consumer. Moves come first, import-only, one package per
+  commit; interfaces narrow afterwards.
+- **Example:** `f3655646c`, `b6f85f082`, `10c2748a5`, `ca6740c1b`, `422d1cfe0`; to `sealed`,
+  `e69b903c7`, `0fe3ae521`.
+- **Watch out:** a pickled class pins its module path (`FeatureEngineering`). Patches that replace a
+  dangerous call by its dotted name (the process kill) must move in the same commit, and their guard
+  test runs before any other. Code a running process imports late breaks when the move is merged.
+
 ## Anti-patterns (rejected)
 
 `Seen` counts how often a pass proposed it before it was rejected.
@@ -354,3 +394,7 @@ Anti-patterns, rejected in review: at the end.
 | Grouping by kind of class: the deck, scorer, search and picker in one domain package | 1 | it would load torch for `effects`' manabase and export ten names from one `__init__` |
 | A new exported class where methods on an exported one hide the same | 1 | `RoundRobin` beside `PlaytestConnector`: 5 names and 26 members, against 4 and 23 with two connector methods |
 | A new argument bag in a redesign (see 18) | 1 | `GeneratedDecksRun(pools_path, output, label, resume)`: `generate_decks` takes the existing `GeneratedDecksWriter` instead |
+| An object that acts and then judges its own traces | 1 | a worker pool that scans its own logs for the verdict: `WorkerLogs` stays beside it, as `effects` keeps one report over many pools |
+| A generic launcher that takes one worker's protocol as a parameter | 1 | `stop_properties` on `WorkerLaunch` |
+| One protocol over two objects whose inputs differ | 1 | a `PriceModel` over a `Card` and over text with printing data |
+| `domain`/`application`/`infrastructure` in a package with no domain | 1 | `forge_runner` and `run_files` hold their entries directly |
