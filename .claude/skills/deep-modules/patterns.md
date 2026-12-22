@@ -25,7 +25,7 @@ and extend `Where` (or add a row); a pattern seen often is worth checking first 
 | 6 | One format, one writer, one reader | Another package writes the same file format by hand | 1 | corpus_files: effects coverage decks |
 | 7 | One-call resolver for a repeated call sequence | Several callers repeat the same 4–5 calls in the same order | 1 | resume |
 | 8 | Writer beside its reader | The code writing a record lives in another layer than the code reading it | 1 | resume: training_config |
-| 9 | Run-files object owns names and save order | Callers name checkpoint files and decide what is saved first | 2 | checkpoints: scorer, picker (the scorer's names still on `TrainScorerConfig`) |
+| 9 | Run-files object owns names and save order | Callers name checkpoint files and decide what is saved first | 3 | checkpoints: scorer, picker; the scorer's file names (`84e94528a`) |
 | 10 | Shared helper with the variance left outside | The same algorithm is copied across packages with small differences | 2 | card_files: embedding table; draft: missing-cards sample |
 | 11 | Flag group: register + validate into a value object | Callers add flags one by one and run several `*_error(args)` checks | 1 | collection_flags |
 | 12 | Composition root package | Tests import `run_*` and `_parse_*` from CLI modules | 1 | command_line |
@@ -33,7 +33,7 @@ and extend `Where` (or add a row); a pattern seen often is worth checking first 
 | 14 | Delete surface only tests use | Parameters, fields or methods with no production caller | 2 | card_files: locator `tree=`/`script_file()`; `EncodeCardsConfig` paths |
 | 15 | Drop pass-through re-exports | A package re-exports another package's name | 2 | `BASIC_LAND_NAMES`; `count_complete_lines_and_truncate_partial` |
 | 16 | Give the method instead of the attribute | A caller reads `obj._private` | 1 | card_files: `_cards_path` |
-| 17 | One general-purpose entry instead of twins | One exported name per kind (scorer, picker) for the same shape | 1 | checkpoints |
+| 17 | One general-purpose entry instead of twins | One exported name per kind (scorer, picker) for the same shape | 1 | checkpoints (`cb66be430`, `84e94528a`) |
 | 18 | Un-export what callers neither build nor read | An exported type callers only name in a hint, or fill once as an argument bag | 2 | checkpoints: `*Snapshot`; forge_workers: `WorkerRecords`, `WorkerStopProtocol` |
 | 19 | Fix at construction what is fixed for the lifetime | Every call passes the same model, optimizer, directory | 2 | checkpoints: snapshots per save; resume: `load` per call |
 | 20 | Stateless class with one method → a function or a method of its argument | Callers build an object only to call one method on it | 2 | forge_workers: `MatchWorkerConnector`; checkpoints: `SealedEncoderStore` |
@@ -133,7 +133,10 @@ Anti-patterns, rejected in review: at the end.
 - **Fix:** one run object owns the names and the order. The names must be built inside, from
   what the run actually holds (the model's own config): file names computed by the caller's
   config leak the naming and go stale when the config differs from the model (a run started
-  from another checkpoint).
+  from another checkpoint: bug `12c9cdf51`). The same holds for the recorded config: its
+  architecture entries come from the model saved beside them. Training settings that are not in
+  the model (learning rates) still come from the trainer's config, read by field name.
+- **Example:** `RunCheckpoints(config, model, optimizer, card_encoder=None)`, `84e94528a`.
 - **Example:** bug `e345cbcd3`, then `ee194c1bf`.
 
 ## 10. Shared helper with the variance left outside
@@ -213,6 +216,9 @@ Anti-patterns, rejected in review: at the end.
   that only passes through.
 - **Fix:** an argument bag goes (pattern 19, keyword arguments, or flat fields on the object that
   travels); a pass-through object's type stays private.
+- **Example:** `WorkerRecords`, `WorkerStopProtocol` flattened into `WorkerLaunch`, `1ca460199`;
+  the snapshots, `84e94528a`. Flattening a bag into fields of the object that travels moves its
+  members rather than removing them: `--members` counts dataclass fields (25 → 22, not 25 → 13).
 - **Watch out:** a returned object whose members callers read is interface whether or not its
   class is exported. Hiding its name changes the count, not what callers know: shrink its
   members instead, and keep the name exported when callers store it in typed fields
@@ -235,6 +241,10 @@ Anti-patterns, rejected in review: at the end.
 - **Symptom:** `MatchWorkerConnector().start(launch)`, `SealedEncoderStore().save_encoder(...)`:
   callers build an object with no state only to call one method.
 - **Fix:** a module-level function, or a method on the object it takes (`launch.start()`).
+- **Example:** `WorkerLaunch.start()`, `1ca460199`; `save_sealed_encoder`, `6be99ee53`.
+- **Watch out:** tests that swapped the instance (`supervisor._connector = Fake()`) lose that
+  seam: patch the method on the class through one shared fixture (`worker_starts` in
+  `tests/unit/conftest.py`).
 - **Not a `@staticmethod`.** Java needs a class to hold a function; in Python the module is that
   namespace, so a class holding stateless functions adds a second name for nothing. Moving the
   method to `@staticmethod` keeps the class. The Google Python style guide forbids it outside an
@@ -250,6 +260,9 @@ Anti-patterns, rejected in review: at the end.
 - **Symptom:** each caller writes two lists that must agree, one a subset of the other (the
   resumable path flags, and the same flags minus one as the manifest's inputs).
 - **Fix:** the owner derives the second from the first (`ResumableFlags.input_paths(args)`).
+- **Example:** `aabf212fd`. Before removing a helper, list every value callers read through it:
+  draft read its recorded run directory through the removed `resumed_input_paths`, which needed
+  `.checkpoint_dir(args)`.
 
 ## Anti-patterns (rejected)
 
