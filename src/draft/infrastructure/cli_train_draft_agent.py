@@ -10,6 +10,7 @@ from draft.infrastructure.cli_common import (
     TRAINER_REQUIRED_PATHS,
     _add_card_embeddings_path,
     _add_checkpoint_dir,
+    _load_agent_checkpoint,
     _resolve_resumable,
 )
 from sealed.infrastructure.resume import ResumableFlags, Resumed
@@ -38,6 +39,7 @@ _RESUMABLE_FLAGS = ResumableFlags(
     _RESUMABLE_TRAIN_FLAGS,
     paths=frozenset({"drafts_path", "cards_path", "card_embeddings_path", "checkpoint_dir"}),
     required_paths=TRAINER_REQUIRED_PATHS,
+    load=_load_agent_checkpoint,
 )
 
 

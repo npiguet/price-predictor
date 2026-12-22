@@ -31,7 +31,6 @@ from sealed.infrastructure.command_line._generate_pools import (
 )
 from sealed.infrastructure.command_line._playtest_scorer import _build_playtest_scorer_parser
 from sealed.infrastructure.command_line._train_encoder import _build_train_encoder_parser
-from sealed.infrastructure.resume import resumed_input_paths
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -72,23 +71,14 @@ def _train_scorer_inputs(args: argparse.Namespace) -> list[str | Path | None]:
     """What a scorer run reads: the flags given, and on ``--resume`` the paths its
     checkpoint recorded for those not given."""
     return [
-        *resumed_input_paths(args, (
-            "outcomes_path", "cards_path", "card_embeddings_path", "encoder_checkpoint",
-        ), _train_scorer.load_checkpoint),
-        args.resume, args.scorer_checkpoint,
+        *_train_scorer.RESUMABLE_FLAGS.input_paths(args), args.resume, args.scorer_checkpoint,
     ]
 
 
 def _train_picker_inputs(args: argparse.Namespace) -> list[str | Path | None]:
     """What a picker run reads: the flags given, and on ``--resume`` the paths its
     checkpoint recorded for those not given."""
-    return [
-        *resumed_input_paths(args, (
-            "pools_path", "scorer_checkpoint", "auditor_scorer_checkpoint",
-            "cards_path", "card_embeddings_path", "picker_checkpoint",
-        ), _train_picker.load_checkpoint),
-        args.resume,
-    ]
+    return [*_train_picker.RESUMABLE_FLAGS.input_paths(args), args.resume]
 
 
 #: Each subcommand's run manifest (``.claude/skills/artifact-layout``): the

@@ -11,11 +11,7 @@ from sealed.infrastructure.command_line._train_picker._checks import (
     RESOLVED_CHECKS,
     first_refusal,
 )
-from sealed.infrastructure.command_line._train_picker._flags import (
-    RESUMABLE_FLAGS,
-    add_flags,
-    load_checkpoint,
-)
+from sealed.infrastructure.command_line._train_picker._flags import RESUMABLE_FLAGS, add_flags
 from sealed.infrastructure.resume import ResumeRefused
 
 
@@ -35,7 +31,7 @@ def _resolve_flags(args: argparse.Namespace) -> dict | int:
     from sealed.application.train_picker import TrainPickerConfig
 
     try:
-        return RESUMABLE_FLAGS.resolve(args, TrainPickerConfig, load_checkpoint).values
+        return RESUMABLE_FLAGS.resolve(args, TrainPickerConfig).values
     except ResumeRefused as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

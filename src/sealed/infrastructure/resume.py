@@ -10,24 +10,23 @@ refusals are made in. Every resumable trainer (``train-scorer``,
 ``default=None`` (a sentinel) and resolves them here, so the trainers cannot
 drift.
 
-A checkpoint is read through the trainer's own loader: any callable taking the
-``--resume`` path and returning an object whose ``training_config`` is the
-recorded config.
+A checkpoint is read through the trainer's own loader, given once with its
+flags: any callable taking the ``--resume`` path and returning an object whose
+``training_config`` is the recorded config. The same flags answer what a run
+reads and where it writes, for its run manifest.
 """
 
 from __future__ import annotations
 
 from argparse import Namespace
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Generic, TypeVar
 
 from price_predictor.domain.dataclass_defaults import field_default
 
-__all__ = [
-    "ResumableFlags", "ResumeRefused", "Resumed", "recorded_config", "resumed_input_paths",
-]
+__all__ = ["ResumableFlags", "ResumeRefused", "Resumed", "recorded_config"]
 
 C = TypeVar("C")
 
@@ -35,6 +34,9 @@ C = TypeVar("C")
 #: run never falls back to the default validation set or to the card
 #: embeddings beside the cards.
 _RESUMED_ENTRIES: tuple[str, ...] = ("validation_fraction", "card_embeddings_path")
+
+#: The path flag naming where a run writes: every trainer's run directory.
+_CHECKPOINT_DIR = "checkpoint_dir"
 
 
 class ResumeRefused(Exception):
@@ -79,20 +81,20 @@ class Resumed(Generic[C]):
 
 
 @dataclass(frozen=True)
-class ResumableFlags:
+class ResumableFlags(Generic[C]):
     """A trainer's resumable flags, each named for a field of its config
     dataclass: which of them hold paths, which paths a run cannot start
-    without, and the ``training_config`` entries its resumed checkpoint must
-    hold beyond the ones every trainer reads."""
+    without, the ``training_config`` entries its resumed checkpoint must
+    hold beyond the ones every trainer reads, and the trainer's loader of a
+    ``--resume`` checkpoint."""
 
     names: tuple[str, ...]
     paths: frozenset[str] = field(kw_only=True)
     required_paths: tuple[str, ...] = field(kw_only=True)
     required_entries: tuple[str, ...] = field(default=(), kw_only=True)
+    load: Callable[[Path], C] = field(kw_only=True)
 
-    def resolve(
-        self, args: Namespace, config_cls: type, load: Callable[[Path], C],
-    ) -> Resumed[C]:
+    def resolve(self, args: Namespace, config_cls: type) -> Resumed[C]:
         """Every resumable flag's value for the run ``args`` asks for.
 
         For each flag the value is the first of: the explicit CLI value
@@ -100,12 +102,12 @@ class ResumableFlags:
         or the default of ``config_cls``'s field. A path flag's value is a
         ``Path`` (``None`` stays ``None``).
 
-        Raises :class:`ResumeRefused`, in this order: when ``load`` finds no
-        checkpoint at ``--resume`` or refuses it for a missing entry; when its
-        recorded config lacks an entry a resumed run reads; when a required
-        path is neither given nor recorded.
+        Raises :class:`ResumeRefused`, in this order: when the loader finds
+        no checkpoint at ``--resume`` or refuses it for a missing entry; when
+        its recorded config lacks an entry a resumed run reads; when a
+        required path is neither given nor recorded.
         """
-        checkpoint = self._load_resumed(args, load)
+        checkpoint = self._load_resumed(args)
         recorded: Mapping[str, Any] = {} if checkpoint is None else (
             checkpoint.training_config  # type: ignore[attr-defined]
         )
@@ -115,7 +117,38 @@ class ResumableFlags:
         }
         return Resumed(values, checkpoint)
 
-    def _load_resumed(self, args: Namespace, load: Callable[[Path], C]) -> C | None:
+    def input_paths(self, args: Namespace) -> list[str | Path]:
+        """The paths the run reads, for its run manifest: every path flag but
+        the checkpoint directory, in the flags' order, each as given, else as
+        the ``--resume`` checkpoint recorded it. A checkpoint that cannot be
+        read adds nothing: the trainer reports that itself."""
+        recorded = self._recorded(args)
+        names = (
+            name for name in self.names if name in self.paths and name != _CHECKPOINT_DIR
+        )
+        values = (_given_or_recorded(args, name, recorded) for name in names)
+        return [value for value in values if value is not None]
+
+    def checkpoint_dir(self, args: Namespace) -> Path | None:
+        """The directory the run writes its checkpoints to, as ``resolve``
+        resolves it, for its run manifest: ``--checkpoint-dir``, else the one
+        the ``--resume`` checkpoint recorded; None when neither names one,
+        a run the trainer refuses."""
+        value = _given_or_recorded(args, _CHECKPOINT_DIR, self._recorded(args))
+        return None if value is None else Path(value)
+
+    def _recorded(self, args: Namespace) -> Mapping[str, Any]:
+        """The ``training_config`` of the checkpoint ``--resume`` names; empty
+        without ``--resume`` or where the checkpoint cannot be read."""
+        resume = getattr(args, "resume", None)
+        if resume is None:
+            return {}
+        try:
+            return self.load(Path(resume)).training_config  # type: ignore[attr-defined]
+        except (OSError, ValueError, KeyError, RuntimeError):
+            return {}
+
+    def _load_resumed(self, args: Namespace) -> C | None:
         """The ``--resume`` checkpoint, holding every entry a resumed run
         reads; None without ``--resume``."""
         if args.resume is None:
@@ -127,7 +160,7 @@ class ResumableFlags:
 
         path = Path(args.resume)
         try:
-            checkpoint = load(path)
+            checkpoint = self.load(path)
             recorded = dict(checkpoint.training_config)  # type: ignore[attr-defined]
             for key in (*_RESUMED_ENTRIES, *self.required_entries):
                 required_entry(recorded, key, path, "Train again instead of resuming it.")
@@ -159,32 +192,7 @@ class ResumableFlags:
         return value
 
 
-def _recorded_training_config(
-    load: Callable[[Path], Any], resume: str | Path | None,
-) -> Mapping[str, Any] | None:
-    """The ``training_config`` of the checkpoint ``--resume`` names, read by
-    ``load``, or None without ``--resume`` or where the checkpoint cannot be
-    read: the trainer reports that itself."""
-    if resume is None:
-        return None
-    try:
-        return load(Path(resume)).training_config
-    except (OSError, ValueError, KeyError, RuntimeError):
-        return None
-
-
-def resumed_input_paths(
-    args: Namespace, names: Iterable[str], load: Callable[[Path], Any],
-) -> list[str | Path]:
-    """The paths a run reads under ``names``, for its run manifest: each flag's
-    value, else the one recorded by the checkpoint ``--resume`` names, read by
-    ``load``."""
-    recorded = _recorded_training_config(load, getattr(args, "resume", None))
-    paths: list[str | Path] = []
-    for name in names:
-        value = getattr(args, name, None)
-        if value is None and recorded is not None:
-            value = recorded.get(name)
-        if value is not None:
-            paths.append(value)
-    return paths
+def _given_or_recorded(args: Namespace, name: str, recorded: Mapping[str, Any]) -> Any:
+    """The flag's value, else the one a resumed checkpoint recorded."""
+    value = getattr(args, name, None)
+    return recorded.get(name) if value is None else value

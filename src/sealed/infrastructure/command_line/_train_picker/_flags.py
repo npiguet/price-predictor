@@ -254,4 +254,5 @@ RESUMABLE_FLAGS = ResumableFlags(
         "cards_path", "card_embeddings_path", "checkpoint_dir", "picker_checkpoint",
     }),
     required_paths=("scorer_checkpoint", "cards_path", "checkpoint_dir"),
+    load=load_checkpoint,
 )

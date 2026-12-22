@@ -38,7 +38,7 @@ def _resolve_flags(args: argparse.Namespace) -> Resumed | int:
     try:
         if args.scorer_checkpoint is not None:
             load_checkpoint(Path(args.scorer_checkpoint))
-        return RESUMABLE_FLAGS.resolve(args, TrainScorerConfig, load_checkpoint)
+        return RESUMABLE_FLAGS.resolve(args, TrainScorerConfig)
     except (FileNotFoundError, MissingCheckpointEntry, ResumeRefused) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

@@ -232,4 +232,5 @@ RESUMABLE_FLAGS = ResumableFlags(
     }),
     required_paths=("outcomes_path", "cards_path", "checkpoint_dir"),
     required_entries=("card_encoder_lr",),
+    load=load_checkpoint,
 )

@@ -56,7 +56,7 @@ def _resolve_resumable(
     checkpoint; None after printing the error when that checkpoint is missing
     or lacks an entry the run needs, or when a required path is not given."""
     try:
-        return flags.resolve(args, config_cls, _load_agent_checkpoint)
+        return flags.resolve(args, config_cls)
     except ResumeRefused as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return None

@@ -45,9 +45,7 @@ _INTERFACES: dict[str, set[str]] = {
     "forge_workers": {
         "PlaytestConnector", "WorkerDecks", "WorkerLaunch", "dropped_events_report",
     },
-    "resume": {
-        "ResumableFlags", "ResumeRefused", "Resumed", "recorded_config", "resumed_input_paths",
-    },
+    "resume": {"ResumableFlags", "ResumeRefused", "Resumed", "recorded_config"},
     "scorer_examples": {
         "EmbeddingTable", "TrainingBatch", "build_training_examples", "example_loader",
     },

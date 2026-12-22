@@ -15,14 +15,19 @@ from collections.abc import Callable
 from pathlib import Path
 
 from draft.infrastructure.cli_analyze_generated_decks import _build_analyze_generated_decks_parser
-from draft.infrastructure.cli_common import _load_agent_checkpoint
 from draft.infrastructure.cli_generate_draft_data import _build_generate_draft_data_parser
 from draft.infrastructure.cli_play_draft_games import _build_play_draft_games_parser
-from draft.infrastructure.cli_train_draft_agent import _build_train_draft_agent_parser
+from draft.infrastructure.cli_train_draft_agent import (
+    _RESUMABLE_FLAGS,
+    _build_train_draft_agent_parser,
+)
 from draft.infrastructure.cli_train_draft_agent_online import (
     _build_train_draft_agent_online_parser,
 )
-from draft.infrastructure.cli_train_draft_agent_rl import _build_train_draft_agent_rl_parser
+from draft.infrastructure.cli_train_draft_agent_rl import (
+    _RL_RESUMABLE_FLAGS,
+    _build_train_draft_agent_rl_parser,
+)
 from draft.infrastructure.cli_validate_builder import _build_validate_builder_parser
 from draft.infrastructure.draft_record_io import exit_2_on_missing_draft_field
 from price_predictor.infrastructure.cli_run_manifest import (
@@ -33,7 +38,7 @@ from price_predictor.infrastructure.cli_run_manifest import (
     labelled_paths,
     tag_subcommands,
 )
-from sealed.infrastructure.resume import resumed_input_paths
+from sealed.infrastructure.resume import ResumableFlags
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -54,25 +59,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 # ── run manifests ─────────────────────────────────────────────────────
 
-def _offline_checkpoint_dir(args: argparse.Namespace) -> Path | None:
-    """An offline trainer's run directory, resolved as the trainer resolves it:
-    ``--checkpoint-dir``, else on ``--resume`` the directory the resumed run
-    recorded; ``None`` (no manifest) when neither names one, which the trainer refuses."""
-    if args.checkpoint_dir is not None:
-        return Path(args.checkpoint_dir)
-    recorded = resumed_input_paths(args, ("checkpoint_dir",), _load_agent_checkpoint)
-    return Path(recorded[0]) if recorded else None
+def _offline_trainer(flags: ResumableFlags, *more_inputs: str) -> Writes:
+    """An offline trainer's run manifest. Its run directory is resolved as the
+    trainer resolves it: ``--checkpoint-dir``, else on ``--resume`` the
+    directory the resumed run recorded; no manifest when neither names one,
+    which the trainer refuses. It reads the path flags given, on ``--resume``
+    the paths its checkpoint recorded for those not given, and the checkpoint
+    it starts from."""
 
+    def inputs(args: argparse.Namespace) -> list[str | Path | None]:
+        return [*flags.input_paths(args), args.resume, args.checkpoint]
 
-def _offline_training_inputs(args: argparse.Namespace) -> list[str | Path | None]:
-    """What an offline trainer reads: the flags given, and on ``--resume`` the paths
-    its checkpoint recorded for those not given."""
-    return [
-        *resumed_input_paths(
-            args, ("drafts_path", "cards_path", "card_embeddings_path"), _load_agent_checkpoint,
-        ),
-        args.resume, args.checkpoint,
-    ]
+    return Writes(flags.checkpoint_dir, inputs=(inputs, *more_inputs))
 
 
 #: Each subcommand's run manifest (``.claude/skills/artifact-layout``): the
@@ -85,13 +83,8 @@ RUN_MANIFESTS: ManifestTable = {
             lambda args: labelled_paths(args.agent_checkpoints),
         ),
     ),
-    "train-draft-agent": Writes(
-        _offline_checkpoint_dir, inputs=(_offline_training_inputs,),
-    ),
-    "train-draft-agent-rl": Writes(
-        _offline_checkpoint_dir,
-        inputs=(_offline_training_inputs, "critic_corpus"),
-    ),
+    "train-draft-agent": _offline_trainer(_RESUMABLE_FLAGS),
+    "train-draft-agent-rl": _offline_trainer(_RL_RESUMABLE_FLAGS, "critic_corpus"),
     # Its run directory is --checkpoint-dir.
     "train-draft-agent-online": Writes(
         "checkpoint_dir",
