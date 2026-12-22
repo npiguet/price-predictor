@@ -42,7 +42,7 @@ and extend `Where` (or add a row); a pattern seen often is worth checking first 
 | 23 | Resume from what the file says | A resumed run skips as many inputs as there are lines | 1 | application: `generate_decks` |
 | 24 | Name the input instead of guessing it beside another | A file is looked for next to the file a flag names | 1 | application: Phase B's vocabulary |
 | 25 | A layer that only forwards goes | A module calls one method of the layer below and nothing else | 1 | application: `generate_pools.py` |
-| 26 | Group for the map, keep the main module's import path | A flat folder whose names do not say what each file is part of | 5 | domain: `deck`, `match`, `deck_search`, `card_encoder`, `collection_settings` |
+| 26 | Group for the map, keep the main module's import path | A flat folder whose names do not say what each file is part of | 1 | domain: `deck`, `match`, `deck_search`, `card_encoder`, `collection_settings` |
 
 Anti-patterns, rejected in review: at the end.
 
@@ -352,3 +352,5 @@ Anti-patterns, rejected in review: at the end.
 | A one-consumer abstraction | 1 | a full `ScorerDataset` |
 | Hiding knowledge by adding names without folding them back (see 17–19) | 1 | the first `checkpoints` redesign, 6 → 12 names |
 | Grouping by kind of class: the deck, scorer, search and picker in one domain package | 1 | it would load torch for `effects`' manabase and export ten names from one `__init__` |
+| A new exported class where methods on an exported one hide the same | 1 | `RoundRobin` beside `PlaytestConnector`: 5 names and 26 members, against 4 and 23 with two connector methods |
+| A new argument bag in a redesign (see 18) | 1 | `GeneratedDecksRun(pools_path, output, label, resume)`: `generate_decks` takes the existing `GeneratedDecksWriter` instead |
