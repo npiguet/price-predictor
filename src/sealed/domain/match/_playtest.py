@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from sealed.domain.match import Side, match_winner
+from sealed.domain.match._outcome import Side, match_winner
 
 
 @dataclass(frozen=True)

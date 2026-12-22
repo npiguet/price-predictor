@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 from typing import TypeVar
 
-from sealed.domain.playtest_results import PlaytestOutcome
+from sealed.domain.match import PlaytestOutcome
 
 T = TypeVar("T")
 

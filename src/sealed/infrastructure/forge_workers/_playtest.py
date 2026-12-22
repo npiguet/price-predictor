@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from price_predictor.infrastructure import jvm_processes
-from sealed.domain.playtest_results import PlaytestOutcome
+from sealed.domain.match import PlaytestOutcome
 from sealed.infrastructure.forge_workers._playtest_workers import run_workers
 from sealed.infrastructure.forge_workers._round_robin import (
     decks_per_side,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from sealed.domain.playtest_results import PlaytestOutcome, PlaytestResults, aggregate_results
+from sealed.domain.match import PlaytestOutcome, PlaytestResults, aggregate_results
 
 
 def _aggregates(result: PlaytestResults) -> tuple[float, float, float, float]:

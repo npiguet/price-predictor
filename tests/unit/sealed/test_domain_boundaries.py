@@ -23,11 +23,15 @@ _INTERFACES: dict[str, set[str]] = {
     "deck_search": {
         "COLOR_PAIRS_STRATEGY", "NONLAND_DECK_SIZE", "DeckSearch", "DeckSearchSettings",
     },
+    "match": {
+        "CardsPlayedRow", "MatchOutcome", "PlaytestOutcome", "PlaytestResults", "Side",
+        "aggregate_results", "match_winner",
+    },
 }
 
 #: The entries that load no torch: the corpus readers, the worker launch and the
 #: ``effects`` collectors import them alone.
-_TORCH_FREE: tuple[str, ...] = ()
+_TORCH_FREE: tuple[str, ...] = ("match",)
 
 _LAYER = BoundedFolder(_PREFIX, _INTERFACES, partial=True)
 

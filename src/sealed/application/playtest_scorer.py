@@ -15,7 +15,7 @@ import torch
 
 from sealed.application.deck_building import Builder, format_decks_for_display, score_decks
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
-from sealed.domain.playtest_results import PlaytestResults, aggregate_results
+from sealed.domain.match import PlaytestResults, aggregate_results
 from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import load_scorer
 from sealed.infrastructure.corpus_files import read_pools
