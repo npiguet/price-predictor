@@ -42,6 +42,9 @@ class BoundedFolder:
             if path.name not in ("__init__.py", "__pycache__")
         }
 
+    def all_files(self) -> list[Path]:
+        return python_files(self.folder)
+
     def package_files(self, package: str) -> list[Path]:
         module = self.folder / f"{package}.py"
         if module.is_file():
