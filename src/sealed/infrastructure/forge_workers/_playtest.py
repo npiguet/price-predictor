@@ -44,7 +44,7 @@ class PlaytestConnector:
             set_code: MTG set code (e.g. ``RVR``). When ``None``, the Java
                 worker draws a random sealed-legal set per pool.
             pool_count: Number of sealed pools to generate.
-            pools_path: Directory where pools.txt will be written.
+            pools_path: Directory where pools.txt will be written, created when absent.
             one_random_set: With no ``set_code``, the worker draws one
                 sealed-legal set and opens every pool from it; each pool line
                 records which.
@@ -53,6 +53,7 @@ class PlaytestConnector:
             FileNotFoundError: If the JAR is not found or java is not on PATH.
             RuntimeError: If the worker exits with a non-zero code.
         """
+        pools_path.mkdir(parents=True, exist_ok=True)
         result = jvm_processes.run_forge_worker(
             "com.pricepredictor.connector.PoolMain",
             main_args=self._pool_args(set_code, pool_count, pools_path, one_random_set),

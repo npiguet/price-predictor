@@ -153,7 +153,6 @@ class ScorerPlaytestUseCase:
         """Open ``n_pools`` pools of ``set_code``, or of one sealed-legal set
         the Java worker draws when None, and name the set they came from."""
         pools_path = work_dir / "pools"
-        pools_path.mkdir(exist_ok=True)
         print(f"Generating pools from set: {set_code or 'one random sealed-legal set'}")
         PlaytestConnector().generate_pools(
             set_code, n_pools, pools_path, one_random_set=set_code is None,

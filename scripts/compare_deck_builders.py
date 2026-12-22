@@ -91,7 +91,6 @@ def _load_pools(args: argparse.Namespace) -> tuple[Path, list[SealedPool]]:
         _log(f"Using existing pools: {args.pools_path}")
         return args.pools_path, read_pools(args.pools_path)
     pools_dir = args.output_dir / "pools"
-    pools_dir.mkdir(parents=True, exist_ok=True)
     _log(f"Generating {args.size} pools (set={args.set_code or 'random'})...")
     PlaytestConnector().generate_pools(args.set_code, args.size, pools_dir)
     pools_file = pools_dir / "pools.txt"

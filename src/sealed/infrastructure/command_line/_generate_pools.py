@@ -51,21 +51,14 @@ def _build_generate_pools_parser(subparsers) -> None:
 
 def run_generate_pools(args: argparse.Namespace) -> int:
     """Execute the generate-pools command."""
-    from sealed.application.generate_pools import GeneratePoolsUseCase
     from sealed.infrastructure.forge_workers import PlaytestConnector
-
-    set_code = args.set_code
-    pool_count = args.size
-
-    pools_path = _pools_dir(args)
 
     connector = PlaytestConnector(
         exclude_cards=Path(args.exclude_cards) if args.exclude_cards else None,
     )
-    use_case = GeneratePoolsUseCase()
 
     try:
-        use_case.execute(set_code, pool_count, pools_path, connector)
+        connector.generate_pools(args.set_code, args.size, _pools_dir(args))
     except FileNotFoundError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

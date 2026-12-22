@@ -165,6 +165,22 @@ class TestPoolGenerationErrorPropagation:
         with patch(RUN_FORGE_WORKER, return_value=mock_result):
             connector.generate_pools("RVR", 10, tmp_path / "pools")
 
+    @pytest.mark.parametrize("made_before", [False, True])
+    def test_the_output_directory_is_there_when_the_worker_starts(self, tmp_path, made_before):
+        pools_path = tmp_path / "sealed" / "pools" / "RVR"
+        if made_before:
+            pools_path.mkdir(parents=True)
+        existed = []
+
+        def worker(*_args, **_kwargs):
+            existed.append(pools_path.is_dir())
+            return MagicMock(returncode=0)
+
+        with patch(RUN_FORGE_WORKER, side_effect=worker):
+            PlaytestConnector().generate_pools("RVR", 10, pools_path)
+
+        assert existed == [True]
+
     def test_java_not_found_raises_file_not_found(self, tmp_path):
         connector = PlaytestConnector()
 
