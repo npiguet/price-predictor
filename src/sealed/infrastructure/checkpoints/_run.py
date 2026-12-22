@@ -15,17 +15,34 @@ from sealed.infrastructure.checkpoints._kinds import kind_of
 from sealed.infrastructure.resume import recorded_config
 
 
+def _recorded(config: Any, model: nn.Module) -> dict[str, Any]:
+    """``config`` as a run's checkpoints record it, its architecture entries
+    (those named like a field of the model's own config) holding the
+    architecture of ``model``.
+
+    A fresh model was built from those entries; a model loaded from a
+    starting checkpoint was not, and the trainer's architecture flags,
+    refused beside that checkpoint, hold their defaults. Recording the
+    model's keeps the record true to the weights saved beside it, for the
+    run and for every run resumed from it."""
+    architecture = asdict(model.config)  # type: ignore[call-overload]
+    return {
+        name: architecture.get(name, value) for name, value in recorded_config(config).items()
+    }
+
+
 class RunCheckpoints:
     """The two checkpoints a run keeps in its ``config.checkpoint_dir``,
     created when missing: ``latest``, written at every save, and ``best``,
     written on a new best validation metric. Each carries ``training_config``,
-    the run's ``config`` as recorded, which a resumed run reads its flags from.
+    the run's ``config`` as recorded, which a resumed run reads its flags from;
+    its architecture entries are those of ``model``.
 
     The run is a scorer's or a picker's by the ``model`` it trains; a scorer's
     Phase B run (encoder fine-tuning) also gives the ``card_encoder`` trained
     beside the scorer, which its checkpoints carry. The files are named
-    inside: a scorer's for its architecture, learning rates and margin
-    weighting, a picker's best for the time the run started.
+    inside: a scorer's for its architecture, the run's learning rates and
+    margin weighting, a picker's best for the time the run started.
     """
 
     def __init__(
@@ -38,7 +55,7 @@ class RunCheckpoints:
         kind = kind_of(type(model))
         directory: Path = config.checkpoint_dir
         directory.mkdir(parents=True, exist_ok=True)
-        latest_name, best_name = kind.file_names(config, card_encoder)
+        latest_name, best_name = kind.file_names(config, model, card_encoder)
         self._latest = directory / latest_name
         #: Where this run's best model is written.
         self.best_path = directory / best_name
@@ -46,7 +63,7 @@ class RunCheckpoints:
         self._model = model
         self._optimizer = optimizer
         self._card_encoder = card_encoder
-        self._training_config = recorded_config(config)
+        self._training_config = _recorded(config, model)
 
     def save(self, epoch: int, best: float, *, new_best: bool) -> None:
         """Write the run as it stands after ``epoch``, ``best`` being the

@@ -3,6 +3,8 @@ loop, its chunked path, and the per-group gradient clipping."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import torch
 
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
@@ -55,6 +57,47 @@ class TestPhaseBTraining:
         assert loaded.training_config["scorer_checkpoint"] == str(
             phase_b_setup["phase_a_checkpoint"]
         )
+
+    def test_a_start_from_a_small_scorer_names_and_records_its_architecture(
+        self, phase_b_setup, tmp_path,
+    ):
+        """The architecture flags are refused beside ``--scorer-checkpoint``, so
+        the run's config holds their defaults; the scorer trained is the
+        loaded one. A run resumed from the checkpoint writes the same files."""
+        from sealed.application.train_scorer import TrainScorerUseCase
+        from sealed.infrastructure.checkpoints import load_training_checkpoint
+        from tests.unit.sealed.checkpoint_files import best_checkpoint, save_scorer_checkpoint
+
+        small = {"n_layers": 1, "n_heads": 2, "n_seeds": 2, "d_ff": 32, "mlp_hidden": 16}
+        d_model = phase_b_setup["scorer_config"].d_model
+        start = tmp_path / "small_phase_a.pt"
+        save_scorer_checkpoint(start, DeckScorer(ScorerConfig(d_model=d_model, **small)))
+        run_dir = tmp_path / "run"
+        config = TrainScorerConfig(
+            outcomes_path=phase_b_setup["outcomes_file"], cards_path=phase_b_setup["cards_dir"],
+            checkpoint_dir=run_dir, scorer_checkpoint=start,
+            encoder_checkpoint=phase_b_setup["encoder_checkpoint"],
+            card_encoder_lr=1e-5, lr=1e-5, epochs=1, batch_size=4,
+        )
+
+        TrainScorerUseCase().execute(config)
+
+        best = best_checkpoint(run_dir)
+        assert best.name == "best_phaseB_l1_h2_s2_ff32_mlp16_lr1e-05_cenclr1e-05.pt"
+        recorded = load_training_checkpoint(best, DeckScorer).training_config
+        assert {name: recorded[name] for name in small} == small
+
+        resumed = TrainScorerConfig(**{
+            **recorded, "resume": run_dir / "latest_phaseB.pt", "scorer_checkpoint": None,
+            **{name: Path(recorded[name]) for name in (
+                "outcomes_path", "cards_path", "checkpoint_dir", "encoder_checkpoint",
+            )},
+        })
+        TrainScorerUseCase().execute(resumed)
+
+        assert best_checkpoint(run_dir) == best
+        again = load_training_checkpoint(run_dir / "latest_phaseB.pt", DeckScorer)
+        assert {name: again.training_config[name] for name in small} == small
 
     def test_within_batch_cache_runs_encoder_once_per_unique_card(
         self, phase_b_setup,

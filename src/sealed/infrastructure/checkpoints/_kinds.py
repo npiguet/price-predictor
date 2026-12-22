@@ -32,8 +32,9 @@ class Kind:
     #: What to do about a checkpoint that lacks an entry.
     retrain: str
     #: The names of a run's ``latest`` and ``best`` files, given the run's
-    #: config and the card encoder it trains beside its model (or None).
-    file_names: Callable[[Any, nn.Module | None], tuple[str, str]]
+    #: config, the model it trains and the card encoder it trains beside it
+    #: (or None).
+    file_names: Callable[[Any, Any, nn.Module | None], tuple[str, str]]
     #: A weight the model's state must hold, or None.
     required_weight: str | None = None
 
@@ -44,15 +45,22 @@ class Kind:
 _MARGIN_SUFFIXES = {"linear": "_mwlin", "log": "_mwlog"}
 
 
-def _scorer_file_names(config: Any, card_encoder: nn.Module | None) -> tuple[str, str]:
-    """A scorer run's files: ``best`` named for the architecture and the
-    learning rates, both for the margin weighting, and both marked ``phaseB``
-    on an encoder fine-tuning run, whose files must not overwrite those of
-    the Phase A run it started from in the same directory."""
+def _scorer_file_names(
+    config: Any, scorer: DeckScorer, card_encoder: nn.Module | None,
+) -> tuple[str, str]:
+    """A scorer run's files: ``best`` named for the scorer's architecture and
+    the run's learning rates, both for the margin weighting, and both marked
+    ``phaseB`` on an encoder fine-tuning run, whose files must not overwrite
+    those of the Phase A run it started from in the same directory.
+
+    The architecture is read off the scorer the run trains, never off the
+    trainer's config: a run started from a checkpoint trains the scorer it
+    loaded, whatever the trainer's architecture flags default to."""
     suffix = _MARGIN_SUFFIXES.get(config.margin_weighting, "")
+    built = scorer.config
     trained = (
-        f"l{config.n_layers}_h{config.n_heads}_s{config.n_seeds}"
-        f"_ff{config.d_ff}_mlp{config.mlp_hidden}_lr{config.lr}"
+        f"l{built.n_layers}_h{built.n_heads}_s{built.n_seeds}"
+        f"_ff{built.d_ff}_mlp{built.mlp_hidden}_lr{config.lr}"
     )
     if card_encoder is None:
         return f"latest{suffix}.pt", f"best_{trained}{suffix}.pt"
@@ -62,7 +70,9 @@ def _scorer_file_names(config: Any, card_encoder: nn.Module | None) -> tuple[str
     )
 
 
-def _picker_file_names(_config: Any, _card_encoder: nn.Module | None) -> tuple[str, str]:
+def _picker_file_names(
+    _config: Any, _picker: DeckPicker, _card_encoder: nn.Module | None,
+) -> tuple[str, str]:
     """A picker run's files: its best is its own, named for the time the run
     started."""
     return "latest.pt", f"best_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pt"

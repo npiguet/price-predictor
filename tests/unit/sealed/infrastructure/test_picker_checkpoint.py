@@ -158,6 +158,19 @@ class TestRunCheckpoints:
             assert loaded.training_config["checkpoint_dir"] == str(tmp_path)
 
 
+def test_a_run_started_from_a_checkpoint_records_the_architecture_of_its_picker(tmp_path):
+    """The trainer's architecture flags, refused beside the starting
+    checkpoint, keep their defaults; the record names the picker trained."""
+    picker = DeckPicker(DeckPickerConfig(embedding_dim=EMB_DIM, d_model=16, n_layers=1, n_heads=2))
+    optimizer = torch.optim.AdamW(picker.parameters(), lr=1e-3)
+
+    RunCheckpoints(picker_run_config(tmp_path), picker, optimizer).save(0, 0.0, new_best=False)
+
+    recorded = load_training_checkpoint(tmp_path / "latest.pt", DeckPicker).training_config
+    architecture = ("d_model", "n_layers", "n_heads", "d_ff", "dropout")
+    assert [recorded[name] for name in architecture] == [16, 1, 2, picker.config.d_ff, 0.0]
+
+
 def test_load_picker_is_the_saved_picker_in_eval_mode_on_the_device(tmp_path):
     model = _make_model()
     path = tmp_path / "picker.pt"

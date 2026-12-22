@@ -274,9 +274,11 @@ class TestRunCheckpoints:
 
 class TestFileNames:
     def test_the_best_file_is_named_for_the_architecture_and_the_learning_rate(self, tmp_path):
-        checkpoints = _run(
-            tmp_path, n_layers=3, n_heads=8, n_seeds=2, d_ff=2048, mlp_hidden=128, lr=5e-4,
-        )
+        scorer = DeckScorer(ScorerConfig(
+            n_layers=3, n_heads=8, n_seeds=2, d_ff=2048, mlp_hidden=128,
+        ))
+        optimizer = torch.optim.Adam(scorer.parameters(), lr=1e-3)
+        checkpoints = RunCheckpoints(scorer_run_config(tmp_path, lr=5e-4), scorer, optimizer)
 
         checkpoints.save(0, 0.5, new_best=True)
 
@@ -308,6 +310,37 @@ class TestFileNames:
         assert _files(tmp_path) == [
             f"best_l6_h4_s4_ff1088_mlp256_lr1e-05{suffix}.pt", f"latest{suffix}.pt",
         ]
+
+
+#: A scorer smaller than the trainer's default architecture flags describe.
+_SMALL = {"n_layers": 1, "n_heads": 2, "n_seeds": 2, "d_ff": 32, "mlp_hidden": 16, "dropout": 0.0}
+
+
+class TestARunStartedFromACheckpoint:
+    """A Phase B run starts from a Phase A scorer of any architecture, while
+    the trainer's architecture flags, refused beside the starting checkpoint,
+    keep their defaults: the run's files and record name the scorer trained."""
+
+    @staticmethod
+    def _saved(run_dir: Path) -> RunCheckpoints:
+        scorer = DeckScorer(ScorerConfig(**_SMALL))
+        optimizer = torch.optim.Adam(scorer.parameters(), lr=1e-3)
+        config = scorer_run_config(run_dir, lr=1e-5, card_encoder_lr=1e-6)
+        checkpoints = RunCheckpoints(config, scorer, optimizer, _sealed_encoder())
+        checkpoints.save(0, 0.5, new_best=True)
+        return checkpoints
+
+    def test_the_best_file_is_named_for_the_scorer_the_run_trains(self, tmp_path):
+        best = self._saved(tmp_path).best_path
+
+        assert best.name == "best_phaseB_l1_h2_s2_ff32_mlp16_lr1e-05_cenclr1e-06.pt"
+
+    def test_the_record_names_the_architecture_of_the_scorer_saved_beside_it(self, tmp_path):
+        best = self._saved(tmp_path).best_path
+
+        recorded = load_training_checkpoint(best, DeckScorer).training_config
+        assert {name: recorded[name] for name in _SMALL} == _SMALL
+        assert (recorded["lr"], recorded["card_encoder_lr"]) == (1e-5, 1e-6)
 
 
 def test_load_scorer_is_the_saved_scorer_in_eval_mode_on_the_device(tmp_path):
