@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit.effects.file_builders import fresh_interpreter_env
+from tests.unit.torch_free import torch_verdicts
 
 _SRC = Path(__file__).resolve().parents[3] / "src"
 
@@ -372,14 +372,11 @@ _TORCH_FREE = (
 )
 
 
-@pytest.mark.parametrize("module", _TORCH_FREE)
-def test_corpus_side_modules_never_load_torch(module: str) -> None:
-    import subprocess
-    import sys
+@pytest.fixture(scope="module")
+def torch_free_verdicts() -> dict[str, str]:
+    return torch_verdicts(_TORCH_FREE)
 
-    probe = f"import sys, {module}\nprint('torch' in sys.modules)\n"
-    result = subprocess.run(
-        [sys.executable, "-c", probe], capture_output=True, text=True, check=True,
-        env=fresh_interpreter_env(),
-    )
-    assert result.stdout.strip() == "False", f"{module} loads torch"
+
+@pytest.mark.parametrize("module", _TORCH_FREE)
+def test_corpus_side_modules_never_load_torch(module: str, torch_free_verdicts) -> None:
+    assert not torch_free_verdicts[module], f"{module}: {torch_free_verdicts[module]}"

@@ -16,14 +16,12 @@ from __future__ import annotations
 
 import ast
 import re
-import subprocess
-import sys
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from tests.unit.effects.file_builders import fresh_interpreter_env
+from tests.unit.torch_free import torch_verdicts
 
 _ROOT = Path(__file__).resolve().parents[3]
 _FOLDER = _ROOT / "src" / "sealed" / "infrastructure"
@@ -246,16 +244,11 @@ def test_a_package_imports_only_along_the_declared_directions(package):
     assert not violations, "\n  ".join([f"{package} may not import:", *violations])
 
 
+@pytest.fixture(scope="module")
+def torch_free_verdicts() -> dict[str, str]:
+    return torch_verdicts([f"{_PREFIX}.{package}" for package in _TORCH_FREE])
+
+
 @pytest.mark.parametrize("package", _TORCH_FREE)
-def test_a_torch_free_package_loads_no_torch(package):
-    """In a fresh interpreter: a module torch was already imported into would
-    hide a package that imports it."""
-    probe = (
-        f"import sys, {_PREFIX}.{package}; "
-        "sys.exit('torch was loaded' if 'torch' in sys.modules else 0)"
-    )
-    result = subprocess.run(
-        [sys.executable, "-c", probe], env=fresh_interpreter_env(),
-        capture_output=True, text=True, check=False,
-    )
-    assert result.returncode == 0, result.stderr
+def test_a_torch_free_package_loads_no_torch(package, torch_free_verdicts):
+    assert not torch_free_verdicts[f"{_PREFIX}.{package}"]
