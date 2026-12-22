@@ -25,7 +25,7 @@ import torch
 
 from sealed.domain.card_embedding_layout import card_colors, is_land_embedding
 from sealed.domain.deck_scorer import DeckScorer
-from sealed.domain.deck_search_moves import (
+from sealed.domain.deck_search._moves import (
     NONLAND_DECK_SIZE,
     CandidateBatch,
     WorkingDeck,

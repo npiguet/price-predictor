@@ -19,7 +19,11 @@ from tests.unit.torch_free import torch_verdicts
 _PREFIX = "sealed.domain"
 
 #: Each entry's interface. Widening one is a decision: it is made here.
-_INTERFACES: dict[str, set[str]] = {}
+_INTERFACES: dict[str, set[str]] = {
+    "deck_search": {
+        "COLOR_PAIRS_STRATEGY", "NONLAND_DECK_SIZE", "DeckSearch", "DeckSearchSettings",
+    },
+}
 
 #: The entries that load no torch: the corpus readers, the worker launch and the
 #: ``effects`` collectors import them alone.

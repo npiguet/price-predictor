@@ -14,16 +14,16 @@ from sealed.domain.card_embedding_layout import (
     COLOR_FLAGS,
     FEATURE_COUNT,
     IS_LAND,
+    card_colors,
     is_land_embedding,
 )
 from sealed.domain.deck_search import (
-    COLOR_PAIRS,
     COLOR_PAIRS_STRATEGY,
     NONLAND_DECK_SIZE,
     DeckSearch,
     DeckSearchSettings,
-    card_colors,
 )
+from sealed.domain.deck_search._search import COLOR_PAIRS
 from tests.unit.sealed.checkpoint_files import TINY_SCORER, tiny_scorer
 
 D_MODEL = TINY_SCORER.d_model
@@ -107,7 +107,7 @@ class TestDeckSearch:
     ])
     def test_the_search_runs_once_per_restart(self, settings, runs):
         """Each run starts from its own shuffle of the pool; one by default."""
-        with patch("sealed.domain.deck_search.random.shuffle") as mock_shuffle:
+        with patch("random.shuffle") as mock_shuffle:
             _build(_random_pool(), settings)
         assert mock_shuffle.call_count == runs
 
