@@ -3,8 +3,8 @@ with the manifest the build writes, for the tests of the conversion a
 collection is tied to (``forge_runner.conversion_record``).
 
 The run.json is hand-built: a real conversion needs the Forge runtime and a
-minute of JVM, and the member it carries is pinned by the convert's own
-tests (``tests/unit/price_predictor/infrastructure/command_line/test_cli_convert_conversion.py``).
+minute of JVM, and the member it carries is pinned by
+``tests/unit/forge_runner/conversion_record/test_writer.py``.
 """
 
 from __future__ import annotations

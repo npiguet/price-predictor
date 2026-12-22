@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-from collections.abc import Callable
 from pathlib import Path
 
 from price_predictor.infrastructure.command_line._common import require_path_exists
@@ -196,6 +195,7 @@ def run_convert(args: argparse.Namespace) -> int:
     """
     import subprocess
 
+    from forge_runner.conversion_record import convert_and_record
     from forge_runner.jvm import JvmOptions, build_jvm_command
 
     try:
@@ -215,99 +215,15 @@ def run_convert(args: argparse.Namespace) -> int:
         return 2
 
     try:
-        code = _converted(args, lambda: subprocess.run(cmd, check=False).returncode)
+        return convert_and_record(
+            lambda: subprocess.run(cmd, check=False).returncode,
+            _converted_root(args),
+            sources=(Path(args.cards_path), Path(args.tokens_path)),
+            outputs=(Path(args.output_path), Path(args.tokens_output_path)),
+        )
     except FileNotFoundError:
         logger.error("Java not found. Ensure java is on PATH.")
         return 2
-    return code
-
-
-#: ``ConvertMain``'s exit when it refused before touching either tree
-#: (``ExitCode.BAD_CONFIG``: a flag, an unsafe or occupied output tree).
-_UNTOUCHED_EXIT = 2
-
-
-def _converted(args: argparse.Namespace, convert: Callable[[], int]) -> int:
-    """Run ``convert`` and keep, in this invocation's ``run.json`` entry, the
-    conversion it left (``forge_runner.conversion_record``): the commit of the Forge
-    checkout holding ``--cards-path`` as it stood at the start, the digest of
-    the scripts read, the sidecars' digest and the connector's key-code
-    digest once it finished whole, ``null`` when it may have changed the
-    trees without finishing (a failed script, a crash, Ctrl-C, scripts that
-    changed while it ran: exit 1), nothing when it refused before touching
-    them (two checkouts included)."""
-    from forge_runner.conversion_record import ConversionRefused, script_digest, scripts_checkout
-
-    try:
-        commit, dirty = scripts_checkout(Path(args.cards_path), Path(args.tokens_path))
-    except ConversionRefused as refusal:
-        logger.error("%s", refusal)
-        return _UNTOUCHED_EXIT
-    scripts = script_digest(_source_roots(args))
-    try:
-        code = convert()
-    except KeyboardInterrupt:
-        _record_conversion(args, None)
-        raise
-    if code == 0:
-        return _recorded_whole(args, {"forge_commit": commit, "forge_dirty": dirty,
-                                      "script_digest": scripts})
-    if code != _UNTOUCHED_EXIT:
-        _record_conversion(args, None)
-    return code
-
-
-def _recorded_whole(args: argparse.Namespace, read: dict) -> int:
-    """Record the conversion of a ``ConvertMain`` that exited 0 from ``read``
-    (the commit, dirty flag and script digest read before it started): 0,
-    or 1 with ``null`` recorded when the scripts changed while it ran."""
-    from forge_runner.conversion_record import script_digest
-
-    after = script_digest(_source_roots(args))
-    if after != read["script_digest"]:
-        logger.error(
-            "scripts: before %s, after %s: the card scripts changed while convert read "
-            "them, so the trees are no one conversion; reconvert with --replace",
-            read["script_digest"], after,
-        )
-        _record_conversion(args, None)
-        return 1
-    _record_conversion(args, _conversion_record(args, read))
-    return 0
-
-
-def _source_roots(args: argparse.Namespace) -> dict[str, Path]:
-    """``tree -> folder`` of the scripts ``convert`` reads."""
-    from forge_runner.conversion_record import CARD_TREE, TOKEN_TREE
-
-    return {CARD_TREE: Path(args.cards_path), TOKEN_TREE: Path(args.tokens_path)}
-
-
-def _conversion_record(args: argparse.Namespace, read: dict) -> dict:
-    from forge_runner.conversion_record import CARD_TREE, TOKEN_TREE, sidecar_digest
-
-    roots = {CARD_TREE: Path(args.output_path), TOKEN_TREE: Path(args.tokens_output_path)}
-    return read | {
-        "sidecar_digest": sidecar_digest(roots), "connector_digest": _connector_digest(),
-    }
-
-
-def _connector_digest() -> str:
-    """The connector JAR's key-code digest, empty when no JAR is built."""
-    from forge_runner.conversion_record import ConversionRefused, connector_digest
-    from forge_runner.jvm import resolve_connector_jar
-
-    try:
-        return connector_digest(resolve_connector_jar())
-    except (FileNotFoundError, ConversionRefused):
-        return ""
-
-
-def _record_conversion(args: argparse.Namespace, record: dict | None) -> None:
-    from forge_runner.conversion_record import CONVERSION_MEMBER
-    from run_files.run_manifest import annotate_run
-
-    annotate_run(_converted_root(args), **{CONVERSION_MEMBER: record})
 
 
 def _check_report(args: argparse.Namespace) -> Path:

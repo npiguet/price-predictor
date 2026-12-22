@@ -11,11 +11,10 @@ from tests.unit.torch_free import torch_verdicts
 
 _INTERFACES: dict[str, set[str]] = {
     "conversion_record": {
-        "CARD_TREE", "CONVERSION_MEMBER", "SIDECAR_SUFFIX", "TOKEN_TREE", "Conversion",
-        "ConversionRefused", "collection_conversion", "collection_version",
-        "connector_digest", "is_full_commit", "record_collection", "record_conversion",
-        "recorded_collection_version", "require_joinable", "script_digest",
-        "scripts_checkout", "sidecar_digest", "sidecar_paths", "trees_conversion",
+        "SIDECAR_SUFFIX", "Conversion", "ConversionRefused", "collection_conversion",
+        "collection_version", "convert_and_record", "is_full_commit", "record_collection",
+        "recorded_collection_version", "require_joinable", "sidecar_digest",
+        "sidecar_paths", "trees_conversion",
     },
     "jvm": {
         "STAGED_MANIFEST", "ForgeWorkerTimeout", "JvmOptions", "OneShotRun",

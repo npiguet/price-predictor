@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 
 import pytest
 
 from forge_runner import jvm
-from price_predictor.infrastructure.command_line import _corpus as cli_corpus
 from price_predictor.infrastructure.command_line import _main as cli
 
 PATHS = [
@@ -28,11 +28,11 @@ def launched(monkeypatch) -> dict:
         return ["java", kwargs["main_class"], *kwargs["main_args"]]
 
     monkeypatch.setattr(jvm, "build_jvm_command", build)
-    # Read before the JVM runs (test_cli_convert_conversion.py), through git.
-    monkeypatch.setattr(
-        "forge_runner.conversion_record.scripts_checkout", lambda *_paths: (None, False),
-    )
-    monkeypatch.setattr(cli_corpus, "_connector_digest", lambda: "")
+    def record(convert, run_dir, sources, outputs):
+        seen["record"] = {"run_dir": run_dir, "sources": sources, "outputs": outputs}
+        return convert()
+
+    monkeypatch.setattr("forge_runner.conversion_record.convert_and_record", record)
     monkeypatch.setattr(
         subprocess, "run", lambda cmd, check: subprocess.CompletedProcess(cmd, 3),
     )
@@ -53,6 +53,28 @@ def test_convert_passes_every_path_and_returns_the_mains_exit(launched):
         "--tokens-path", "forge/tokenscripts",
         "--tokens-output-path", "output/effects/gen3/converted/tokenscripts",
     ]
+
+
+def test_convert_records_what_it_read_and_wrote_in_the_directory_holding_both_trees(launched):
+    _convert(PATHS)
+
+    converted = Path("output/effects/gen3/converted")
+    assert launched["record"] == {
+        "run_dir": converted,
+        "sources": (Path("forge/cardsfolder"), Path("forge/tokenscripts")),
+        "outputs": (converted / "cardsfolder", converted / "tokenscripts"),
+    }
+
+
+def test_a_missing_connector_jar_exits_2_before_anything_is_read(launched, monkeypatch, caplog):
+    def no_jar(**_kwargs):
+        raise FileNotFoundError("Connector JAR not found")
+
+    monkeypatch.setattr(jvm, "build_jvm_command", no_jar)
+
+    assert _convert(PATHS) == 2
+    assert "record" not in launched
+    assert "Connector JAR not found" in caplog.text
 
 
 def test_convert_passes_replace_through(launched):

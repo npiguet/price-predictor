@@ -4,7 +4,6 @@ that holds the scripts it read."""
 
 from __future__ import annotations
 
-import argparse
 import zipfile
 from pathlib import Path
 
@@ -20,7 +19,6 @@ from forge_runner.conversion_record._trees import (
     connector_digest,
     scripts_checkout,
 )
-from price_predictor.infrastructure.command_line import _corpus as cli_corpus
 from tests.unit.conversion_fixtures import (
     FORGE_COMMIT,
     conversion_member,
@@ -137,22 +135,3 @@ class TestTheCheckoutHoldingTheScripts:
         (tmp_path / "plain").mkdir()
 
         assert scripts_checkout(tmp_path / "plain") == (None, False)
-
-    def test_convert_refuses_two_checkouts_before_touching_the_trees(self, tmp_path):
-        first = _repository(tmp_path / "first")
-        second = _repository(tmp_path / "second")
-        launched: list[bool] = []
-        args = _args(first, second, tmp_path)
-
-        code = cli_corpus._converted(args, lambda: launched.append(True) or 0)
-
-        assert code == cli_corpus._UNTOUCHED_EXIT
-        assert launched == []
-
-
-def _args(cards: Path, tokens: Path, tmp_path: Path):
-    return argparse.Namespace(
-        cards_path=str(cards), tokens_path=str(tokens),
-        output_path=str(tmp_path / "o"), tokens_output_path=str(tmp_path / "t"),
-    )
-

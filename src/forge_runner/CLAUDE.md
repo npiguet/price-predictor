@@ -7,7 +7,7 @@ jvm/                where Forge and the connector JAR are, the java command, one
                     the process-tree kill, binding a JVM to this process, custom-card staging
 worker_pool/        start, restart, recycle, stop protocol, each slot's log, the status and failure lines
                     read from it, the engine verdict, --workers and the stop flags
-conversion_record/  the conversion record in run.json: written by convert, checked before a collection and
+conversion_record/  the conversion record in run.json: written around convert's run, checked before a collection and
                     before a corpus join; sidecar, script and connector key-code digests
 ```
 
