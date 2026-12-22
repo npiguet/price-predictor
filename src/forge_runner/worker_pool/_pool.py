@@ -42,7 +42,7 @@ def worker_count(text: str) -> int:
 
 class WorkerStartError(RuntimeError):
     """A :class:`ForgeWorkerPool` run cannot collect anything: every slot
-    failed to start a worker ``max_failed_starts`` times in a row, or a worker
+    failed to start a worker ``MAX_FAILED_STARTS`` times in a row, or a worker
     ended on a shard it cannot write."""
 
 
@@ -57,34 +57,21 @@ def _seconds(value: float) -> str:
     return f"{value:g}s"
 
 
-def _or_default(value, default):
-    """``value``, or ``default`` when it is None."""
-    return default if value is None else value
-
-
 @dataclasses.dataclass(frozen=True)
 class PoolOptions:
     """How a :class:`ForgeWorkerPool` runs, beyond which workers it starts.
-    A field left None takes the pool's class constant (or nothing).
 
     Attributes:
-        status_interval: seconds between status lines (default 60).
         should_stop: called with the current line count after each status
             line; returning True ends the run. None means run until signalled.
         on_status: called after each status line (a log scan); what it
             raises is printed and the run goes on.
         graceful: the workers' stop protocol; None kills them instead.
-        max_failed_starts, restart_backoff, quick_exit_seconds: the
-            failed-start rule (:class:`ForgeWorkerPool`'s docstring).
     """
 
-    status_interval: int | None = None
     should_stop: Callable[[int], bool] | None = None
     on_status: Callable[[], None] | None = None
     graceful: GracefulStop | None = None
-    max_failed_starts: int | None = None
-    restart_backoff: float | None = None
-    quick_exit_seconds: float | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -116,7 +103,7 @@ class ForgeWorkerPool:
     """Supervise a pool of Forge JVM workers that append to one output file.
 
     Spawns ``worker_count`` workers, monitors each in its own thread, restarts
-    the ones that end, reports status every ``status_interval`` seconds and
+    the ones that end, reports status every ``STATUS_INTERVAL`` seconds and
     shuts down cleanly on SIGINT/SIGTERM.
 
     Workers are recycled, so no JVM lives long (``DEFAULT_RECYCLE_SECONDS``
@@ -146,10 +133,10 @@ class ForgeWorkerPool:
     workers reporting back, so a worker needs no channel to the supervisor.
 
     A failed start (``spawn_worker`` raising, a worker exiting within
-    ``quick_exit_seconds`` of its start without the pool having killed it, or
+    ``QUICK_EXIT_SECONDS`` of its start without the pool having killed it, or
     one recycling itself before it played a game) is retried after a backoff
-    that doubles from ``restart_backoff``; the first retry is immediate, as
-    after an ordinary crash. Once every slot has failed ``max_failed_starts``
+    that doubles from ``RESTART_BACKOFF``; the first retry is immediate, as
+    after an ordinary crash. Once every slot has failed ``MAX_FAILED_STARTS``
     starts in a row, ``run`` ends with :class:`WorkerStartError`: a missing
     JAR, a card database that stops every Forge startup or an unreadable
     input file would otherwise be retried forever, collecting nothing.
@@ -191,14 +178,13 @@ class ForgeWorkerPool:
                 Under ``options.graceful`` it must start the worker with the
                 slot's stop file and the settings' recycle age.
             output_path: the file workers append to; its line count is progress.
-            options: the status interval, stop condition, status hook, stop
-                protocol and failed-start rule (:class:`PoolOptions`).
+            options: the stop condition, status hook and stop protocol
+                (:class:`PoolOptions`).
         """
         options = options or PoolOptions()
         self._worker_count = worker_count
         self._spawn_worker = spawn_worker
         self._output_path = Path(output_path)
-        self._status_interval = _or_default(options.status_interval, self.STATUS_INTERVAL)
         self._should_stop = options.should_stop
         self._on_status = options.on_status
         self._graceful = options.graceful
@@ -208,11 +194,6 @@ class ForgeWorkerPool:
         self._hurry = threading.Event()
         self._interrupted = False
         self._books = WorkerBooks()
-        self._max_failed_starts = _or_default(options.max_failed_starts, self.MAX_FAILED_STARTS)
-        self._restart_backoff = _or_default(options.restart_backoff, self.RESTART_BACKOFF)
-        self._quick_exit_seconds = _or_default(
-            options.quick_exit_seconds, self.QUICK_EXIT_SECONDS,
-        )
         self._start_failure: str | None = None
         #: Why the run must end at once: a worker could not write its shard.
         self._fatal: str | None = None
@@ -248,7 +229,7 @@ class ForgeWorkerPool:
         Returns only once every worker has ended or been killed (a graceful
         stop waits for each to finish its game). Raises
         :class:`WorkerStartError` when every slot failed to start a worker
-        ``max_failed_starts`` times in a row.
+        ``MAX_FAILED_STARTS`` times in a row.
         """
         previous = self._install_signal_handlers()
         try:
@@ -304,7 +285,7 @@ class ForgeWorkerPool:
         if self._start_failure is not None:
             raise WorkerStartError(
                 f"every one of {self._worker_count} worker slot(s) failed to "
-                f"start {self._max_failed_starts} time(s) in a row; last: "
+                f"start {self.MAX_FAILED_STARTS} time(s) in a row; last: "
                 f"{self._start_failure}"
             )
         print("Done.")
@@ -485,14 +466,14 @@ class ForgeWorkerPool:
         """Whether a worker that exited after ``lifetime`` seconds failed to
         start: it exited that soon and the pool did not kill it."""
         killed = self._books.was_killed(proc)
-        return not killed and lifetime < self._quick_exit_seconds
+        return not killed and lifetime < self.QUICK_EXIT_SECONDS
 
     def _note_failed_start(self, worker_id: int, reason: str) -> None:
         """Count one failed start of ``worker_id``. Once every slot has failed
-        ``max_failed_starts`` in a row the run ends; otherwise wait out the
+        ``MAX_FAILED_STARTS`` in a row the run ends; otherwise wait out the
         backoff."""
         failures, every_slot_failed = self._books.note_failed_start(
-            worker_id, limit=self._max_failed_starts, slots=self._worker_count,
+            worker_id, limit=self.MAX_FAILED_STARTS, slots=self._worker_count,
         )
         if every_slot_failed:
             self._start_failure = reason
@@ -500,7 +481,7 @@ class ForgeWorkerPool:
             return
         if failures > 1:
             delay = min(
-                self._restart_backoff * 2 ** (failures - 2), self.MAX_RESTART_BACKOFF,
+                self.RESTART_BACKOFF * 2 ** (failures - 2), self.MAX_RESTART_BACKOFF,
             )
             self._shutdown_event.wait(timeout=delay)
 
@@ -533,7 +514,7 @@ class ForgeWorkerPool:
         # by the whole file.
         baseline = self.output_line_count()
         last = LastStatus(start_time, baseline, start_time, baseline)
-        next_status = start_time + self._status_interval
+        next_status = start_time + self.STATUS_INTERVAL
 
         while not self._shutdown_event.is_set():
             if self._stop_polled():
@@ -545,7 +526,7 @@ class ForgeWorkerPool:
             if now < next_status:
                 continue  # a stop-poll slice, not a status tick
             last = self._status_tick(last, now)
-            next_status = now + self._status_interval
+            next_status = now + self.STATUS_INTERVAL
             if self._stops_at(last.count):
                 break
             self._recycle()

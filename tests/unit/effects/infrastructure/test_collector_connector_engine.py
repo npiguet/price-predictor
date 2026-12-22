@@ -51,13 +51,17 @@ class _Round:
         self.decks = tmp_path / "decks.txt"
         self.stopped_at_status: list[bool] = []
 
+    def scan_at_status(self, pool: ForgeWorkerPool) -> None:
+        with patch.object(pool, "request_shutdown") as asked:
+            pool._on_status()
+        self.stopped_at_status.append(asked.called)
+
     def play(self, *lines: str) -> None:
         def fake_run(pool: ForgeWorkerPool) -> None:
             path = slot_log(self.decks.parent, "run")
             with open(path, "ab") as handle:
                 handle.write("".join(f"{line}\n" for line in lines).encode("utf-8"))
-            pool._on_status()
-            self.stopped_at_status.append(pool._shutdown_event.is_set())
+            self.scan_at_status(pool)
 
         with patch.object(ForgeWorkerPool, "run", fake_run):
             self.supervisor.play_round(
@@ -228,8 +232,7 @@ class TestWorkersThatPrintNoStatusLine:
 
         def fake_run(pool: ForgeWorkerPool) -> None:
             round_.supervisor.progress_path.write_text("match\n", encoding="utf-8")
-            pool._on_status()
-            round_.stopped_at_status.append(pool._shutdown_event.is_set())
+            round_.scan_at_status(pool)
 
         with patch.object(ForgeWorkerPool, "run", fake_run), pytest.raises(WorkerEngineRefused):
             round_.supervisor.play_round(

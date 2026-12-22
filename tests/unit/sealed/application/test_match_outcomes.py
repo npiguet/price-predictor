@@ -20,7 +20,7 @@ def _run_workers_that_shut_down_on_start(tmp_path, worker_count: int = 1) -> lis
     def fake_start_worker(worker_id):
         started.append(worker_id)
         # Signal shutdown when worker starts
-        supervisor._shutdown_event.set()
+        supervisor._pool.request_shutdown()
         return FakeProcess(pid=1000, returncode=0)
 
     supervisor = MatchOutcomeSupervisor(
@@ -51,7 +51,7 @@ class TestSupervisorSpawnCount:
             with lock:
                 spawned.append(worker_id)
                 if len(spawned) >= 3:
-                    supervisor._shutdown_event.set()
+                    supervisor._pool.request_shutdown()
             return FakeProcess(pid=1000 + worker_id, hang=True)
 
         supervisor = MatchOutcomeSupervisor(worker_count=3, output_path=output_file, best_of=3)
@@ -77,7 +77,7 @@ class TestSupervisorCrashRestartBehavior:
                 # Second call: trigger shutdown after a moment
                 proc = FakeProcess(pid=1001, hang=True)
                 # Signal shutdown after worker starts
-                threading.Timer(0.05, lambda: supervisor._shutdown_event.set()).start()
+                threading.Timer(0.05, supervisor._pool.request_shutdown).start()
                 return proc
 
         supervisor = MatchOutcomeSupervisor(worker_count=1, output_path=output_file, best_of=3)
@@ -99,7 +99,7 @@ class TestSupervisorShutdownSignal:
         def fake_start_worker(worker_id):
             proc = FakeProcess(pid=1000, hang=True)
             # Trigger shutdown shortly after starting
-            threading.Timer(0.05, lambda: supervisor._shutdown_event.set()).start()
+            threading.Timer(0.05, supervisor._pool.request_shutdown).start()
             return proc
 
         supervisor = MatchOutcomeSupervisor(worker_count=1, output_path=output_file, best_of=3)
@@ -119,7 +119,7 @@ class TestSupervisorShutdownSignal:
             proc = FakeProcess(pid=1000 + worker_id, hang=True)
             processes.append(proc)
             if len(processes) == 2:
-                threading.Timer(0.05, lambda: supervisor._shutdown_event.set()).start()
+                threading.Timer(0.05, supervisor._pool.request_shutdown).start()
             return proc
 
         supervisor = MatchOutcomeSupervisor(worker_count=2, output_path=output_file, best_of=3)
@@ -140,27 +140,12 @@ class TestSupervisorWorkerCount:
         assert len(spawned_ids) == 1
 
 
-class TestSupervisorRecycleOldest:
-    def test_oldest_worker_is_terminated(self, tmp_path, killed_process_trees):
-        output_file = tmp_path / "match-outcomes.txt"
-        supervisor = MatchOutcomeSupervisor(worker_count=2, output_path=output_file, best_of=3)
-
-        old_proc = FakeProcess(pid=100, hang=True)
-        new_proc = FakeProcess(pid=200, hang=True)
-
-        supervisor._pool._books.track(old_proc, slot=-1, started=1000.0)
-        supervisor._pool._books.track(new_proc, slot=-1, started=2000.0)
-
-        supervisor._kill_oldest_worker()
-
-        assert killed_process_trees == [old_proc], "only the oldest worker's tree is killed"
-
 class TestSupervisorStatusReporting:
     def test_output_dir_created_on_run(self, tmp_path):
         output_file = tmp_path / "sealed" / "match-outcomes.txt"
 
         def fake_start_worker(worker_id):
-            supervisor._shutdown_event.set()
+            supervisor._pool.request_shutdown()
             return FakeProcess(pid=1000, returncode=0)
 
         supervisor = MatchOutcomeSupervisor(worker_count=1, output_path=output_file, best_of=3)
@@ -312,7 +297,7 @@ class TestSupervisorWorkerLogs:
 
         def fake_start_worker(worker_id):
             opened.append(supervisor._worker_logs.log_file(worker_id))
-            supervisor._shutdown_event.set()
+            supervisor._pool.request_shutdown()
             return FakeProcess(pid=1000, returncode=0)
 
         supervisor._start_worker = fake_start_worker
@@ -333,20 +318,6 @@ class TestSupervisorBestOf:
         supervisor._start_worker(0)
 
         assert worker_starts.launches[-1].best_of == 17
-
-
-class TestSupervisorStatusLineFormat:
-    """The status interval is also the recycle of every run, with or without
-    the stop protocol: every interval the pool kills the longest-running worker, which
-    bounds how long a stuck match holds a slot (``_kill_oldest_worker`` says not
-    to lengthen it). The line's exact shape is pinned on the pool
-    (``test_forge_worker_pool.py``)."""
-
-    def test_status_interval_still_sixty_seconds(self, tmp_path):
-        supervisor = MatchOutcomeSupervisor(
-            worker_count=1, output_path=tmp_path / "out.txt", best_of=3,
-        )
-        assert supervisor.STATUS_INTERVAL == 60
 
 
 class TestTheRunReportsWhatItsWorkersLogged:
@@ -381,7 +352,7 @@ class TestTheRunReportsWhatItsWorkersLogged:
             if record_lines:
                 shard = records / f"{supervisor.run_id}.0-abc.jsonl"
                 shard.write_text("{}\n" * record_lines, encoding="utf-8")
-            supervisor._shutdown_event.set()
+            supervisor._pool.request_shutdown()
             return FakeProcess(pid=1000, returncode=0)
 
         supervisor._start_worker = fake_start_worker

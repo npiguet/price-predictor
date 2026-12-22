@@ -104,13 +104,11 @@ def test_the_stand_in_refuses_a_recycle_below_one_second(tmp_path):
 
 @dataclasses.dataclass(frozen=True)
 class PoolShape:
-    """How many workers a pool runs and when it stops or gives up on them."""
+    """How many workers a pool runs, when it stops, and the pool's constants replaced."""
 
     workers: int = 2
     target: int | None = None
-    status_interval: float | None = None
-    quick_exit_seconds: float | None = None
-    max_failed_starts: int | None = None
+    constants: dict[str, float] = dataclasses.field(default_factory=dict)
 
     def should_stop(self):
         """The pool's ``should_stop`` callback: None without a ``target``."""
@@ -134,15 +132,12 @@ class _Run:
         self.games_before_newest = 0
         self.pool = ForgeWorkerPool(
             worker_count=shape.workers, spawn_worker=self.spawn, output_path=self.progress,
-            options=PoolOptions(
-                should_stop=shape.should_stop(),
-                graceful=self.graceful, status_interval=shape.status_interval,
-                quick_exit_seconds=shape.quick_exit_seconds,
-                max_failed_starts=shape.max_failed_starts,
-                restart_backoff=0.01,
-            ),
+            options=PoolOptions(should_stop=shape.should_stop(), graceful=self.graceful),
         )
-        self.pool.STOP_POLL_INTERVAL = 0.05
+        for name, value in {
+            "RESTART_BACKOFF": 0.01, "STOP_POLL_INTERVAL": 0.05, **shape.constants,
+        }.items():
+            setattr(self.pool, name, value)
 
     def stand_in(self, **props: object) -> None:
         """Set how the workers started from now on behave."""
@@ -356,7 +351,7 @@ class TestTheTimeout:
         worker first: at the first tick the recycle takes one of the two
         workers, at the second the other is overdue."""
         run = runs(tmp_path, settings=_settings(timeout=0.2, recycle_seconds=0.4),
-                   shape=PoolShape(status_interval=0.5), behaviour="ignore")
+                   shape=PoolShape(constants={"STATUS_INTERVAL": 0.5}), behaviour="ignore")
 
         run.run_until(lambda: len(run.started) >= 4)
 
@@ -378,7 +373,7 @@ class TestTheRecycleOfTheLongestRunningWorker:
         status interval, cutting the game, and starts a fresh one. Each kill
         is counted once, as ``killed``."""
         run = runs(tmp_path, settings=_settings(timeout=0.2),
-                   shape=PoolShape(status_interval=0.3), game_seconds=30)
+                   shape=PoolShape(constants={"STATUS_INTERVAL": 0.3}), game_seconds=30)
 
         run.run_until(lambda: len(run.started) >= 4)
 
@@ -400,7 +395,7 @@ class TestTheRecycleOfTheLongestRunningWorker:
         """Workers asked to finish their game are allowed to, however many
         status intervals that takes."""
         run = runs(tmp_path, settings=_settings(timeout=60),
-                   shape=PoolShape(status_interval=0.4), game_seconds=1.0)
+                   shape=PoolShape(constants={"STATUS_INTERVAL": 0.4}), game_seconds=1.0)
 
         run.run(after=0.1, once_started=True)
 
@@ -431,7 +426,8 @@ class TestRecycling:
         """A recycle time shorter than Forge's start stops every worker
         before it plays, and a restart on exit 0 would loop for ever."""
         run = runs(tmp_path, settings=_settings(recycle_seconds=0.2),
-                   shape=PoolShape(workers=1, max_failed_starts=2), init_seconds=0.3)
+                   shape=PoolShape(workers=1, constants={"MAX_FAILED_STARTS": 2}),
+                   init_seconds=0.3)
 
         with pytest.raises(WorkerStartError, match="--recycle-seconds"):
             run.run()
@@ -443,8 +439,8 @@ class TestRecycling:
         the worker abandons at a game end having finished no match. It
         played games, so it started: no failed start, no WorkerStartError."""
         run = runs(tmp_path, settings=_settings(recycle_seconds=0.5),
-                   shape=PoolShape(workers=1, max_failed_starts=2), games_per_match=3,
-                   game_seconds=0.2)
+                   shape=PoolShape(workers=1, constants={"MAX_FAILED_STARTS": 2}),
+                   games_per_match=3, game_seconds=0.2)
 
         run.run_until(lambda: run.pool.stops.recycled >= 2)
 
@@ -470,7 +466,8 @@ class TestRecycling:
 class TestACrash:
     def test_a_worker_that_fails_is_restarted(self, tmp_path, runs):
         run = runs(tmp_path, settings=_settings(),
-                   shape=PoolShape(workers=1, quick_exit_seconds=0.0), crash_after_games=1)
+                   shape=PoolShape(workers=1, constants={"QUICK_EXIT_SECONDS": 0.0}),
+                   crash_after_games=1)
 
         run.run_until(lambda: len(run.started) >= 2)
 
@@ -480,7 +477,7 @@ class TestACrash:
 
     def test_exit_0_without_the_stop_line_is_a_crash(self, tmp_path, runs, capsys):
         run = runs(tmp_path, settings=_settings(recycle_seconds=0.3),
-                   shape=PoolShape(workers=1, quick_exit_seconds=0.0),
+                   shape=PoolShape(workers=1, constants={"QUICK_EXIT_SECONDS": 0.0}),
                    behaviour="exit0-without-line")
 
         run.run_until(lambda: len(run.started) >= 2)

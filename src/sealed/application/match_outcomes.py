@@ -8,7 +8,6 @@ crashed worker is stopped and restarted, and the status lines.
 from __future__ import annotations
 
 import subprocess
-import threading
 import uuid
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -75,8 +74,6 @@ class MatchOutcomeSupervisor:
     ``draft play-draft-games``; this class owns what is sealed-specific — the run
     id and the worker command's side-deck arguments.
     """
-
-    STATUS_INTERVAL = ForgeWorkerPool.STATUS_INTERVAL  # seconds between status reports
 
     def __init__(
         self,
@@ -355,13 +352,3 @@ class MatchOutcomeSupervisor:
         return replace(caps, directed_rule_probabilities={
             **caps.directed_rule_probabilities, **self._directed_probabilities,
         })
-
-    # ── Pool state, exposed under the names this class published before the
-    # extraction so callers and tests keep working. ──────────────────────────
-
-    @property
-    def _shutdown_event(self) -> threading.Event:
-        return self._pool._shutdown_event
-
-    def _kill_oldest_worker(self) -> None:
-        self._pool._kill_oldest_worker()

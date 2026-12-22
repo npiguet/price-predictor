@@ -50,7 +50,7 @@ def _run(tmp_path, line: str, *, allow_degraded: bool = False) -> MatchOutcomeSu
         _log(supervisor, line)
         with open(supervisor._output_path, "a", encoding="utf-8") as out:
             out.write("row\n")
-        supervisor._shutdown_event.set()
+        supervisor._pool.request_shutdown()
         return FakeProcess(pid=1000, returncode=0)
 
     supervisor._start_worker = fake_start_worker
@@ -63,15 +63,16 @@ def _entry(tmp_path) -> dict:
         (tmp_path / "records" / "run.json").read_text(encoding="utf-8"))["invocations"][0]
 
 
-@pytest.mark.parametrize(("line", "named"), [
-    (DEGRADED, "mode degraded"), (PATCHED_WITH_GAP, GAP)])
-def test_the_status_scan_asks_the_pool_to_stop(tmp_path, capsys, line, named):
+@pytest.mark.parametrize("line", [DEGRADED, PATCHED_WITH_GAP])
+def test_the_status_scan_asks_the_pool_to_stop(tmp_path, capsys, monkeypatch, line):
     supervisor = _supervisor(tmp_path)
+    asked: list[bool] = []
+    monkeypatch.setattr(supervisor._pool, "request_shutdown", lambda: asked.append(True))
     _log(supervisor, line)
 
     supervisor._pool._on_status()  # the status line's log scan
 
-    assert supervisor._shutdown_event.is_set()
+    assert asked == [True]
     assert "Stopping the run: " in capsys.readouterr().out
 
 
@@ -152,7 +153,7 @@ def test_a_plain_run_without_effect_records_never_judges(tmp_path):
     )
 
     def fake_start_worker(worker_id):
-        supervisor._shutdown_event.set()
+        supervisor._pool.request_shutdown()
         return FakeProcess(pid=1000, returncode=0)
 
     supervisor._start_worker = fake_start_worker

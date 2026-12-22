@@ -41,12 +41,24 @@ class _FakeProc:
 
 
 def _pool(output_path, worker_count=12, **kw):
-    return ForgeWorkerPool(
+    """A pool; an upper-case keyword replaces that constant on it alone."""
+    constants = {name: kw.pop(name) for name in list(kw) if name.isupper()}
+    pool = ForgeWorkerPool(
         worker_count=worker_count,
         spawn_worker=kw.pop("spawn_worker", lambda i: None),
         output_path=output_path,
         options=PoolOptions(**kw),
     )
+    for name, value in constants.items():
+        setattr(pool, name, value)
+    return pool
+
+
+def test_a_status_interval_is_sixty_seconds():
+    """It is also how often the longest-running worker is killed, which bounds
+    how long a stuck match holds a slot (``_kill_oldest_worker`` says not to
+    lengthen it)."""
+    assert ForgeWorkerPool.STATUS_INTERVAL == 60
 
 
 class TestStatusLine:
@@ -245,7 +257,7 @@ class TestRecycleUnderTheStopProtocol:
         pool = self._graceful_pool(tmp_path, {
             stuck: (now - 5000, False), oldest: (now - 60, True), newest: (now - 30, True),
         })
-        pool._status_interval = 0
+        pool.STATUS_INTERVAL = 0
         ticks = iter([False, False, True])
         pool._should_stop = lambda count: next(ticks, True)
         pool._terminate_all = lambda: None
@@ -267,7 +279,7 @@ class TestStopCondition:
         pool = _pool(
             out,
             worker_count=1,
-            status_interval=0,
+            STATUS_INTERVAL=0,
             should_stop=lambda count: seen.append(count) or True,
         )
         with patch(KILL):
@@ -288,7 +300,7 @@ class TestStopCondition:
             polls.append(count)
             return next(answers)
 
-        pool = _pool(out, worker_count=1, status_interval=0, should_stop=should_stop)
+        pool = _pool(out, worker_count=1, STATUS_INTERVAL=0, should_stop=should_stop)
         pool._books.track(_FakeProc(1), slot=-1, started=1.0)
         pool._terminate_all = lambda: None
 
@@ -300,7 +312,7 @@ class TestStopCondition:
         assert killer.call_count == 0
 
     def test_shutdown_request_stops_the_loop(self, tmp_path, capsys):
-        pool = _pool(tmp_path / "out.txt", worker_count=2, status_interval=0)
+        pool = _pool(tmp_path / "out.txt", worker_count=2, STATUS_INTERVAL=0)
         pool.request_shutdown()
 
         with patch(KILL):
@@ -350,7 +362,7 @@ class TestAWorkerThatCannotStart:
 
         pool = _pool(
             tmp_path / "out.txt", worker_count=2, spawn_worker=spawn,
-            max_failed_starts=3, restart_backoff=0.01,
+            MAX_FAILED_STARTS=3, RESTART_BACKOFF=0.01,
         )
 
         with patch(KILL), pytest.raises(WorkerStartError, match="Connector JAR not found"):
@@ -367,8 +379,8 @@ class TestAWorkerThatCannotStart:
 
         pool = _pool(
             tmp_path / "out.txt", worker_count=1, spawn_worker=spawn,
-            should_stop=lambda count: False, max_failed_starts=4,
-            restart_backoff=0.01,
+            should_stop=lambda count: False, MAX_FAILED_STARTS=4,
+            RESTART_BACKOFF=0.01,
         )
 
         with patch(KILL), pytest.raises(WorkerStartError, match="exited"):
@@ -384,7 +396,7 @@ class TestAWorkerThatCannotStart:
 
         pool = _pool(
             tmp_path / "out.txt", worker_count=1, spawn_worker=spawn,
-            max_failed_starts=2, restart_backoff=0.01, quick_exit_seconds=0.0,
+            MAX_FAILED_STARTS=2, RESTART_BACKOFF=0.01, QUICK_EXIT_SECONDS=0.0,
         )
 
         with patch(KILL):
@@ -403,8 +415,8 @@ class TestAWorkerThatCannotStart:
 
         pool = _pool(
             tmp_path / "out.txt", worker_count=2, spawn_worker=spawn,
-            should_stop=lambda count: False, max_failed_starts=4,
-            restart_backoff=0.01, quick_exit_seconds=0.0,
+            should_stop=lambda count: False, MAX_FAILED_STARTS=4,
+            RESTART_BACKOFF=0.01, QUICK_EXIT_SECONDS=0.0,
         )
 
         with patch(KILL), pytest.raises(WorkerStartError, match="shard"):
@@ -583,7 +595,7 @@ class TestEveryWorkerIsBound:
             return spawned[-1]
 
         pool = _pool(tmp_path / "out.txt", worker_count=1, spawn_worker=spawn,
-                     max_failed_starts=2, restart_backoff=0.01)
+                     MAX_FAILED_STARTS=2, RESTART_BACKOFF=0.01)
         with patch(KILL), patch(BIND) as bind, pytest.raises(WorkerStartError):
             _run_with_watchdog(pool)
 
