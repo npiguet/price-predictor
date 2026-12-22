@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import importlib
 import os
-import pkgutil
 import sys
 import threading
 import weakref
@@ -19,7 +17,9 @@ from tests import tree_kill_guard
 from tests.unit.worker_starts import WorkerStarts
 
 # At import, so before any test module is collected: the names KillGuard
-# replaces are not the only places that can hold the kill.
+# replaces are not the only places that can hold the kill. The guard's module
+# also loads the modules of ours that bind the kill as they load, so KillGuard
+# finds them; a module loaded later binds the stand-in.
 tree_kill_guard.install()
 
 #: The packages whose modules can hold a name for the process-tree kill.
@@ -52,16 +52,6 @@ def pytest_configure(config):
         "real_process_kill: let this test reach the real process-tree kill "
         "(taskkill /F /T); only for a test that kills a real child of its own",
     )
-
-
-def _import_every_own_module() -> None:
-    """Load every module of ours, so each one that binds the kill at load is
-    found. ``__main__`` modules run their command when imported and are left out."""
-    for package_name in _OWN_PACKAGES:
-        package = importlib.import_module(package_name)
-        for info in pkgutil.walk_packages(package.__path__, prefix=f"{package_name}."):
-            if not info.name.endswith(".__main__"):
-                importlib.import_module(info.name)
 
 
 class KillGuard:
@@ -123,7 +113,6 @@ class KillGuard:
 
 @pytest.fixture(scope="session", autouse=True)
 def _kill_guard() -> KillGuard:
-    _import_every_own_module()
     guard = KillGuard()
     guard.patch_new_sites()
     return guard
@@ -179,7 +168,7 @@ def worker_starts(monkeypatch) -> WorkerStarts:
     """Replace ``WorkerLaunch.start`` for the test: no JVM is spawned, every
     start answers with a fake process that has exited cleanly, and the
     launches started are kept."""
-    from tests.unit.sealed.conftest import FakeProcess
+    from tests.unit.fake_process import FakeProcess
 
     starts = WorkerStarts(lambda _launch, _log_file: FakeProcess(pid=1000, returncode=0))
     monkeypatch.setattr(

@@ -15,10 +15,15 @@ import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from price_predictor.infrastructure import jvm_processes
+from price_predictor.infrastructure import forge_worker_pool, jvm_processes
 
 #: The real tree kill, taken before :func:`install` replaces it.
 REAL_KILL_TREE = jvm_processes._kill_tree
+
+#: The modules of ours that bind ``kill_process_tree`` as they load. Loading
+#: them here, with the real kill still in place, lets a test that puts it back
+#: at the names that held it (``real_process_kill``) reach theirs too.
+BOUND_AT_LOAD = (forge_worker_pool,)
 
 #: The real class, whatever a test puts at ``subprocess.Popen``.
 _POPEN = subprocess.Popen

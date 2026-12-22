@@ -1,4 +1,5 @@
-"""Only ``jvm_processes`` kills a process by its PID.
+"""Only ``jvm_processes`` kills a process by its PID, and the modules that bind
+its kill as they load are known.
 
 ``tests/tree_kill_guard.py`` keeps a made-up PID from the operating system by
 replacing the one function that hands it over. A second direct kill anywhere in
@@ -13,6 +14,8 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+
+from tests.tree_kill_guard import BOUND_AT_LOAD
 
 _SRC = Path(__file__).parents[2] / "src"
 
@@ -113,3 +116,62 @@ def test_a_direct_kill_is_found(source):
 def test_a_docstring_and_a_process_own_kill_are_not_kills():
     source = '"""Unlike taskkill."""\ndef end(proc):\n    """No os.killpg."""\n    proc.kill()'
     assert list(_direct_kills(source)) == []
+
+
+_KILL = "kill_process_tree"
+
+
+def _run_at_load(node: ast.AST) -> Iterator[ast.AST]:
+    """``node`` and what is evaluated under it as its module loads: all but the
+    bodies of functions, whose default arguments and decorators are."""
+    yield node
+    is_function = isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+    for child in ast.iter_child_nodes(node):
+        if not (is_function and child in node.body):
+            yield from _run_at_load(child)
+
+
+def _import_names_the_kill(node: ast.ImportFrom) -> bool:
+    names = {alias.name for alias in node.names}
+    star = "*" in names and (node.module or "").endswith("jvm_processes")
+    return star or _KILL in names
+
+
+def _names_the_kill(node: ast.AST) -> bool:
+    match node:
+        case ast.ImportFrom():
+            return _import_names_the_kill(node)
+        case ast.Name(id=name) | ast.Attribute(attr=name) | ast.Constant(value=name):
+            return name == _KILL
+    return False
+
+
+def _binds_the_kill_at_load(source: str) -> bool:
+    if "jvm_processes" not in source:
+        return False
+    return any(_names_the_kill(node) for node in _run_at_load(ast.parse(source)))
+
+
+def test_the_modules_that_bind_the_kill_at_load_are_known():
+    found = {
+        path for path in _SRC.rglob("*.py")
+        if path != _THE_KILLER and _binds_the_kill_at_load(path.read_text(encoding="utf-8"))
+    }
+    assert found == {Path(module.__file__) for module in BOUND_AT_LOAD}
+
+
+@pytest.mark.parametrize("source", [
+    "from x.jvm_processes import kill_process_tree as end",
+    "from x.jvm_processes import *",
+    "from x import jvm_processes\nend = jvm_processes.kill_process_tree",
+    "from x import jvm_processes\nclass A:\n    end = jvm_processes.kill_process_tree",
+    "from x import jvm_processes\ndef f(end=jvm_processes.kill_process_tree): pass",
+    "from x import jvm_processes\nend = getattr(jvm_processes, 'kill_process_tree')",
+])
+def test_a_load_time_binding_is_found(source):
+    assert _binds_the_kill_at_load(source)
+
+
+def test_a_lookup_inside_a_function_binds_nothing_at_load():
+    source = "def f():\n    from x.jvm_processes import kill_process_tree\n    kill_process_tree(1)"
+    assert not _binds_the_kill_at_load(source)

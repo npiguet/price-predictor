@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions
 from sealed.infrastructure.forge_workers import WorkerDecks
-from tests.unit.sealed.conftest import FakeProcess
+from tests.unit.fake_process import FakeProcess
 from tests.unit.worker_status_line import status_line
 
 

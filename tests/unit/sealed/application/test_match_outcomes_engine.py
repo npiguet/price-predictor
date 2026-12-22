@@ -12,7 +12,7 @@ import pytest
 from price_predictor.domain.worker_status import WorkerEngineRefused
 from price_predictor.infrastructure.run_manifest import RunCommand, run_recorded
 from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions
-from tests.unit.sealed.conftest import FakeProcess
+from tests.unit.fake_process import FakeProcess
 from tests.unit.worker_status_line import (
     FORGE_COMMIT,
     PINNED_PREFERENCES,

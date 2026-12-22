@@ -5,10 +5,9 @@ The real ``kill_process_tree`` runs ``taskkill /F /T /PID <pid>`` on Windows
 that let it through would kill whatever process holds that PID on the machine.
 ``tests/tree_kill_guard.py`` replaces what the kill calls to do it, from before
 the first test module is imported, so a caller holding the real function in any
-way stops there. ``tests/unit/conftest.py`` imports every module of ours once
-per session and swaps the kill for a recording stand-in at every name that holds
-it; a test that means to kill a real child opts out with
-``@pytest.mark.real_process_kill``.
+way stops there. ``tests/unit/conftest.py`` swaps the kill for a recording
+stand-in at every name of our modules that holds it; a test that means to kill a
+real child opts out with ``@pytest.mark.real_process_kill``.
 
 Every check here that calls the kill does so with ``subprocess.run`` and
 ``os.killpg`` recorded (``os_kills``), so a guard that fails kills nothing.
@@ -17,9 +16,8 @@ Every check here that calls the kill does so with ``subprocess.run`` and
 from __future__ import annotations
 
 import functools
-import importlib
+import importlib.util
 import os
-import pkgutil
 import subprocess
 import sys
 import threading
@@ -31,7 +29,7 @@ import pytest
 from price_predictor.infrastructure import jvm_processes
 from price_predictor.infrastructure.jvm_processes import kill_process_tree as real_kill
 from tests import tree_kill_guard
-from tests.unit.sealed.conftest import FakeProcess
+from tests.unit.fake_process import FakeProcess
 
 _OWN_PACKAGES = ("price_predictor", "sealed", "draft", "effects")
 
@@ -108,15 +106,29 @@ def test_the_kill_is_replaced_before_any_test_sets_up(_between_tests):
     assert _between_tests["real_before"] is False
 
 
-def test_every_module_of_ours_is_imported():
-    """A module holding its own name for the kill is only found if it is loaded."""
-    missing = []
-    for package_name in _OWN_PACKAGES:
-        package = importlib.import_module(package_name)
-        for info in pkgutil.walk_packages(package.__path__, prefix=f"{package_name}."):
-            if not info.name.endswith(".__main__") and info.name not in sys.modules:
-                missing.append(info.name)
-    assert missing == []
+def test_every_module_that_binds_the_kill_as_it_loads_is_a_site(_kill_guard):
+    """``test_process_kill_sources.py`` keeps ``BOUND_AT_LOAD`` complete."""
+    patched = {module for module, _attr in _kill_guard.sites}
+    assert {jvm_processes, *tree_kill_guard.BOUND_AT_LOAD} <= patched
+
+
+def test_a_module_first_loaded_now_binds_the_stand_in(tmp_path, os_kills, killed_process_trees):
+    source = tmp_path / "late_binder.py"
+    source.write_text(
+        "from price_predictor.infrastructure.jvm_processes import kill_process_tree\n"
+        "class Holder:\n    kill = staticmethod(kill_process_tree)\n",
+        encoding="utf-8",
+    )
+    spec = importlib.util.spec_from_file_location("late_binder", source)
+    late = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(late)
+    proc = FakeProcess(pid=1000, hang=True)
+
+    late.Holder.kill(proc)
+
+    assert late.kill_process_tree is not real_kill
+    assert killed_process_trees == [proc]
+    assert os_kills == []
 
 
 def test_no_module_of_ours_holds_the_real_kill():

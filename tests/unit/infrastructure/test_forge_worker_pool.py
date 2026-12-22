@@ -435,7 +435,7 @@ class TestNoWorkerOutlivesTheRun:
     appended after ``_terminate_all`` took its snapshot."""
 
     def test_a_worker_spawned_during_shutdown_is_killed(self, tmp_path):
-        from tests.unit.sealed.conftest import FakeProcess
+        from tests.unit.fake_process import FakeProcess
 
         release = threading.Event()
         spawned: list[FakeProcess] = []
