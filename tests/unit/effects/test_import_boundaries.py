@@ -1,15 +1,12 @@
-"""The one-way dependency rule between the three Python packages (FR-002).
-
-``effects`` imports downward from ``sealed`` and ``price_predictor`` and never
-the reverse, and it imports only the surface FR-002 declares.
+"""The surface ``effects`` imports from the packages below it (FR-002), and the
+layers inside it. ``tests/unit/test_package_order.py`` keeps the imports between
+packages one-way.
 
 Depleted collection is the case that tempts an inversion: `sealed
 generate-pools --exclude-cards` needs the holdout, which only `effects` can
 compute. It takes a plain file of card names written by `effects holdout-cards`
-rather than importing the rule, and the first test below is what keeps it that
-way. Both halves are
-asserted by parsing the source tree rather than by importing it, so the test
-costs nothing and does not depend on torch.
+rather than importing the rule. The tests parse the source tree and never import
+it, so they cost nothing and do not depend on torch.
 """
 
 from __future__ import annotations
@@ -105,7 +102,8 @@ _ALLOWED: dict[str, set[str] | None] = {
     "sealed.infrastructure.corpus_files": {"GeneratedDecksWriter"},
 }
 
-_GOVERNED_PACKAGES = ("price_predictor", "sealed")
+#: The packages ``effects`` may import (``tests/unit/test_package_order.py``).
+_LOWER_PACKAGES = ("price_predictor", "sealed")
 
 
 def _python_files(package: str) -> list[Path]:
@@ -174,16 +172,6 @@ def _is_under(root: str) -> Callable[[str], bool]:
     return lambda module: module == root or module.startswith(root + ".")
 
 
-@pytest.mark.parametrize("package", _GOVERNED_PACKAGES)
-def test_lower_packages_never_import_effects(package: str) -> None:
-    """``price_predictor`` and ``sealed`` must not reach up into ``effects``."""
-    violations = _imports_matching((package,), _is_under("effects"))
-    assert not violations, (
-        f"{package} imports effects, inverting the dependency direction "
-        f"FR-002 fixes:\n  " + "\n  ".join(violations)
-    )
-
-
 def _surface_violations(
     where: Path, module: str, names: tuple[str, ...], lineno: int,
 ) -> list[str]:
@@ -209,7 +197,7 @@ def test_effects_imports_only_the_declared_surface() -> None:
     violations = [
         violation
         for where, module, names, lineno in _import_sites(("effects",))
-        if module.startswith(_GOVERNED_PACKAGES)
+        if module.startswith(_LOWER_PACKAGES)
         for violation in _surface_violations(where, module, names, lineno)
     ]
     assert not violations, (
@@ -273,17 +261,6 @@ def test_the_validator_imports_no_infrastructure() -> None:
     assert not violations, (
         "the validator imports effects.infrastructure:\n  " + "\n  ".join(violations)
     )
-
-
-def test_no_package_imports_the_scripts() -> None:
-    """``scripts/`` imports the packages and never the reverse (FR-078).
-
-    The probe cores a training run scores through live in ``effects`` itself;
-    a package reaching into ``scripts/`` would make a run depend on a tree
-    that is not installed.
-    """
-    violations = _imports_matching(("effects", *_GOVERNED_PACKAGES), _is_under("scripts"))
-    assert not violations, "a package imports scripts/:\n  " + "\n  ".join(violations)
 
 
 #: Modules the corpus workers and record readers import, which must not pull in

@@ -23,7 +23,7 @@ from tests.unit.worker_starts import WorkerStarts
 tree_kill_guard.install()
 
 #: The packages whose modules can hold a name for the process-tree kill.
-_OWN_PACKAGES = ("price_predictor", "sealed", "draft", "effects")
+OWN_PACKAGES = ("price_predictor", "sealed", "draft", "effects")
 
 #: The real ``kill_process_tree``, taken before anything replaces it.
 _REAL_KILL = jvm_processes.kill_process_tree
@@ -100,7 +100,7 @@ class KillGuard:
         """Replace the real kill wherever a loaded module of ours still holds it:
         a module loaded before the session patch, or during a marked test."""
         for name, module in list(sys.modules.items()):
-            if module is None or name.split(".")[0] not in _OWN_PACKAGES:
+            if module is None or name.split(".")[0] not in OWN_PACKAGES:
                 continue
             self._patch_module(module)
 

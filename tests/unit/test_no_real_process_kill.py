@@ -29,9 +29,8 @@ import pytest
 from price_predictor.infrastructure import jvm_processes
 from price_predictor.infrastructure.jvm_processes import kill_process_tree as real_kill
 from tests import tree_kill_guard
+from tests.unit.conftest import OWN_PACKAGES
 from tests.unit.fake_process import FakeProcess
-
-_OWN_PACKAGES = ("price_predictor", "sealed", "draft", "effects")
 
 #: A module standing for one that bound the real kill at load, mid-session.
 _PROBE = "effects._real_kill_probe"
@@ -41,8 +40,6 @@ _TREE_KILL_AT_IMPORT = jvm_processes._kill_tree
 
 #: What a test leaves for the test after it: the pairs below need two setups.
 _HANDOVER: dict = {}
-
-
 
 
 class _ClassHolder:
@@ -77,7 +74,7 @@ def os_kills(monkeypatch) -> list:
 def _own_modules() -> list[types.ModuleType]:
     return [
         module for name, module in list(sys.modules.items())
-        if module is not None and name.split(".")[0] in _OWN_PACKAGES
+        if module is not None and name.split(".")[0] in OWN_PACKAGES
     ]
 
 
