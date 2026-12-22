@@ -5,7 +5,6 @@ run that played fewer of them."""
 from __future__ import annotations
 
 import functools
-from pathlib import Path
 
 import pytest
 
@@ -15,16 +14,13 @@ from price_predictor.domain.worker_failures import (
     WorkerFailures,
     classify,
 )
-
-_CONNECTOR_SOURCES = (
-    Path(__file__).resolve().parents[3] / "forge-connector" / "src" / "main" / "java"
-)
+from tests.unit.forge_sources import CONNECTOR
 
 
 @functools.cache
 def _connector_sources() -> str:
     return "\n".join(
-        path.read_text(encoding="utf-8") for path in _CONNECTOR_SOURCES.rglob("*.java")
+        path.read_text(encoding="utf-8") for path in CONNECTOR.rglob("*.java")
     )
 
 
@@ -125,10 +121,7 @@ def test_a_fork_copy_with_differences_or_a_failed_audit_is_a_fidelity_failure(li
 )
 def test_each_pattern_s_fragment_is_printed_by_the_connector(failure):
     """A reworded Java message would silently stop being counted."""
-    sources = "\n".join(
-        path.read_text(encoding="utf-8") for path in _CONNECTOR_SOURCES.rglob("*.java")
-    )
-    assert failure.source_fragment in sources
+    assert failure.source_fragment in _connector_sources()
 
 
 @pytest.mark.parametrize("line", [
