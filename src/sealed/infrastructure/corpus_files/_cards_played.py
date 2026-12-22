@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from pathlib import Path
 
-from price_predictor.infrastructure.append_only import iter_complete_lines
+from run_files.append_only import iter_complete_lines
 from sealed.domain.match import CardsPlayedRow, Side
 from sealed.infrastructure.corpus_files._grammar import parse_pipe_list, split_record
 

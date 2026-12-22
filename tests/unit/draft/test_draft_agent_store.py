@@ -142,10 +142,7 @@ def test_rl_metadata_defaults_to_none_for_gen1_checkpoints(tmp_path: Path) -> No
 
 
 def test_a_checkpoint_without_best_validation_loss_is_refused_by_name(tmp_path: Path) -> None:
-    from price_predictor.infrastructure.torch_checkpoint import (
-        MissingCheckpointEntry,
-        save_checkpoint,
-    )
+    from run_files.torch_checkpoint import MissingCheckpointEntry, save_checkpoint
 
     cfg = DraftAgentConfig(embedding_dim=8, packs=3, P=15)
     model = DraftAgentModel(cfg)
@@ -160,7 +157,7 @@ def test_a_checkpoint_without_best_validation_loss_is_refused_by_name(tmp_path: 
 
 
 def test_a_checkpoint_without_training_config_is_refused_by_name(tmp_path: Path) -> None:
-    from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
+    from run_files.torch_checkpoint import MissingCheckpointEntry
 
     cfg = DraftAgentConfig(embedding_dim=8, packs=3, P=15)
     model = DraftAgentModel(cfg)

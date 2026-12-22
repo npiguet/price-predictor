@@ -9,16 +9,13 @@ from pathlib import Path
 import pytest
 
 from draft.infrastructure import cli, cli_play_draft_games
-from price_predictor.infrastructure import run_manifest
-from price_predictor.infrastructure.cli_run_manifest import READ_ONLY, subcommand_names
+from run_files.run_manifest import READ_ONLY, subcommand_names
+from tests.unit.run_manifests import fix_commits
 
 
 @pytest.fixture(autouse=True)
 def fixed_commits(monkeypatch):
-    monkeypatch.setattr(
-        run_manifest, "read_commits",
-        lambda *_args, **_kw: {"repo": "abc1234", "forge": "d44cf28", "dirty": False},
-    )
+    fix_commits(monkeypatch)
 
 
 def test_every_subcommand_is_declared():

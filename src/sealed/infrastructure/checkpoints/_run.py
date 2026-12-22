@@ -10,7 +10,7 @@ from typing import Any
 import torch.nn as nn
 import torch.optim
 
-from price_predictor.infrastructure.torch_checkpoint import save_checkpoint
+from run_files.torch_checkpoint import save_checkpoint
 from sealed.infrastructure.checkpoints._kinds import kind_of
 from sealed.infrastructure.trainer_resume import recorded_config
 

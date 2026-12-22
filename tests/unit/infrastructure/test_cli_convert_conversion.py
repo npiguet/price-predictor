@@ -18,10 +18,10 @@ from price_predictor.infrastructure import (
     converted_provenance,
     forge_classpath,
     jvm_processes,
-    run_manifest,
 )
-from price_predictor.infrastructure.cli_run_manifest import dispatch, tag_subcommands
 from price_predictor.infrastructure.converted_provenance import script_digest, sidecar_digest
+from run_files.run_manifest import dispatch, tag_subcommands
+from tests.unit.run_manifests import fix_commits
 
 COMMIT = "c" * 40
 CONNECTOR = "k" * 64
@@ -53,10 +53,7 @@ def jvm(monkeypatch) -> dict:
     monkeypatch.setattr(subprocess, "run", run)
     monkeypatch.setattr(converted_provenance, "scripts_checkout", lambda *_paths: (COMMIT, True))
     monkeypatch.setattr(cli_corpus, "_connector_digest", lambda: CONNECTOR)
-    monkeypatch.setattr(
-        run_manifest, "read_commits",
-        lambda *_args, **_kw: {"repo": "abc1234", "forge": "ccccccc", "dirty": True},
-    )
+    fix_commits(monkeypatch, forge="ccccccc", dirty=True)
     return behaviour
 
 

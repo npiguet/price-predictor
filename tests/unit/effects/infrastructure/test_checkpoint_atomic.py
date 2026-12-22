@@ -11,10 +11,7 @@ import pytest
 import torch
 
 from effects.infrastructure.effect_model_store import EffectModelStore
-from price_predictor.infrastructure.torch_checkpoint import (
-    copy_atomically,
-    write_atomically,
-)
+from run_files.torch_checkpoint import copy_atomically, write_atomically
 from tests.unit.effects.infrastructure.test_effect_model_store import _checkpoint
 
 _real_replace = os.replace

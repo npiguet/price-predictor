@@ -13,7 +13,7 @@ import torch.nn.functional as F
 from draft.application.imitation_examples import DraftExample
 from draft.domain.draft_agent_model import DraftAgentModel
 from draft.domain.draft_state import TYPE_PACK
-from price_predictor.infrastructure.torch_training import masked_log_softmax
+from run_files.torch_training import masked_log_softmax
 
 
 @dataclass

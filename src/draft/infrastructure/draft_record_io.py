@@ -3,7 +3,7 @@
 One self-contained JSON record per line, append-only. Readers tolerate a
 trailing partial final line (supervisor crash mid-write); ``--resume`` counts
 complete records toward ``--n-drafts``. The partial-line rule is the shared
-``price_predictor.infrastructure.append_only`` primitive, which the sealed
+``run_files.append_only`` primitive, which the sealed
 readers use too.
 
 Serialization lives here (infrastructure); the in-memory shape is the pure
@@ -21,10 +21,7 @@ from pathlib import Path
 from typing import IO, Any
 
 from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
-from price_predictor.infrastructure.append_only import (
-    count_complete_lines,
-    iter_complete_lines,
-)
+from run_files.append_only import count_complete_lines, iter_complete_lines
 
 _JSON_SEPARATORS = (",", ":")  # compact, newline-free
 _RECORD_FIELDS = ("draft_id", "run_id", "timestamp", "drafters", "boosters")

@@ -6,7 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from price_predictor.infrastructure.cli_helpers import add_dataclass_arg
+from run_files.flag_types import add_dataclass_arg
 from sealed.application.playtest_scorer import ScorerPlaytestConfig
 from sealed.infrastructure.command_line._paths import (
     _add_card_embeddings_path,

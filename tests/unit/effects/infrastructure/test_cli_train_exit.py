@@ -46,7 +46,7 @@ class TestAConfigRefusalNamesItsReasonInRunJson:
         import argparse
 
         from effects.infrastructure import cli, cli_train_effect_model
-        from price_predictor.infrastructure.cli_run_manifest import REFUSAL_DEST
+        from run_files.run_manifest import REFUSAL_DEST
 
         def refuse(cls, args):
             raise ValueError("encoder d_model 250 is not divisible by 4 heads")

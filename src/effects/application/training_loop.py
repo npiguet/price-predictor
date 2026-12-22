@@ -77,8 +77,8 @@ from effects.infrastructure.effect_model_store import (
 )
 from effects.infrastructure.shard_io import load_shard
 from effects.infrastructure.torch_device import default_device
-from price_predictor.infrastructure.run_manifest import annotate_run
-from price_predictor.infrastructure.torch_training import clip_per_group
+from run_files.run_manifest import annotate_run
+from run_files.torch_training import clip_per_group
 
 logger = logging.getLogger(__name__)
 

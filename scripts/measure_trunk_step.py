@@ -52,7 +52,7 @@ from effects.domain.slot_widths import layout_widths
 from effects.domain.surface_builder import SurfaceBuilder
 from effects.domain.surface_collation import collate_surfaces, entity_index
 from effects.infrastructure.shard_io import read_shard
-from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
+from run_files.run_manifest import ScriptRun, run_script
 
 
 class _EveryKeyLookup:

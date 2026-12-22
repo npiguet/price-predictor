@@ -10,11 +10,7 @@ from typing import Any, Generic, Literal, TypeVar
 import torch.nn as nn
 import torch.optim
 
-from price_predictor.infrastructure.torch_checkpoint import (
-    MissingCheckpointEntry,
-    load_checkpoint,
-    required_entry,
-)
+from run_files.torch_checkpoint import MissingCheckpointEntry, load_checkpoint, required_entry
 from sealed.domain.deck_picker import DeckPicker
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.checkpoints._encoder import (

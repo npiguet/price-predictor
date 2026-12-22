@@ -484,7 +484,7 @@ def _options(parser) -> None:
 
 
 def main() -> None:
-    from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
+    from run_files.run_manifest import ScriptRun, run_script
 
     args, context = common.grid_run(__doc__, records=400, per_game=3, options=_options)
     if args.output is not None:

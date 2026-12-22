@@ -239,7 +239,7 @@ class ScoringKit:
 
 def load_scoring_kit(models: ModelPaths, build_method: str) -> ScoringKit:
     """The :class:`ScoringKit` over ``models``, building decks by ``build_method``."""
-    from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
+    from run_files.torch_checkpoint import exit_2_on_missing_entry
 
     locator = ConvertedCards(models.cards_path)
     with exit_2_on_missing_entry():

@@ -236,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     if refusal is not None:
         print(refusal, file=sys.stderr)
         return 2
-    from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
+    from run_files.run_manifest import ScriptRun, run_script
 
     # Every step's command writes into this directory too and appends itself
     # to the same manifest: the arm is one run.

@@ -415,7 +415,7 @@ def load_agent(path: Path, device=None):
     import torch
 
     from draft.infrastructure.draft_agent_store import DraftAgentStore
-    from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
+    from run_files.torch_checkpoint import exit_2_on_missing_entry
 
     device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
     with exit_2_on_missing_entry():

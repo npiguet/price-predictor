@@ -4,7 +4,7 @@ from dataclasses import dataclass, field, fields
 
 import pytest
 
-from price_predictor.domain.dataclass_defaults import field_default
+from run_files.dataclass_defaults import field_default
 
 
 @dataclass

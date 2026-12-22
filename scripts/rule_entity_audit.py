@@ -796,7 +796,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     args = build_parser().parse_args(argv)
-    from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
+    from run_files.run_manifest import ScriptRun, run_script
 
     return run_script(
         args.output, lambda: _run(args),

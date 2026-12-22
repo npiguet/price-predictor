@@ -1,10 +1,8 @@
 """Shared torch training primitives: masked policy distributions + gradient clipping.
 
 The shared home for the small torch helpers every policy-gradient trainer in the
-repository needs, sitting beside :mod:`price_predictor.infrastructure.torch_checkpoint`.
-Living in ``price_predictor`` is what makes them importable by both ``sealed``
-(picker, scorer) and ``draft`` (agent, RL, online GRPO) without inverting the
-``draft`` → ``sealed`` → ``price_predictor`` dependency direction.
+repository needs: ``sealed``'s picker and scorer, ``draft``'s agent, RL and online
+GRPO.
 
 The masked helpers all share one subtlety worth stating once: at masked positions
 the log-probability is ``-inf`` and the probability is ``0``, so the ``p · logp``
@@ -17,6 +15,8 @@ the value and the gradient finite (the contribution is genuinely 0 there).
 from __future__ import annotations
 
 import torch
+
+__all__ = ["clip_per_group", "kl_divergence", "masked_log_softmax", "policy_entropy"]
 
 
 def masked_log_softmax(logits: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:

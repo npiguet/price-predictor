@@ -168,7 +168,7 @@ def test_mean_logp_averages_the_taken_actions_under_the_generating_policy() -> N
     )
 
     from draft.application.online_examples import _collate
-    from price_predictor.infrastructure.torch_training import masked_log_softmax
+    from run_files.torch_training import masked_log_softmax
 
     batch = _collate(examples, table, device)
     with torch.no_grad():

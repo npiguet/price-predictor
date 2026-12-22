@@ -24,7 +24,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Generic, TypeVar
 
-from price_predictor.domain.dataclass_defaults import field_default
+from run_files.dataclass_defaults import field_default
 
 __all__ = ["ResumableFlags", "ResumeRefused", "Resumed", "recorded_config"]
 
@@ -153,10 +153,7 @@ class ResumableFlags(Generic[C]):
         reads; None without ``--resume``."""
         if args.resume is None:
             return None
-        from price_predictor.infrastructure.torch_checkpoint import (
-            MissingCheckpointEntry,
-            required_entry,
-        )
+        from run_files.torch_checkpoint import MissingCheckpointEntry, required_entry
 
         path = Path(args.resume)
         try:

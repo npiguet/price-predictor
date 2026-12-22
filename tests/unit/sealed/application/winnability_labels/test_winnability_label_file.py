@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
+from run_files.torch_checkpoint import MissingCheckpointEntry
 from sealed.application.winnability_labels._label_file import (
     LABEL_FILE_COLUMNS,
     load_labels,

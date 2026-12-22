@@ -10,13 +10,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from price_predictor.infrastructure.cli_run_manifest import (
-    READ_ONLY,
-    ManifestTable,
-    Writes,
-    dispatch,
-    tag_subcommands,
-)
+from run_files.run_manifest import READ_ONLY, ManifestTable, Writes, dispatch, tag_subcommands
 from sealed.infrastructure.command_line import _match_outcomes, _train_picker, _train_scorer
 from sealed.infrastructure.command_line._build_vocab import _build_build_vocab_parser
 from sealed.infrastructure.command_line._decks import (

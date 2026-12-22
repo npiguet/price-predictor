@@ -58,7 +58,7 @@ from effect_knowledge_probes.probing import probe  # noqa: E402
 from effect_knowledge_probes.run_options import ProbeRunOptions  # noqa: E402
 from effect_knowledge_probes.tables import write_tables  # noqa: E402
 from effect_knowledge_probes.vocabulary import BOTH_HALVES, Half  # noqa: E402
-from price_predictor.infrastructure.run_manifest import ScriptRun, run_script  # noqa: E402
+from run_files.run_manifest import ScriptRun, run_script  # noqa: E402
 
 #: Training shards read for the observed-outcome line labels.
 PROFILE_SHARDS = 4

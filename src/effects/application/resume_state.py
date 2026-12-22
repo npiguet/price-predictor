@@ -28,7 +28,7 @@ from effects.infrastructure.effect_model_store import (
     resume_mismatches,
     save_resume_state,
 )
-from price_predictor.infrastructure.torch_checkpoint import copy_atomically
+from run_files.torch_checkpoint import copy_atomically
 
 if TYPE_CHECKING:
     from effects.application.run_context import RunContext

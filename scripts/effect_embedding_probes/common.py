@@ -251,7 +251,7 @@ def main_with_manifest(main: Callable[[], object], script: str) -> None:
     more, ahead of ``main``, for the directory; ``--help`` runs bare.
     """
     from effect_embedding_probes.manifest_inputs import battery_inputs as _battery_inputs
-    from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
+    from run_files.run_manifest import ScriptRun, run_script
 
     if {"-h", "--help"} & set(sys.argv[1:]):
         main()

@@ -26,10 +26,7 @@ from effects.infrastructure.record_codec import (
     record_from_dict,
 )
 from effects.infrastructure.shard_members import MemberDamage, gzip_member_chunks
-from price_predictor.infrastructure.append_only import (
-    count_complete_lines,
-    iter_complete_lines,
-)
+from run_files.append_only import count_complete_lines, iter_complete_lines
 
 logger = logging.getLogger(__name__)
 

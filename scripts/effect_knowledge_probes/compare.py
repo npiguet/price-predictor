@@ -39,7 +39,7 @@ from effect_knowledge_probes.vocabulary import (  # noqa: E402
     Scope,
     TargetKind,
 )
-from price_predictor.infrastructure.run_manifest import ScriptRun, run_script  # noqa: E402
+from run_files.run_manifest import ScriptRun, run_script  # noqa: E402
 
 #: The score each target kind is read by, which names its ranking.
 METRICS = {TargetKind.BINARY: "AUC", TargetKind.AMOUNT: "R²"}

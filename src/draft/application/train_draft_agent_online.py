@@ -18,7 +18,7 @@ split, early stop, or best-checkpoint guard — see :class:`TrainDraftAgentOnlin
 The per-pick state walk is the shared :mod:`draft.application.draft_pick_states`;
 the reward and batching helpers are :mod:`draft.application.draft_training_common`;
 the masked-distribution math is
-:mod:`price_predictor.infrastructure.torch_training`.
+:mod:`run_files.torch_training`.
 """
 
 from __future__ import annotations

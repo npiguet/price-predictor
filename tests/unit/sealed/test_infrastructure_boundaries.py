@@ -45,7 +45,7 @@ _INTERFACES: dict[str, set[str]] = {
 
 #: The sibling packages each package may import. ``command_line`` is the
 #: composition root and the only one that may import ``sealed.application``;
-#: every other package imports ``sealed.domain`` and ``price_predictor`` only.
+#: every other package imports ``sealed.domain`` and the packages below ``sealed`` only.
 _MAY_IMPORT: dict[str, set[str]] = {
     "card_files": set(),
     "checkpoints": {"trainer_resume"},
@@ -82,7 +82,7 @@ def test_code_outside_a_package_uses_only_its_interface():
     assert not violations, report("reaching past a package's interface:", violations)
 
 
-#: This repository's packages above ``price_predictor``, and its scripts.
+#: ``sealed``, the packages above it, and the scripts.
 _OWN_CODE = ("sealed", "draft", "effects", "scripts")
 
 

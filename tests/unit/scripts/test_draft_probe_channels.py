@@ -57,7 +57,7 @@ def test_a_block_is_read_against_the_placebo_ladder_at_its_own_size():
 
 
 def test_a_checkpoint_without_training_config_ends_the_probe_with_exit_2(tmp_path: Path, capsys):
-    from price_predictor.infrastructure.torch_checkpoint import save_checkpoint
+    from run_files.torch_checkpoint import save_checkpoint
 
     cfg = DraftAgentConfig(embedding_dim=8, packs=3, P=15)
     path = tmp_path / "old.pt"

@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import fields
 
-from price_predictor.domain.dataclass_defaults import field_default
+from run_files.dataclass_defaults import field_default
 from sealed.domain.collection_settings import CollectionCaps, DirectedForkNeeds
 from sealed.infrastructure.collection_flags._directed_forks import (
     check_directed_forks,

@@ -10,6 +10,8 @@ from __future__ import annotations
 import dataclasses
 from typing import Any
 
+__all__ = ["field_default"]
+
 
 def field_default(spec: dataclasses.Field, otherwise: Any = dataclasses.MISSING) -> Any:
     """``spec``'s default, its factory's product, else ``otherwise``.

@@ -504,7 +504,7 @@ def run_script(
     invocation writing nothing, runs ``body`` bare. Either way a checkpoint or
     file missing an entry ``body`` needs ends the script with exit 2 and its
     message, as it ends a CLI command."""
-    from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
+    from run_files.torch_checkpoint import exit_2_on_missing_entry
 
     def guarded() -> int | None:
         with exit_2_on_missing_entry():

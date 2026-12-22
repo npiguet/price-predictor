@@ -64,13 +64,7 @@ from effects.infrastructure.cli_validate_corpus import (
     run_validate_corpus,
     validation_ports,
 )
-from price_predictor.infrastructure.cli_run_manifest import (
-    READ_ONLY,
-    ManifestTable,
-    Writes,
-    dispatch,
-    tag_subcommands,
-)
+from run_files.run_manifest import READ_ONLY, ManifestTable, Writes, dispatch, tag_subcommands
 
 #: Reached through this module by other code (``cli.exits_with``,
 #: ``cli.config_from_args``, ``cli.validation_ports``, each ``run_*``).

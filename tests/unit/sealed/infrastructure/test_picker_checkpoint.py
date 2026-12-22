@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 import torch
 
-from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
+from run_files.torch_checkpoint import MissingCheckpointEntry
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 from sealed.infrastructure.checkpoints import (
     RunCheckpoints,

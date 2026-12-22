@@ -2,7 +2,7 @@
 
 ``MatchOutcomeSupervisor`` and its ``ForgeWorkerPool`` run one Forge worker the
 way ``sealed match-outcomes --effect-records`` runs it, inside the command's own
-``run.json`` (``run_recorded``) after the command's conversion check against the
+``run.json`` (``run_as_command``) after the command's conversion check against the
 gen-3 converted tree, which records the conversion there, except for the
 recycle time: the command line refuses one under 300 s, so the supervisor is
 handed a short one directly, and
@@ -58,7 +58,6 @@ from effects.infrastructure.shard_io import ended_games, iter_shard_lines, iter_
 from price_predictor.infrastructure.converted_provenance import collection_conversion
 from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
 from price_predictor.infrastructure.records_conversion import record_collection
-from price_predictor.infrastructure.run_manifest import RunCommand, run_recorded
 from price_predictor.infrastructure.worker_stops import STOPPED_LINE, WorkerStopSettings
 from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions
 from sealed.infrastructure.collection_flags import collection_caps
@@ -66,6 +65,7 @@ from sealed.infrastructure.command_line import build_parser
 from tests.integration.conftest import assert_no_lost_output, require_jar
 from tests.unit.effects.builders import FIXTURE_KEYWORD_DEFINITIONS
 from tests.unit.effects.file_builders import write_vocabulary
+from tests.unit.run_manifests import run_as_command
 
 pytestmark = pytest.mark.integration
 
@@ -146,7 +146,7 @@ def recycled_run(tmp_path_factory):
         return 0
 
     try:
-        code = run_recorded(run_dir, collect, RunCommand("sealed match-outcomes (test)"))
+        code = run_as_command(run_dir, collect, "sealed match-outcomes (test)")
     finally:
         for sig, handler in handlers.items():
             signal.signal(sig, handler)

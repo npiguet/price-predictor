@@ -17,7 +17,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from price_predictor.infrastructure import forge_classpath, run_manifest
+from price_predictor.infrastructure import forge_classpath
 from sealed.infrastructure.command_line import main
 from tests.unit.conversion_fixtures import (
     DIGEST,
@@ -29,6 +29,7 @@ from tests.unit.conversion_fixtures import (
     write_conversion,
     write_jar,
 )
+from tests.unit.run_manifests import fix_commits
 from tests.unit.sealed.commands import run_command
 
 #: What the command starts, replaced wherever a test must not play a game.
@@ -49,10 +50,7 @@ def started(monkeypatch, tmp_path) -> list:
     jar = write_jar(tmp_path / "forge-connector.jar", FORGE_COMMIT)
     monkeypatch.setattr(forge_classpath, "resolve_connector_jar", lambda: jar)
     stand_in_checkout(monkeypatch)
-    monkeypatch.setattr(
-        run_manifest, "read_commits",
-        lambda *_args, **_kw: {"repo": "abc1234", "forge": "d44cf28", "dirty": False},
-    )
+    fix_commits(monkeypatch)
     return built
 
 

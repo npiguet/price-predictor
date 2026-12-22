@@ -30,7 +30,7 @@ from _lib import corpora
 from scorer_probes.card_store import FC, is_basic, nonbasic
 
 from price_predictor.domain.value_objects import WUBRG
-from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
+from run_files.torch_checkpoint import exit_2_on_missing_entry
 from sealed.domain import card_embedding_layout as layout
 from sealed.domain.deck import GeneratedDeck, SealedPool
 from sealed.domain.match import MatchOutcome

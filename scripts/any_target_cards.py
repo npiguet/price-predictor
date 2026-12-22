@@ -25,7 +25,7 @@ from effects.domain import default_paths
 from effects.domain.card_names import fold_card_name
 from effects.infrastructure.card_editions import read_excluded_cards
 from effects.infrastructure.card_sources import load_converted_cards
-from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
+from run_files.run_manifest import ScriptRun, run_script
 
 
 def build_parser() -> argparse.ArgumentParser:

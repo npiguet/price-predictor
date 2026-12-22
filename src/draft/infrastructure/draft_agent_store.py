@@ -19,11 +19,7 @@ import torch.nn as nn
 import torch.optim
 
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from price_predictor.infrastructure.torch_checkpoint import (
-    load_checkpoint,
-    required_entry,
-    save_checkpoint,
-)
+from run_files.torch_checkpoint import load_checkpoint, required_entry, save_checkpoint
 
 _RETRAIN = (
     "Train the draft agent again with `train-draft-agent`, `train-draft-agent-rl` "

@@ -6,11 +6,7 @@ from __future__ import annotations
 
 import torch
 
-from price_predictor.infrastructure.torch_training import (
-    clip_per_group,
-    kl_divergence,
-    policy_entropy,
-)
+from run_files.torch_training import clip_per_group, kl_divergence, policy_entropy
 from sealed.application.train_picker._losses import LossInputs, LossSpec, _compute_losses
 from sealed.application.train_picker._pools import PreparedPool, _collate
 from sealed.application.train_picker._sampling import (

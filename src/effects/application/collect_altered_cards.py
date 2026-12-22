@@ -74,7 +74,7 @@ from effects.domain.split import HeldOutCards
 from effects.infrastructure.altered_card_staging import claim_staging, unstage_altered_cards
 from effects.infrastructure.one_shot_workers import write_altered_card_sidecars
 from price_predictor.infrastructure.card_filenames import sanitize_card_name
-from price_predictor.infrastructure.cli_helpers import non_negative_int, positive_int
+from run_files.flag_types import non_negative_int, positive_int
 
 if TYPE_CHECKING:
     from effects.infrastructure.collector_connector import CollectorSupervisor

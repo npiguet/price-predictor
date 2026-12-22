@@ -19,7 +19,7 @@ from unittest.mock import patch
 import pytest
 
 from effects.infrastructure import cli
-from price_predictor.infrastructure import forge_classpath, run_manifest
+from price_predictor.infrastructure import forge_classpath
 from tests.unit.conversion_fixtures import (
     DIGEST,
     FORGE_COMMIT,
@@ -30,6 +30,7 @@ from tests.unit.conversion_fixtures import (
     write_conversion,
     write_jar,
 )
+from tests.unit.run_manifests import fix_commits
 
 _COLLECTORS = [
     ("collect-coverage", "effects.application.collect_coverage.run"),
@@ -39,10 +40,7 @@ _COLLECTORS = [
 
 @pytest.fixture(autouse=True)
 def _no_real_checkouts(monkeypatch):
-    monkeypatch.setattr(
-        run_manifest, "read_commits",
-        lambda *_args, **_kw: {"repo": "abc1234", "forge": "d44cf28", "dirty": False},
-    )
+    fix_commits(monkeypatch)
     monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_kw: None)
 
 

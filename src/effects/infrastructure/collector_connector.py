@@ -23,10 +23,10 @@ from price_predictor.domain.worker_status import (
     render_hook_failures,
 )
 from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool, PoolOptions
-from price_predictor.infrastructure.run_manifest import annotate_run
 from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
 from price_predictor.infrastructure.worker_log_scan import WorkerLogReport
 from price_predictor.infrastructure.worker_stops import WorkerStops, WorkerStopSettings
+from run_files.run_manifest import annotate_run
 from sealed.infrastructure.forge_workers import (
     WorkerDecks,
     WorkerLaunch,

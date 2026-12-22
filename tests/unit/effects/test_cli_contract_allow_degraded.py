@@ -10,7 +10,7 @@ import pytest
 
 from effects.infrastructure.cli import build_parser, run_collect_altered_cards, run_collect_coverage
 from price_predictor.domain.worker_status import WorkerEngineRefused
-from price_predictor.infrastructure.cli_run_manifest import REFUSAL_DEST
+from run_files.run_manifest import REFUSAL_DEST
 from tests.unit.conversion_fixtures import STAND_IN_CONVERSION, TREES_CONVERSION
 
 COLLECTORS = pytest.mark.parametrize(("command", "module", "runner"), [

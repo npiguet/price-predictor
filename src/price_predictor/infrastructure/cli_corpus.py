@@ -323,7 +323,7 @@ def _connector_digest() -> str:
 
 def _record_conversion(args: argparse.Namespace, record: dict | None) -> None:
     from price_predictor.domain.converted_provenance import CONVERSION_MEMBER
-    from price_predictor.infrastructure.run_manifest import annotate_run
+    from run_files.run_manifest import annotate_run
 
     annotate_run(_converted_root(args), **{CONVERSION_MEMBER: record})
 

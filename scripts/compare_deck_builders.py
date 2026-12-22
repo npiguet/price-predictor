@@ -34,8 +34,8 @@ from pathlib import Path
 
 import torch
 
-from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
-from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
+from run_files.run_manifest import ScriptRun, run_script
+from run_files.torch_checkpoint import exit_2_on_missing_entry
 from sealed.application.deck_building import Builder, format_decks_for_display, score_decks
 from sealed.domain.deck import SealedPool
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearchSettings

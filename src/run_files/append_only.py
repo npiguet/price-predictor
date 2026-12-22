@@ -16,6 +16,14 @@ from __future__ import annotations
 from collections.abc import Iterator
 from pathlib import Path
 
+__all__ = [
+    "count_complete_lines",
+    "count_complete_lines_and_truncate_partial",
+    "has_shard_record",
+    "iter_complete_lines",
+    "iter_gzip_complete_lines",
+]
+
 
 def iter_gzip_complete_lines(path: Path) -> Iterator[str]:
     """Each newline-terminated line of a gzip file of concatenated members,

@@ -28,13 +28,13 @@ from price_predictor.infrastructure.cli_predict import (
     run_predict_sklearn,
     run_predict_transformer,
 )
-from price_predictor.infrastructure.cli_run_manifest import READ_ONLY, ManifestTable, Writes
 from price_predictor.infrastructure.cli_serve import add_serve, run_serve
 from price_predictor.infrastructure.cli_train import (
     add_train,
     run_train_sklearn,
     run_train_transformer,
 )
+from run_files.run_manifest import READ_ONLY, ManifestTable, Writes
 
 __all__ = [
     "CHECK_REPORT_NAME",

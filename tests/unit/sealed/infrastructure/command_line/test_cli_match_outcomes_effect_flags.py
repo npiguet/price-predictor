@@ -530,7 +530,7 @@ class TestTheEngineRefusal:
 
         from price_predictor.domain.worker_status import WorkerEngineRefused
         from price_predictor.infrastructure import forge_classpath
-        from price_predictor.infrastructure.cli_run_manifest import REFUSAL_DEST
+        from run_files.run_manifest import REFUSAL_DEST
 
         supervisor = MagicMock()
         supervisor.run.side_effect = WorkerEngineRefused("the engine is not whole: mode degraded")

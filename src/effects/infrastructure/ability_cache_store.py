@@ -28,7 +28,7 @@ from effects.domain.ability_cache_layout import (
 )
 from effects.domain.baselines import Baseline
 from effects.domain.provenance import ProvenanceSidecar
-from price_predictor.infrastructure.atomic_write import write_atomically
+from run_files.atomic_write import write_atomically
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

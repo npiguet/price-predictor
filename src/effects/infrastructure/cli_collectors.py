@@ -213,7 +213,7 @@ def continues_error(config: Any) -> str | None:
     """
     from effects.domain.altered_card_rounds import AlteredCardRound
     from effects.infrastructure.shard_io import iter_shards
-    from price_predictor.infrastructure.run_manifest import refused_run_ids
+    from run_files.run_manifest import refused_run_ids
 
     continues = getattr(config, "continues", ())
     if not continues:

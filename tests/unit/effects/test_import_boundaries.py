@@ -39,10 +39,10 @@ _ALLOWED: dict[str, set[str] | None] = {
     "price_predictor.infrastructure.worker_log_files": None,
     "price_predictor.infrastructure.worker_log_mark": None,
     "price_predictor.infrastructure.forge_worker_pool": None,
-    "price_predictor.infrastructure.torch_checkpoint": None,
-    "price_predictor.infrastructure.atomic_write": {"write_atomically"},
-    "price_predictor.infrastructure.torch_training": {"clip_per_group"},
-    "price_predictor.infrastructure.append_only": None,
+    "run_files.torch_checkpoint": None,
+    "run_files.atomic_write": {"write_atomically"},
+    "run_files.torch_training": {"clip_per_group"},
+    "run_files.append_only": None,
     "price_predictor.infrastructure.card_filenames": {"sanitize_card_name"},
     # Feature 024: the value head's cost targets parse a line's `Cost$` with
     # the existing mana-cost parser rather than a second one (research.md §
@@ -50,16 +50,16 @@ _ALLOWED: dict[str, set[str] | None] = {
     "price_predictor.domain.value_objects": {"ManaCost"},
     # One reading of a dataclass field's default, shared with the price and
     # sealed CLIs rather than spelled again per package.
-    "price_predictor.domain.dataclass_defaults": {"field_default"},
+    "run_files.dataclass_defaults": {"field_default"},
     # The run manifest every writing command keeps (artifact-layout skill),
-    # wired by one table per CLI, the same for all four packages.
-    "price_predictor.infrastructure.cli_run_manifest": {
-        "READ_ONLY", "REFUSAL_DEST", "ManifestTable", "Writes", "dispatch", "tag_subcommands",
+    # wired by one table per CLI, the same for all four packages. A collector's
+    # supervisor writes its run id, resolved caps and worker-log failures into the
+    # running command's run.json entry; --continues and --count-from read which
+    # runs stopped for their workers' engine.
+    "run_files.run_manifest": {
+        "READ_ONLY", "REFUSAL_DEST", "ManifestTable", "Writes", "annotate_run", "dispatch",
+        "refused_run_ids", "tag_subcommands",
     },
-    # A collector's supervisor writes its run id, resolved caps and worker-log
-    # failures into the running command's run.json entry; --continues and
-    # --count-from read which runs stopped for their workers' engine.
-    "price_predictor.infrastructure.run_manifest": {"annotate_run", "refused_run_ids"},
     # The worker-log scan, shared with sealed match-outcomes.
     "price_predictor.domain.worker_failures": {"WorkerFailures"},
     # The worker status line's run totals, rendered for the round report,
@@ -86,7 +86,7 @@ _ALLOWED: dict[str, set[str] | None] = {
     "sealed.application.winnability_labels": {"load_labels", "require_label_file"},
     "sealed.infrastructure.card_files": {"ConvertedCards"},
     # The integer argument types the collectors' config flags share.
-    "price_predictor.infrastructure.cli_helpers": {"positive_int", "non_negative_int"},
+    "run_files.flag_types": {"positive_int", "non_negative_int"},
     # The collection flags every collecting supervisor carries, one definition
     # for match-outcomes and the effects collectors alike, with their checks.
     "sealed.infrastructure.collection_flags": {"add_collection_flags", "collection_caps"},
@@ -104,7 +104,7 @@ _ALLOWED: dict[str, set[str] | None] = {
 }
 
 #: The packages ``effects`` may import (``tests/unit/test_package_order.py``).
-_LOWER_PACKAGES = ("price_predictor", "sealed")
+_LOWER_PACKAGES = ("run_files", "price_predictor", "sealed")
 
 
 def _python_files(package: str) -> list[Path]:

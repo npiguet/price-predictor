@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from price_predictor.infrastructure import run_manifest
-from price_predictor.infrastructure.run_manifest import (
+from run_files.run_manifest import _manifest
+from run_files.run_manifest._manifest import (
     MANIFEST_NAME,
     ManifestOptions,
     RunCommand,
@@ -47,7 +47,7 @@ def repo(tmp_path: Path) -> Path:
 
 @pytest.fixture(autouse=True)
 def fixed_commits(monkeypatch):
-    monkeypatch.setattr(run_manifest, "read_commits", lambda *_args, **_kw: dict(COMMITS))
+    monkeypatch.setattr(_manifest, "read_commits", lambda *_args, **_kw: dict(COMMITS))
 
 
 def manifest(run_dir: Path, repo: Path) -> RunManifest:
@@ -239,7 +239,7 @@ class TestResume:
         (repo / "run" / MANIFEST_NAME).write_text(json.dumps(document), encoding="utf-8")
 
         later = {"repo": "def5678", "forge": "0123abc", "dirty": True}
-        monkeypatch.setattr(run_manifest, "read_commits", lambda *_a, **_k: dict(later))
+        monkeypatch.setattr(_manifest, "read_commits", lambda *_a, **_k: dict(later))
         an_hour_later = Clock()
         an_hour_later.now += timedelta(hours=1)
         resume = RunManifest(
@@ -307,7 +307,7 @@ class TestNeverRaises:
         def refuse(*_args, **_kwargs):
             raise PermissionError("locked")
 
-        monkeypatch.setattr(run_manifest.os, "replace", refuse)
+        monkeypatch.setattr(_manifest.os, "replace", refuse)
         run = manifest(repo / "run", repo)
         run.start(command="c", inputs=[])
         run.finish(exit_code=0)
@@ -327,7 +327,7 @@ class TestNeverRaises:
         def broken(*_args, **_kwargs):
             raise OSError("no git")
 
-        monkeypatch.setattr(run_manifest, "read_commits", broken)
+        monkeypatch.setattr(_manifest, "read_commits", broken)
         manifest(repo / "run", repo).start(command="c", inputs=[])
         assert read(repo / "run")["commits"] == {"repo": None, "forge": None, "dirty": False}
 
@@ -335,13 +335,13 @@ class TestNeverRaises:
 class TestAtomicWrite:
     def test_the_manifest_is_replaced_never_written_in_place(self, repo: Path, monkeypatch):
         replaced: list[tuple[str, str]] = []
-        real_replace = run_manifest.os.replace
+        real_replace = _manifest.os.replace
 
         def spy(source, target):
             replaced.append((Path(source).name, Path(target).name))
             real_replace(source, target)
 
-        monkeypatch.setattr(run_manifest.os, "replace", spy)
+        monkeypatch.setattr(_manifest.os, "replace", spy)
         run = manifest(repo / "run", repo)
         run.start(command="c", inputs=[])
         run.finish(exit_code=0)
@@ -407,7 +407,7 @@ class TestRunRecorded:
 
 class TestRunScript:
     def test_records_the_script_s_command(self, repo: Path, monkeypatch):
-        monkeypatch.setattr(run_manifest, "repository_root", lambda: repo)
+        monkeypatch.setattr(_manifest, "repository_root", lambda: repo)
         code = run_script(
             repo / "run", lambda: 0,
             ScriptRun(script=repo / "scripts" / "probe.py", argv=["--output", "x"]),
@@ -421,12 +421,12 @@ class TestRunScript:
     def test_a_missing_entry_exits_2_with_its_message_and_is_recorded(
         self, repo: Path, monkeypatch, capsys,
     ):
-        from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
+        from run_files.torch_checkpoint import MissingCheckpointEntry
 
         def body():
             raise MissingCheckpointEntry("Checkpoint x.pt has no 'y' entry.")
 
-        monkeypatch.setattr(run_manifest, "repository_root", lambda: repo)
+        monkeypatch.setattr(_manifest, "repository_root", lambda: repo)
         with pytest.raises(SystemExit) as exit_:
             run_script(repo / "run", body, ScriptRun(script="s.py", argv=[]))
         assert exit_.value.code == 2

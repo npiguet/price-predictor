@@ -42,7 +42,7 @@ def load_winnability_labels(path: Path, min_in_deck: int = 0) -> dict[str, dict]
     """``winnability-labels.txt`` as ``name -> {column: value}`` (see ``load_labels``),
     keeping only cards seen in at least ``min_in_deck`` decks. A file without the
     winnability-label columns ends the script with exit 2 and its message."""
-    from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
+    from run_files.torch_checkpoint import exit_2_on_missing_entry
 
     with exit_2_on_missing_entry():
         labels = load_labels(path)

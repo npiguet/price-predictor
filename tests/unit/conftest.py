@@ -23,7 +23,7 @@ from tests.unit.worker_starts import WorkerStarts
 tree_kill_guard.install()
 
 #: The packages whose modules can hold a name for the process-tree kill.
-OWN_PACKAGES = ("price_predictor", "sealed", "draft", "effects")
+OWN_PACKAGES = ("run_files", "price_predictor", "sealed", "draft", "effects")
 
 #: The real ``kill_process_tree``, taken before anything replaces it.
 _REAL_KILL = jvm_processes.kill_process_tree

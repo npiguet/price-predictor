@@ -20,7 +20,7 @@ from itertools import islice
 from pathlib import Path
 from typing import TextIO, TypeVar
 
-from price_predictor.infrastructure.append_only import count_complete_lines_and_truncate_partial
+from run_files.append_only import count_complete_lines_and_truncate_partial
 from sealed.domain.deck import Deck, GeneratedDeck, SealedPool
 from sealed.infrastructure.corpus_files._grammar import SEPARATORS, parse_pipe_list
 

@@ -12,7 +12,7 @@ import pytest
 from effects.application.collect_coverage import CollectCoverageConfig
 from effects.domain.altered_card_rounds import AlteredCardRound
 from effects.infrastructure.cli_collectors import continues_error
-from price_predictor.infrastructure.run_manifest import MANIFEST_NAME
+from run_files.run_manifest import MANIFEST_NAME
 
 
 def _records(directory, *run_ids, refused=()):

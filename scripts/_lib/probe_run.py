@@ -36,7 +36,7 @@ def _paths_in(value: object) -> Iterator[Path]:
 def run_probe(args: argparse.Namespace, body: Callable[[], int | None], script: str) -> int | None:
     """``body`` recorded in ``args.out_dir``'s ``run.json``, with the script's
     command line and every path argument as its inputs."""
-    from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
+    from run_files.run_manifest import ScriptRun, run_script
 
     return run_script(
         getattr(args, OUT_DIR), body,

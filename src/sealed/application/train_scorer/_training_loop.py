@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 import torch
 from torch.utils.data import DataLoader
 
-from price_predictor.infrastructure.torch_training import clip_per_group
+from run_files.torch_training import clip_per_group
 from sealed.application.train_scorer._log import _log
 from sealed.application.train_scorer._pairwise_loss import (
     PairScoring,

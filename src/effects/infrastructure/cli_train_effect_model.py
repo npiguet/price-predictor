@@ -28,7 +28,7 @@ from effects.infrastructure.cli_common import (
     config_from_args,
     exits_with,
 )
-from price_predictor.infrastructure.cli_run_manifest import REFUSAL_DEST
+from run_files.run_manifest import REFUSAL_DEST
 
 logger = logging.getLogger(__name__)
 

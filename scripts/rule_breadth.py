@@ -27,7 +27,7 @@ from effects.domain.rule_breadth import flagged_rows
 from effects.domain.shard_generation import UnacceptedGenerationError
 from effects.infrastructure.cli import exits_with
 from effects.infrastructure.converted_trees import SourceTrees
-from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
+from run_files.run_manifest import ScriptRun, run_script
 
 #: The refusals ``rule-counts`` exits 1 on: no shards, a set that is not gen-3,
 #: a damaged shard or a line that does not decode.

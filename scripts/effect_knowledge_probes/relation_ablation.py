@@ -251,7 +251,7 @@ def run(args: argparse.Namespace) -> int:
 
 
 def main() -> None:
-    from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
+    from run_files.run_manifest import ScriptRun, run_script
 
     args = _parser().parse_args()
     # The scorer reports its preparation through logging: shards read, records prepared.

@@ -21,7 +21,7 @@ from price_predictor.domain.converted_provenance import (
     require_same_conversion,
 )
 from price_predictor.infrastructure.converted_provenance import read_document, record_conversion
-from price_predictor.infrastructure.run_manifest import MANIFEST_NAME
+from run_files.run_manifest import MANIFEST_NAME
 
 
 def records_conversions(records_dir: Path) -> dict[Path, list[Conversion]]:

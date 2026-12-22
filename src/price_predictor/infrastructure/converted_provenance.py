@@ -45,7 +45,7 @@ from price_predictor.domain.converted_provenance import (
     require_same_connector_code,
     require_same_scripts,
 )
-from price_predictor.infrastructure.run_manifest import MANIFEST_NAME, annotate_run, git_output
+from run_files.run_manifest import MANIFEST_NAME, annotate_run, git_output
 
 logger = logging.getLogger(__name__)
 

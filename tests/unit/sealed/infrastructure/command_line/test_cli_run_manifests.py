@@ -12,18 +12,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from price_predictor.infrastructure import run_manifest
-from price_predictor.infrastructure.cli_run_manifest import READ_ONLY, subcommand_names
+from run_files.run_manifest import READ_ONLY, subcommand_names
 from sealed.infrastructure.command_line import _decks, build_parser, main
 from sealed.infrastructure.command_line._main import RUN_MANIFESTS
+from tests.unit.run_manifests import fix_commits
 
 
 @pytest.fixture(autouse=True)
 def fixed_commits(monkeypatch):
-    monkeypatch.setattr(
-        run_manifest, "read_commits",
-        lambda *_args, **_kw: {"repo": "abc1234", "forge": None, "dirty": True},
-    )
+    fix_commits(monkeypatch, forge=None, dirty=True)
 
 
 def test_every_subcommand_is_declared():

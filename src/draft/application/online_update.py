@@ -13,7 +13,7 @@ from draft.application.draft_training_common import length_bucketed_batches
 from draft.application.online_examples import _Batch, _collate, _forward
 from draft.application.online_round_loader import RoundBatch
 from draft.domain.draft_agent_model import DraftAgentModel
-from price_predictor.infrastructure.torch_training import clip_per_group, masked_log_softmax
+from run_files.torch_training import clip_per_group, masked_log_softmax
 
 # --------------------------------------------------------------------------- #
 # Loss (data-model §5, FR-010)

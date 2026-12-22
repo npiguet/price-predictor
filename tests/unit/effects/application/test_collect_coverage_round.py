@@ -179,7 +179,7 @@ class TestARoundEndsInItsReport:
         report and the run's manifest name the cut game."""
         import json
 
-        from price_predictor.infrastructure.run_manifest import RunCommand, run_recorded
+        from tests.unit.run_manifests import run_as_command
 
         def pool_run(pool):
             # Kept by build-corpus's refusal rule only when its line converts.
@@ -189,9 +189,9 @@ class TestARoundEndsInItsReport:
             write_plain_shard(tmp_path / "records", "r1", [record],
                               PlainShard(run_id=run_id, ended=ended))
 
-        code = run_recorded(
+        code = run_as_command(
             tmp_path / "records", lambda: self._run(tmp_path, caplog, pool_run),
-            RunCommand("python -m effects collect-coverage"),
+            "python -m effects collect-coverage",
         )
 
         entry = json.loads(

@@ -64,7 +64,7 @@ def _model_from_scorer(scorer_path: Path):
     """The encoder a Phase B scorer checkpoint carries, a sealed or a price
     encoder; exit 2 when the checkpoint is missing, lacks an entry or is
     Phase A."""
-    from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
+    from run_files.torch_checkpoint import MissingCheckpointEntry
     from sealed.domain.deck_scorer import DeckScorer
     from sealed.infrastructure.checkpoints import load_training_checkpoint
 

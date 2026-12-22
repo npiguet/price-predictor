@@ -65,7 +65,7 @@ def require_label_columns(header: Sequence[str], path: Path) -> None:
     rather than read in part."""
     missing = [column for column in LABEL_FILE_COLUMNS if column not in header]
     if missing:
-        from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
+        from run_files.torch_checkpoint import MissingCheckpointEntry
 
         raise MissingCheckpointEntry(
             f"Winnability-label file {path} has no column "

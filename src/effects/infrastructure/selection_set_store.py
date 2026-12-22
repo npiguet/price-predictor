@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from effects.domain.selection_set import SelectionSet, SelectionSetError
-from price_predictor.infrastructure.atomic_write import write_atomically
+from run_files.atomic_write import write_atomically
 
 
 def write_selection_set(path: Path, selection: SelectionSet) -> Path:

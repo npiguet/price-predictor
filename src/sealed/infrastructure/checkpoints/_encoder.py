@@ -28,7 +28,7 @@ from typing import Any, TypeVar, overload
 import torch
 import torch.nn as nn
 
-from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
+from run_files.torch_checkpoint import MissingCheckpointEntry
 from sealed.domain.card_encoder import (
     LABEL_HEAD_NAMES,
     SealedEncoderConfig,

@@ -12,7 +12,7 @@ from draft.application.online_examples import OnlineExample, _collate
 from draft.application.online_update import _compute_loss
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
 from draft.domain.draft_state import TYPE_PACK, TYPE_POOL
-from price_predictor.infrastructure.torch_training import masked_log_softmax
+from run_files.torch_training import masked_log_softmax
 
 _DIM = 8
 _PACKS = 3

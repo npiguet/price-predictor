@@ -17,7 +17,7 @@ from draft.application.rl_batches import _collate, _forward_logits_critic
 from draft.application.rl_examples import RANDOM_SEED, RLExample
 from draft.application.rl_log import _log
 from draft.domain.draft_agent_model import DraftAgentModel
-from price_predictor.infrastructure.torch_training import masked_log_softmax
+from run_files.torch_training import masked_log_softmax
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig

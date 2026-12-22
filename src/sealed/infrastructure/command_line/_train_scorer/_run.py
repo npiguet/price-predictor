@@ -33,7 +33,7 @@ def _resolve_flags(args: argparse.Namespace) -> Resumed | int:
     """The run's resumable flags, resolved against ``--resume``'s checkpoint;
     exit 2 when that checkpoint or ``--scorer-checkpoint``'s is missing or
     lacks an entry the run needs, or when a required path is not given."""
-    from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
+    from run_files.torch_checkpoint import MissingCheckpointEntry
 
     try:
         if args.scorer_checkpoint is not None:

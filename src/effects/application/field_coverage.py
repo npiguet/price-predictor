@@ -26,7 +26,7 @@ from typing import Any
 from effects.domain.event_schema import EVENT_PARAMS, Event, EventType
 from effects.domain.gen3_members import FIXED_PATHS, WALK_PATHS
 from effects.domain.records import EffectRecord
-from price_predictor.domain.dataclass_defaults import field_default
+from run_files.dataclass_defaults import field_default
 
 #: A field with no declared default: there is nothing to compare against, so
 #: only whether it varies says anything about it.

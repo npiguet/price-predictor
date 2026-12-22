@@ -20,8 +20,8 @@ from effects.application.collector_common import HOLDOUT_LIST_NAME
 from effects.domain.baselines import BASELINES, Baseline
 from effects.domain.default_paths import DEFAULT_CARDS_FOLDER_PATHS, DEFAULT_CARDS_FOLDERS
 from effects.domain.split import HOLDOUT_MAX_CARRIERS, HOLDOUT_PERMILLE, HoldoutRule
-from price_predictor.domain.dataclass_defaults import field_default
-from price_predictor.infrastructure.cli_run_manifest import REFUSAL_DEST
+from run_files.dataclass_defaults import field_default
+from run_files.run_manifest import REFUSAL_DEST
 
 logger = logging.getLogger(__name__)
 

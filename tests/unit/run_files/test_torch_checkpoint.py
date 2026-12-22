@@ -9,13 +9,13 @@ import pytest
 import torch
 
 from price_predictor.domain.entities import TransformerConfig
-from price_predictor.infrastructure.torch_checkpoint import (
+from price_predictor.infrastructure.transformer_store import load_model
+from run_files.torch_checkpoint import (
     MissingCheckpointEntry,
     exit_2_on_missing_entry,
     load_checkpoint,
     save_checkpoint,
 )
-from price_predictor.infrastructure.transformer_store import load_model
 
 
 def _config() -> TransformerConfig:

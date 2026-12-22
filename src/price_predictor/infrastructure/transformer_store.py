@@ -7,11 +7,8 @@ from pathlib import Path
 
 from price_predictor.domain.entities import TransformerConfig
 from price_predictor.infrastructure.model_store import generate_model_version
-from price_predictor.infrastructure.torch_checkpoint import (
-    load_checkpoint,
-    save_checkpoint,
-)
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
+from run_files.torch_checkpoint import load_checkpoint, save_checkpoint
 
 
 def save_model(

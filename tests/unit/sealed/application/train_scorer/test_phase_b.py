@@ -252,7 +252,7 @@ class TestPerGroupClipping:
     (FR-008, FR-012)."""
 
     def test_each_group_clipped_at_configured_max_norm(self):
-        from price_predictor.infrastructure.torch_training import clip_per_group
+        from run_files.torch_training import clip_per_group
 
         scorer = tiny_scorer()
         encoder = CardPriceTransformerModel(_tiny_transformer_config())

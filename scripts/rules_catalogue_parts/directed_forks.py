@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from effects.domain.altered_card_rounds import DEFAULT_STEER_FLOOR
-from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
+from run_files.run_manifest import ScriptRun, run_script
 
 from .directed_exclusions import ALWAYS_DIRECTED, NOT_DIRECTED, RARE_FIRES
 from .ordering import rule_sort_key, rule_unit, unit_sort_key

@@ -56,8 +56,8 @@ from effects.application.training_loop import CUDA_MEMORY_FRACTION, RELEASE_AT
 from effects.application.training_schedule import MAX_GRAD_NORM
 from effects.infrastructure.corpus_store import CorpusStore
 from effects.infrastructure.shard_io import load_shard
-from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
-from price_predictor.infrastructure.torch_training import clip_per_group
+from run_files.run_manifest import ScriptRun, run_script
+from run_files.torch_training import clip_per_group
 
 GIB = 2.0 ** 30
 CSV_NAME = "step_memory.csv"

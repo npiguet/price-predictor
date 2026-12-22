@@ -6,9 +6,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from price_predictor.infrastructure.run_manifest import MANIFEST_NAME, refused_run_ids
 from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
 from price_predictor.infrastructure.worker_log_scan import WorkerLogReport
+from run_files.run_manifest import MANIFEST_NAME, refused_run_ids
 from tests.unit.worker_status_line import hooks_document, status_line
 
 _GAP = "hook X is absent"

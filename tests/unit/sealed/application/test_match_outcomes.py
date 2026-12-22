@@ -426,7 +426,7 @@ class TestTheRunReportsWhatItsWorkersLogged:
     def test_the_run_s_stops_and_matches_reach_its_manifest(self, tmp_path):
         import json
 
-        from price_predictor.infrastructure.run_manifest import RunCommand, run_recorded
+        from tests.unit.run_manifests import run_as_command
 
         def body():
             self._run(
@@ -434,7 +434,7 @@ class TestTheRunReportsWhatItsWorkersLogged:
             )
             return 0
 
-        run_recorded(tmp_path / "records", body, RunCommand("python -m sealed match-outcomes"))
+        run_as_command(tmp_path / "records", body, "python -m sealed match-outcomes")
 
         entry = json.loads(
             (tmp_path / "records" / "run.json").read_text(encoding="utf-8"))["invocations"][0]
@@ -454,7 +454,7 @@ class TestTheRunReportsWhatItsWorkersLogged:
         the run's verdict alone."""
         import json
 
-        from price_predictor.infrastructure.run_manifest import RunCommand, run_recorded
+        from tests.unit.run_manifests import run_as_command
 
         found = {}
 
@@ -469,7 +469,7 @@ class TestTheRunReportsWhatItsWorkersLogged:
             )
             return 0
 
-        run_recorded(tmp_path / "records", body, RunCommand("python -m sealed match-outcomes"))
+        run_as_command(tmp_path / "records", body, "python -m sealed match-outcomes")
 
         supervisor = found["supervisor"]
         assert not supervisor.worker_failures
@@ -540,8 +540,8 @@ class TestTheRunKeepsItsResolvedCapsFromTheStart:
     def test_the_caps_are_in_the_manifest_before_the_first_worker_starts(self, tmp_path):
         import json
 
-        from price_predictor.infrastructure.run_manifest import RunCommand, run_recorded
         from sealed.domain.collection_settings import CollectionCaps
+        from tests.unit.run_manifests import run_as_command
 
         records = tmp_path / "records"
         caps = CollectionCaps(
@@ -566,7 +566,7 @@ class TestTheRunKeepsItsResolvedCapsFromTheStart:
             supervisor.run()
             return 0
 
-        run_recorded(records, body, RunCommand("python -m sealed match-outcomes"))
+        run_as_command(records, body, "python -m sealed match-outcomes")
 
         entry = seen["run"]["invocations"][0]
         assert entry["caps"]["playability_rate"] == 0.5, "the resolved rate, under its field name"
