@@ -16,6 +16,12 @@ measured interface width is the first check; the knowledge each exported name st
 the second (step 3b). Moving files into subfolders and exporting whatever callers import today only
 relocates the leakage into `__init__.py`.
 
+**The layout is a map for agents** (the user, 2026-12-22). An agent that lists the folders should
+learn where each functionality is and what it does without opening the code. So a layout has two
+goals: callers know less, and the directory names carry business meaning (step 2). Neither
+replaces the other: well-named folders over a wide interface are not deep, and a narrow package
+named after a mechanism leaves the agent digging.
+
 **Hard rule: every file stays at CodeScene 10.0** (the user, 2026-12-22). Every file a pass
 creates, moves or edits, callers and tests included, scores 10.0 under `cs review` before its
 commit, following the **codescene-refactoring** skill. A move or redesign that leaves a file below
@@ -46,13 +52,26 @@ checkpoint keys, path layouts, JVM arguments, magic constants, ordering rules. F
 where it is known. A decision known on both sides of a boundary is **information leakage**: the
 modules that share it belong in one package.
 
-A package must pass three tests:
+A package must pass four tests:
+- **Its name tells a newcomer what functionality is inside.** Someone who knows the game and the
+  pipeline but not the code guesses the content from the name. Use the glossary's term, and the
+  same term for the same concept in `domain`, `application` and `infrastructure`.
 - **One sentence** says what it hides ("how a sealed checkpoint is laid out on disk and named").
   A sentence with "and" between unrelated things means two packages.
 - **Its name names the knowledge**, not a kind of code. `readers/`, `stores/`, `helpers/`,
   `utils/`, `cli/` group by kind: each still leaks its format to whoever uses the result.
 - **It is not a pipeline step.** `load/`, `parse/`, `write/` (temporal decomposition) splits one
   format's knowledge across three packages. A file format's reader and writer go together.
+
+**A flat folder of many narrow modules** (a `domain/` of value types and models) hides little more
+once grouped, but as a flat list it doesn't say what the system does. Group it by business concept
+anyway, when each group is a concept a reader would look for. The groups get a narrow `__all__`
+like any package and don't widen the interface; a concept that is one module stays one module, with
+no one-file folders for symmetry.
+
+**The docstring is the next line of the map:** a package's `__init__.py` opens with one plain
+sentence saying what the functionality is for in the game or the pipeline, then what it hides. The
+module's `CLAUDE.md` keeps a tree with one line per package.
 
 **Module or package:** a unit whose implementation fits one file of ≲ 300 LoC stays a module
 (`scorer_examples.py`) with private `_helpers`; it becomes a package only when what it hides needs
