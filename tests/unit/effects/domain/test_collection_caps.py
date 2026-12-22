@@ -19,20 +19,14 @@ from types import SimpleNamespace
 import pytest
 
 from effects.domain.collection_caps import (
-    DEFAULT_DIRECTED_FORK_PROBABILITY,
-    DEFAULT_DIRECTED_FORKS_PER_GAME,
-    DEFAULT_MAX_RECORDS_PER_GAME,
-    DEFAULT_PLAIN_CANDIDATE_RATE,
-    DEFAULT_PLAYABILITY_RATE,
-    DEFAULT_PROBE_KEYWORDS,
-    DEFAULT_RANDOM_PLAYER_PROBABILITY,
-    DEFAULT_ZONE_CANDIDATE_RATE,
     DIRECTED_RULE_PROBABILITY_PREFIX,
     CollectionCaps,
 )
 from effects.domain.damage_step_keywords import KEYWORDS_BY_NAME
 from sealed.infrastructure.collection_flags import add_collection_flags, collection_caps
 from sealed.infrastructure.forge_workers import dropped_events_report
+
+_DEFAULTS = CollectionCaps()
 
 
 def _effect_collection_caps(args: argparse.Namespace) -> dict[str, str]:
@@ -44,7 +38,7 @@ class TestTheProbeKeywordDefault:
     """Probes are on by default, over every keyword gate 2 checks."""
 
     def test_it_names_all_eight_damage_step_keywords(self):
-        assert DEFAULT_PROBE_KEYWORDS == (
+        assert _DEFAULTS.probe_keywords == (
             "first_strike,double_strike,deathtouch,lifelink,trample,"
             "indestructible,wither,infect"
         )
@@ -52,12 +46,12 @@ class TestTheProbeKeywordDefault:
     def test_it_is_gate_twos_own_table(self):
         """Derived from the table, so a keyword gate 2 checks is never one
         collection skips."""
-        assert DEFAULT_PROBE_KEYWORDS.split(",") == list(KEYWORDS_BY_NAME)
+        assert _DEFAULTS.probe_keywords.split(",") == list(KEYWORDS_BY_NAME)
 
     def test_it_reaches_the_worker(self):
         assert CollectionCaps().as_system_properties()[
             "effect.probe.keywords"
-        ] == DEFAULT_PROBE_KEYWORDS
+        ] == _DEFAULTS.probe_keywords
 
     def test_an_empty_list_still_turns_probes_off(self):
         caps = CollectionCaps(probe_keywords="")
@@ -198,9 +192,9 @@ class TestDecisionSampling:
     and a plain one at 1 in 1,000, on both sides and in the JVM's defaults."""
 
     def test_the_defaults(self):
-        assert DEFAULT_PLAYABILITY_RATE == 0.01
-        assert DEFAULT_ZONE_CANDIDATE_RATE == 0.0001
-        assert DEFAULT_PLAIN_CANDIDATE_RATE == 0.001
+        assert _DEFAULTS.playability_rate == 0.01
+        assert _DEFAULTS.zone_candidate_rate == 0.0001
+        assert _DEFAULTS.plain_candidate_rate == 0.001
 
     @pytest.mark.skipif(
         not _JAVA_CAPS.exists(), reason="the connector source is not checked out"
@@ -213,8 +207,8 @@ class TestDecisionSampling:
             r"return new CollectionCaps\(\s*\d+, ([0-9.]+), ([0-9.]+), ([0-9.]+),", source
         )
         assert tuple(float(v) for v in defaults.groups()) == (
-            DEFAULT_PLAYABILITY_RATE, DEFAULT_ZONE_CANDIDATE_RATE,
-            DEFAULT_PLAIN_CANDIDATE_RATE,
+            _DEFAULTS.playability_rate, _DEFAULTS.zone_candidate_rate,
+            _DEFAULTS.plain_candidate_rate,
         )
 
     def test_the_rates_reach_their_properties(self):
@@ -231,7 +225,7 @@ class TestThePerGameRecordCap:
     and in the JVM, and travels as ``effect.max.records.per.game``."""
 
     def test_the_default_is_5000(self):
-        assert DEFAULT_MAX_RECORDS_PER_GAME == 5000
+        assert _DEFAULTS.max_records_per_game == 5000
         assert CollectionCaps().as_system_properties()[
             "effect.max.records.per.game"
         ] == "5000"
@@ -262,7 +256,7 @@ class TestThePerGameRecordCap:
         source = _JAVA_CAPS.read_text(encoding="utf-8")
         assert re.search(
             r"DEFAULT_MAX_RECORDS_PER_GAME = (\d+);", source
-        ).group(1) == str(DEFAULT_MAX_RECORDS_PER_GAME)
+        ).group(1) == str(_DEFAULTS.max_records_per_game)
 
 
 class TestTheRandomPlayer:
@@ -287,7 +281,7 @@ class TestTheRandomPlayer:
         """argparse leaves it None; the share is 0 whenever it is."""
         args = argparse.Namespace(random_player_probability=None)
         assert _effect_collection_caps(args)["effect.random.player.probability"] == (
-            str(DEFAULT_RANDOM_PLAYER_PROBABILITY)
+            str(_DEFAULTS.random_player_probability)
         )
 
 
@@ -297,8 +291,8 @@ class TestTheDirectedForks:
 
     def test_the_defaults(self):
         assert CollectionCaps().directed_fork_rules == ()
-        assert DEFAULT_DIRECTED_FORKS_PER_GAME == 2
-        assert DEFAULT_DIRECTED_FORK_PROBABILITY == 0.25
+        assert _DEFAULTS.directed_forks_per_game == 2
+        assert _DEFAULTS.directed_fork_probability == 0.25
 
     def test_the_property_spellings(self):
         properties = CollectionCaps(
@@ -345,8 +339,8 @@ class TestTheDirectedForks:
             r" Map\.of\(\), DEFAULT_MAX_RECORDS_PER_GAME\);", source
         )
         assert defaults is not None
-        assert int(defaults.group(1)) == DEFAULT_DIRECTED_FORKS_PER_GAME
-        assert float(defaults.group(2)) == DEFAULT_DIRECTED_FORK_PROBABILITY
+        assert int(defaults.group(1)) == _DEFAULTS.directed_forks_per_game
+        assert float(defaults.group(2)) == _DEFAULTS.directed_fork_probability
 
 
 class TestThePerRuleDirectedProbabilities:

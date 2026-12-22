@@ -7,20 +7,15 @@ import argparse
 from dataclasses import fields
 
 from price_predictor.domain.dataclass_defaults import field_default
-from sealed.domain.collection_caps import (
-    DEFAULT_PLAIN_CANDIDATE_RATE,
-    DEFAULT_PLAYABILITY_RATE,
-    DEFAULT_RANDOM_PLAYER_PROBABILITY,
-    DEFAULT_RANDOM_PLAYER_SHARE,
-    DEFAULT_ZONE_CANDIDATE_RATE,
-    CollectionCaps,
-)
+from sealed.domain.collection_caps import CollectionCaps
 from sealed.domain.directed_fork_needs import DirectedForkNeeds
 from sealed.infrastructure.collection_flags._directed_forks import (
     check_directed_forks,
     read_directed_fork_needs,
 )
 from sealed.infrastructure.collection_flags._flags import DIRECTED_FORKS_DEST
+
+_DEFAULTS = CollectionCaps()
 
 
 def collection_caps(args: argparse.Namespace) -> CollectionCaps:
@@ -49,7 +44,7 @@ def collection_caps(args: argparse.Namespace) -> CollectionCaps:
     if values["random_player_probability"] is None:
         # Unset until here so a share above 0 without one can be refused;
         # with the share at 0 the worker never reads it.
-        values["random_player_probability"] = DEFAULT_RANDOM_PLAYER_PROBABILITY
+        values["random_player_probability"] = _DEFAULTS.random_player_probability
     caps = CollectionCaps(**{**values, **_directed_values(args)})
     check_directed_forks(caps.directed_fork_rules)
     return caps
@@ -85,7 +80,7 @@ def _random_player_error(args: argparse.Namespace) -> str | None:
 
     A share with no ``P`` is a random player whose behaviour nobody chose.
     """
-    share = getattr(args, "random_player_share", DEFAULT_RANDOM_PLAYER_SHARE)
+    share = getattr(args, "random_player_share", _DEFAULTS.random_player_share)
     probability = getattr(args, "random_player_probability", None)
     if not 0.0 <= share <= 1.0:
         return f"--random-player-share must be between 0 and 1, got {share}"
@@ -124,12 +119,12 @@ def _candidate_rate_error(args: argparse.Namespace) -> str | None:
     together, so it cannot exceed the stage-1 share it is drawn from.
     """
     rates = {
-        "--playability-rate": getattr(args, "playability_rate", DEFAULT_PLAYABILITY_RATE),
+        "--playability-rate": getattr(args, "playability_rate", _DEFAULTS.playability_rate),
         "--zone-candidate-rate": getattr(
-            args, "zone_candidate_rate", DEFAULT_ZONE_CANDIDATE_RATE
+            args, "zone_candidate_rate", _DEFAULTS.zone_candidate_rate
         ),
         "--plain-candidate-rate": getattr(
-            args, "plain_candidate_rate", DEFAULT_PLAIN_CANDIDATE_RATE
+            args, "plain_candidate_rate", _DEFAULTS.plain_candidate_rate
         ),
     }
     return _rate_range_error(rates) or _bucket_error(rates)

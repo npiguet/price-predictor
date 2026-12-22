@@ -13,30 +13,30 @@ import math
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, fields
 
-DEFAULT_MANA_CAP = 1
-DEFAULT_PLAYABILITY_RATE = 0.01
-DEFAULT_ZONE_CANDIDATE_RATE = 0.0001
-DEFAULT_PLAIN_CANDIDATE_RATE = 0.001
-DEFAULT_INTERVENTIONS_PER_GAME = 2
-DEFAULT_PROBES_PER_GAME = 2
+_DEFAULT_MANA_CAP = 1
+_DEFAULT_PLAYABILITY_RATE = 0.01
+_DEFAULT_ZONE_CANDIDATE_RATE = 0.0001
+_DEFAULT_PLAIN_CANDIDATE_RATE = 0.001
+_DEFAULT_INTERVENTIONS_PER_GAME = 2
+_DEFAULT_PROBES_PER_GAME = 2
 #: Every damage-step keyword gate 2 checks, in the spelling the JVM compares a
 #: normalized Forge keyword against; ``effects``' gate-2 table is pinned to it
 #: by ``test_collection_caps.py``.
-DEFAULT_PROBE_KEYWORDS = (
+_DEFAULT_PROBE_KEYWORDS = (
     "first_strike,double_strike,deathtouch,lifelink,trample,indestructible,"
     "wither,infect"
 )
-DEFAULT_RANDOM_PLAYER_SHARE = 0.0
+_DEFAULT_RANDOM_PLAYER_SHARE = 0.0
 #: Only ever travels beside a share of 0: a share above zero without an
 #: explicit ``P`` is refused (FR-026).
-DEFAULT_RANDOM_PLAYER_PROBABILITY = 0.0
+_DEFAULT_RANDOM_PLAYER_PROBABILITY = 0.0
 #: Directed forks (FR-012): at most two a game, and a quarter of the
 #: boundaries where an enabled rule's precondition holds.
-DEFAULT_DIRECTED_FORKS_PER_GAME = 2
-DEFAULT_DIRECTED_FORK_PROBABILITY = 0.25
+_DEFAULT_DIRECTED_FORKS_PER_GAME = 2
+_DEFAULT_DIRECTED_FORK_PROBABILITY = 0.25
 #: The records one game may write, its forks' included (FR-041a); past it the
 #: worker withholds the rest and names the game.
-DEFAULT_MAX_RECORDS_PER_GAME = 5000
+_DEFAULT_MAX_RECORDS_PER_GAME = 5000
 #: A listed rule's own directed-fork probability travels as this prefix and
 #: the rule id (``effect.directed.probability.704.5f``).
 DIRECTED_RULE_PROBABILITY_PREFIX = "effect.directed.probability."
@@ -48,24 +48,24 @@ class CollectionCaps:
     why the caps travel as system properties."""
 
     #: Records per unique (mana ability, mana produced) per game.
-    mana_cap: int = DEFAULT_MANA_CAP
+    mana_cap: int = _DEFAULT_MANA_CAP
     #: Stage 1 of decision sampling (FR-033b): share of enumerated decision
     #: candidates evaluated; the legality subkinds are coalesced instead.
-    playability_rate: float = DEFAULT_PLAYABILITY_RATE
+    playability_rate: float = _DEFAULT_PLAYABILITY_RATE
     #: Stage 2: share of all enumerated candidates written, both stages
     #: together, for a candidate failing ``zone`` (and otherwise only cost or
     #: timing), and for a plain one; a special candidate is written whenever
     #: stage 1 keeps it.
-    zone_candidate_rate: float = DEFAULT_ZONE_CANDIDATE_RATE
-    plain_candidate_rate: float = DEFAULT_PLAIN_CANDIDATE_RATE
-    interventions_per_game: int = DEFAULT_INTERVENTIONS_PER_GAME
-    probes_per_game: int = DEFAULT_PROBES_PER_GAME
+    zone_candidate_rate: float = _DEFAULT_ZONE_CANDIDATE_RATE
+    plain_candidate_rate: float = _DEFAULT_PLAIN_CANDIDATE_RATE
+    interventions_per_game: int = _DEFAULT_INTERVENTIONS_PER_GAME
+    probes_per_game: int = _DEFAULT_PROBES_PER_GAME
     #: Comma-separated keywords to probe; empty takes no probe fork at all.
-    probe_keywords: str = DEFAULT_PROBE_KEYWORDS
+    probe_keywords: str = _DEFAULT_PROBE_KEYWORDS
     #: Share of matches with one random player (FR-021).
-    random_player_share: float = DEFAULT_RANDOM_PLAYER_SHARE
+    random_player_share: float = _DEFAULT_RANDOM_PLAYER_SHARE
     #: ``P``: the chance the random player draws uniformly from the legal options.
-    random_player_probability: float = DEFAULT_RANDOM_PLAYER_PROBABILITY
+    random_player_probability: float = _DEFAULT_RANDOM_PLAYER_PROBABILITY
     #: The rules a ``collect-coverage`` or ``collect-altered-cards`` run aims at,
     #: stamped on every record as ``aimed_at`` (FR-009a); empty for a run aimed
     #: at no rule in particular, None for a run whose records carry no
@@ -78,15 +78,15 @@ class CollectionCaps:
     #: ``collect-coverage``, whose ``--directed-fork-rules`` only aims its
     #: records); empty takes none. Comma-joined, blank when empty.
     directed_fork_rules: tuple[str, ...] = ()
-    directed_forks_per_game: int = DEFAULT_DIRECTED_FORKS_PER_GAME
+    directed_forks_per_game: int = _DEFAULT_DIRECTED_FORKS_PER_GAME
     #: The chance a boundary where an enabled rule's precondition holds forks.
-    directed_fork_probability: float = DEFAULT_DIRECTED_FORK_PROBABILITY
+    directed_fork_probability: float = _DEFAULT_DIRECTED_FORK_PROBABILITY
     #: A listed rule's own probability, in [0, 1]; a rule without one takes
     #: ``directed_fork_probability``, and one at 0 is never forked.
     directed_rule_probabilities: dict[str, float] = field(default_factory=dict)
     #: The records one game may write (FR-041a): a game whose AIs loop is cut
     #: off there, its withheld records counted and the game named.
-    max_records_per_game: int = DEFAULT_MAX_RECORDS_PER_GAME
+    max_records_per_game: int = _DEFAULT_MAX_RECORDS_PER_GAME
 
     def __post_init__(self) -> None:
         for rule, probability in self.directed_rule_probabilities.items():

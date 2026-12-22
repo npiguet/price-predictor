@@ -17,7 +17,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from sealed.domain.collection_caps import DEFAULT_PROBE_KEYWORDS as EFFECT_PROBE_KEYWORDS
 from sealed.domain.collection_caps import CollectionCaps
 from sealed.infrastructure.collection_flags import collection_caps
 from sealed.infrastructure.command_line import build_parser
@@ -190,7 +189,7 @@ class TestProbesAnnounceThemselves:
         args = parse("match-outcomes", "--effect-records", "out/")
         line = probe_line(args.probe_keywords, args.probes_per_game)
         assert "DISABLED" not in line
-        for keyword in EFFECT_PROBE_KEYWORDS.split(","):
+        for keyword in CollectionCaps().probe_keywords.split(","):
             assert keyword in line
 
 
@@ -347,7 +346,7 @@ class TestProbeKeywordSpelling:
         assert "flying" in capsys.readouterr().err
 
     def test_the_default_and_the_empty_list_pass_unchanged(self):
-        assert parse("match-outcomes").probe_keywords == EFFECT_PROBE_KEYWORDS
+        assert parse("match-outcomes").probe_keywords == CollectionCaps().probe_keywords
         assert parse("match-outcomes", "--probe-keywords", "").probe_keywords == ""
 
     def test_the_effects_collectors_share_it(self):

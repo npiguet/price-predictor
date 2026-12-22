@@ -94,15 +94,7 @@ _ALLOWED: dict[str, set[str] | None] = {
     # for match-outcomes and the effects collectors alike, with their checks.
     "sealed.infrastructure.collection_flags": {"add_collection_flags", "collection_caps"},
     # The caps' one definition, which ``sealed`` reads too.
-    "sealed.domain.collection_caps": {
-        "DEFAULT_DIRECTED_FORK_PROBABILITY", "DEFAULT_DIRECTED_FORKS_PER_GAME",
-        "DEFAULT_INTERVENTIONS_PER_GAME", "DEFAULT_MANA_CAP",
-        "DEFAULT_MAX_RECORDS_PER_GAME", "DEFAULT_PLAIN_CANDIDATE_RATE",
-        "DEFAULT_PLAYABILITY_RATE", "DEFAULT_PROBE_KEYWORDS", "DEFAULT_PROBES_PER_GAME",
-        "DEFAULT_RANDOM_PLAYER_PROBABILITY", "DEFAULT_RANDOM_PLAYER_SHARE",
-        "DEFAULT_ZONE_CANDIDATE_RATE", "DIRECTED_RULE_PROBABILITY_PREFIX",
-        "CollectionCaps",
-    },
+    "sealed.domain.collection_caps": {"DIRECTED_RULE_PROBABILITY_PREFIX", "CollectionCaps"},
     # The match worker's launch, which starts it, and its decks; the
     # dropped-event table the collectors print.
     "sealed.infrastructure.forge_workers": {

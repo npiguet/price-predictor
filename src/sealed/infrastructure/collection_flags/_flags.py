@@ -7,20 +7,7 @@ import argparse
 from typing import Literal
 
 from price_predictor.infrastructure.cli_helpers import non_negative_int, positive_int
-from sealed.domain.collection_caps import (
-    DEFAULT_DIRECTED_FORK_PROBABILITY,
-    DEFAULT_DIRECTED_FORKS_PER_GAME,
-    DEFAULT_INTERVENTIONS_PER_GAME,
-    DEFAULT_MANA_CAP,
-    DEFAULT_MAX_RECORDS_PER_GAME,
-    DEFAULT_PLAIN_CANDIDATE_RATE,
-    DEFAULT_PLAYABILITY_RATE,
-    DEFAULT_PROBE_KEYWORDS,
-    DEFAULT_PROBES_PER_GAME,
-    DEFAULT_RANDOM_PLAYER_SHARE,
-    DEFAULT_ZONE_CANDIDATE_RATE,
-    CollectionCaps,
-)
+from sealed.domain.collection_caps import CollectionCaps
 from sealed.infrastructure.collection_flags._directed_forks import (
     add_directed_fork_probabilities_flag,
 )
@@ -34,6 +21,8 @@ DirectedForks = Literal["label", "aimed", "probabilities"]
 
 #: The namespace attribute the parser records its :data:`DirectedForks` in.
 DIRECTED_FORKS_DEST = "directed_forks"
+
+_DEFAULTS = CollectionCaps()
 
 
 def add_collection_flags(
@@ -72,7 +61,7 @@ def _probe_keyword_list(text: str) -> str:
     ``Trample`` or ``first strike`` would never be probed and nothing would
     say so; a keyword gate 2 does not check is refused.
     """
-    known = DEFAULT_PROBE_KEYWORDS.split(",")
+    known = _DEFAULTS.probe_keywords.split(",")
     named = [
         word.strip().lower().replace(" ", "_") for word in text.split(",") if word.strip()
     ]
@@ -92,14 +81,14 @@ def _rule_list(text: str) -> tuple[str, ...]:
 
 def _add_sampling_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--mana-cap", type=non_negative_int, default=DEFAULT_MANA_CAP,
+        "--mana-cap", type=non_negative_int, default=_DEFAULTS.mana_cap,
         help=(
             "Records per unique mana ability and mana produced, per game "
             "(default: %(default)s): repeat taps observe a board that barely moved"
         ),
     )
     parser.add_argument(
-        "--playability-rate", type=float, default=DEFAULT_PLAYABILITY_RATE,
+        "--playability-rate", type=float, default=_DEFAULTS.playability_rate,
         help=(
             "Stage 1 of decision sampling: the share of decision candidates "
             "evaluated (default: %(default)s); legality records are coalesced "
@@ -107,7 +96,7 @@ def _add_sampling_flags(parser: argparse.ArgumentParser) -> None:
         ),
     )
     parser.add_argument(
-        "--zone-candidate-rate", type=float, default=DEFAULT_ZONE_CANDIDATE_RATE,
+        "--zone-candidate-rate", type=float, default=_DEFAULTS.zone_candidate_rate,
         help=(
             "Share of decision candidates failing only zone (and cost or "
             "timing) written, both sampling stages together (default: "
@@ -115,7 +104,7 @@ def _add_sampling_flags(parser: argparse.ArgumentParser) -> None:
         ),
     )
     parser.add_argument(
-        "--plain-candidate-rate", type=float, default=DEFAULT_PLAIN_CANDIDATE_RATE,
+        "--plain-candidate-rate", type=float, default=_DEFAULTS.plain_candidate_rate,
         help=(
             "Share of plain decision candidates (usual zone, failing at most "
             "cost or timing) written, both sampling stages together (default: "
@@ -127,18 +116,18 @@ def _add_sampling_flags(parser: argparse.ArgumentParser) -> None:
 def _add_fork_budget_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--interventions-per-game", type=non_negative_int,
-        default=DEFAULT_INTERVENTIONS_PER_GAME,
+        default=_DEFAULTS.interventions_per_game,
         help="Interventional resolutions per game (default: %(default)s)",
     )
     parser.add_argument(
-        "--probes-per-game", type=non_negative_int, default=DEFAULT_PROBES_PER_GAME,
+        "--probes-per-game", type=non_negative_int, default=_DEFAULTS.probes_per_game,
         help=(
             "Damage-step probe forks per game (default: %(default)s); a budget "
             "spent only on keywords --probe-keywords names"
         ),
     )
     parser.add_argument(
-        "--probe-keywords", type=_probe_keyword_list, default=DEFAULT_PROBE_KEYWORDS,
+        "--probe-keywords", type=_probe_keyword_list, default=_DEFAULTS.probe_keywords,
         help=(
             "Comma-separated damage-step keywords to probe (default: all "
             "eight); an empty string takes no probe fork at all"
@@ -148,7 +137,7 @@ def _add_fork_budget_flags(parser: argparse.ArgumentParser) -> None:
 
 def _add_random_player_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--random-player-share", type=float, default=DEFAULT_RANDOM_PLAYER_SHARE,
+        "--random-player-share", type=float, default=_DEFAULTS.random_player_share,
         help=(
             "Share of matches where one player is the random player, which "
             "chooses at random among the legal options at some decisions, "
@@ -167,7 +156,7 @@ def _add_random_player_flags(parser: argparse.ArgumentParser) -> None:
 
 def _add_record_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--max-records-per-game", type=positive_int, default=DEFAULT_MAX_RECORDS_PER_GAME,
+        "--max-records-per-game", type=positive_int, default=_DEFAULTS.max_records_per_game,
         help=(
             "Records one game may write, its forks' included (default: "
             "%(default)s); past it the worker withholds the rest, counts them "
@@ -199,7 +188,7 @@ def _add_directed_fork_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--directed-forks-per-game", type=non_negative_int,
-        default=DEFAULT_DIRECTED_FORKS_PER_GAME,
+        default=_DEFAULTS.directed_forks_per_game,
         help=(
             "Directed forks per game, kept or discarded, a budget beside the "
             "other forks' (default: %(default)s)"
@@ -207,7 +196,7 @@ def _add_directed_fork_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--directed-fork-probability", type=float,
-        default=DEFAULT_DIRECTED_FORK_PROBABILITY,
+        default=_DEFAULTS.directed_fork_probability,
         help=(
             "Chance a phase boundary where an enabled rule's precondition holds "
             "forks, in (0, 1] (default: %(default)s)"
