@@ -61,8 +61,8 @@ Anti-patterns, rejected in review: at the end.
 - **Example:** `sealed.infrastructure.checkpoints`, `ee194c1bf`.
 - **Watch out:** done naively this doubles the interface (6 → 12 names in `ee194c1bf`: a loader, a
   checkpoint type, a run-files type and a snapshot type per model kind). Hiding the knowledge is
-  half the job; fold the names back with patterns 17–19. Payload keys stay byte-identical and old
-  checkpoints must load: characterise with real old files.
+  half the job; fold the names back with patterns 17–19. A checkpoint the new
+  code writes must load and resume in the new code; old files needn't.
 - **Example:** `serve` built two dicts (`model`, `config`, `model_version`) that the service took apart,
   and `predict` repeated the inverse transform and the rounding: `SklearnPriceModel.load(path)
   .estimate(card)`, `PriceTransformerPredictor.load(dir, tokenizer).estimate(text)`, `fd51d8612`,
@@ -375,7 +375,7 @@ Anti-patterns, rejected in review: at the end.
   commit; interfaces narrow afterwards.
 - **Example:** `f3655646c`, `b6f85f082`, `10c2748a5`, `ca6740c1b`, `422d1cfe0`; to `sealed`,
   `e69b903c7`, `0fe3ae521`.
-- **Watch out:** a pickled class pins its module path (`FeatureEngineering`). Patches that replace a
+- **Watch out:** old pickles naming a moved class stop loading, which is accepted. Patches that replace a
   dangerous call by its dotted name (the process kill) must move in the same commit, and their guard
   test runs before any other. Code a running process imports late breaks when the move is merged.
 

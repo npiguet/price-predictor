@@ -52,6 +52,10 @@ Agent models are the user's choice per pass.
 
 Always, without asking:
 - Callers may change anywhere. No compatibility shims.
+- Old checkpoints don't constrain a design (the user, 2026-12-22): "old checkpoints can be loaded
+  by old revisions of the code". Move the classes they hold, change the payload when that hides
+  more, and don't spend steps proving old files load. A checkpoint the new code writes must load
+  and resume in the new code.
 - A bug found is fixed in its own commit, with a test that fails before and passes after.
 - Slow or heavy tests covering the touched code are fixed first, in their own commits, still
   proving what they proved. Run a step's test files together in one pytest process, only those
@@ -220,9 +224,9 @@ after the move.
 - **A class pickled into an artefact has a frozen module path.** `torch.load(...,
   weights_only=False)` and `pickle.load` resolve classes by `module.QualName`: this repo has them in
   `draft/infrastructure/draft_agent_store.py`, `effects/infrastructure/effect_model_store.py` and
-  the control-score cache in `effects/application/control_workers.py`. Before moving such a class,
-  grep what those payloads hold; if a class in them moves, existing checkpoints stop loading, so
-  ask the user first.
+  the control-score cache in `effects/application/control_workers.py`. Moving such a class makes
+  existing files unreadable, which is accepted: name the affected files in the report, no more.
+  Better, store plain data instead, so the payload pins no path.
 - `monkeypatch.setattr("pkg._store.subprocess.run", ...)` patches where the name is looked up: the
   target string moves with the code. `interface_report.py` counts those strings.
 - Rewrite every caller to the new path. No compatibility re-exports at the old path, no shim
@@ -310,5 +314,5 @@ Plant one violation per rule and watch the test fail before trusting it.
 - Grouping by kind (`stores/`, `readers/`, `cli/`) or by pipeline step.
 - Letting tests in other packages import private modules, or leaving monkeypatch strings pointing
   at old paths (they fail only when that test runs).
-- Moving a class that a pickled checkpoint references.
+- Keeping a class in the wrong place because an old checkpoint names it.
 - A giant merged file that fails CodeScene's file-size or function-count smells.
