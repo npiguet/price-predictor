@@ -21,8 +21,8 @@ from sealed.application.train_scorer._resume import (
     _resume_or_build_model,
 )
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
+from sealed.domain.card_encoder import SealedEncoderConfig, SealedEncoderModel
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
 from tests.unit.sealed.application.train_scorer.train_scorer_support import (
     ScorerCorpus,
     _config,

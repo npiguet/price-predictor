@@ -17,7 +17,7 @@ import pytest
 
 from price_predictor.infrastructure.tokenizer_store import save_vocabulary
 from sealed.application.train_encoder import TrainEncoderConfig, train_encoder
-from sealed.domain.encoder_model import SealedEncoderModel
+from sealed.domain.card_encoder import SealedEncoderModel
 from sealed.infrastructure.checkpoints import load_card_encoder
 
 _FIXTURE_DIR = Path(__file__).parent.parent.parent / "fixtures"

@@ -29,7 +29,7 @@ import torch
 import torch.nn as nn
 
 from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
-from sealed.domain.encoder_model import (
+from sealed.domain.card_encoder import (
     LABEL_HEAD_NAMES,
     SealedEncoderConfig,
     SealedEncoderModel,

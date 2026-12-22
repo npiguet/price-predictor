@@ -289,7 +289,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         from argparse import Namespace
 
         from price_predictor.infrastructure.tokenizer_store import save_vocabulary
-        from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
+        from sealed.domain.card_encoder import SealedEncoderConfig, SealedEncoderModel
         from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint, tiny_scorer
         from tests.unit.sealed.commands import handler
 

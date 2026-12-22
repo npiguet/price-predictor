@@ -9,14 +9,14 @@ import torch
 
 from price_predictor.domain.card_text import ConvertedCardText
 from price_predictor.domain.tokenizer import MtgTokenizer
-from sealed.domain.deterministic_features import parse_deterministic_features
+from sealed.domain.card_encoder._deterministic_features import parse_deterministic_features
 
 
 class _PooledEncoder(Protocol):
     """Minimal interface CardEncoder needs from an encoder model.
 
     Satisfied by both ``CardPriceTransformerModel`` (pooled card vector width
-    ``2 * d_model``) and ``sealed.domain.encoder_model.SealedEncoderModel``
+    ``2 * d_model``) and ``sealed.domain.card_encoder._sealed_encoder.SealedEncoderModel``
     (``d_model`` for ``--pool-mode attn``, ``2 * d_model`` for dual pool).
     """
 

@@ -9,8 +9,7 @@ import torch
 
 from price_predictor.domain.card_text import ConvertedCardText
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, pooled_vector_dim, total_dim
-from sealed.domain.card_encoder import CardEncoder
-from sealed.domain.deterministic_features import parse_deterministic_features
+from sealed.domain.card_encoder import CardEncoder, parse_deterministic_features
 
 
 def _make_tokenizer(vocab_size: int = 50, max_seq_len: int = 16):

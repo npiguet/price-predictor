@@ -16,7 +16,7 @@ from torch.utils.data import DataLoader
 
 from sealed.application.train_encoder._losses import _per_batch_weighted_mse, _stack_label_preds
 from sealed.application.train_encoder._mlm import MlmMaskSpec, _draw_mlm_mask
-from sealed.domain.encoder_model import SealedEncoderModel
+from sealed.domain.card_encoder import SealedEncoderModel
 
 # ── Best-checkpoint helper ──────────────────────────────────────────────
 

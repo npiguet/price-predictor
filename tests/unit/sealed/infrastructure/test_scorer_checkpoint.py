@@ -12,9 +12,9 @@ import pytest
 import torch
 
 from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
+from sealed.domain.card_encoder import SealedEncoderConfig, SealedEncoderModel
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
 from sealed.infrastructure.checkpoints import (
     RunCheckpoints,
     load_scorer,

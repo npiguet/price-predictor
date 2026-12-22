@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from price_predictor.domain.value_objects import WUBRG
-from sealed.domain.encoder_model import (
+from sealed.domain.card_encoder import (
     SealedEncoderConfig,
     SealedEncoderModel,
 )

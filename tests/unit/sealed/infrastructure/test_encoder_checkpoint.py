@@ -13,7 +13,7 @@ import torch
 from price_predictor.domain.entities import TransformerConfig
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 from price_predictor.infrastructure.transformer_store import save_model
-from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
+from sealed.domain.card_encoder import SealedEncoderConfig, SealedEncoderModel
 from sealed.infrastructure.checkpoints import load_card_encoder, save_sealed_encoder
 
 

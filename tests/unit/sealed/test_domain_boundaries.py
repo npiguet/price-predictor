@@ -20,6 +20,10 @@ _PREFIX = "sealed.domain"
 
 #: Each entry's interface. Widening one is a decision: it is made here.
 _INTERFACES: dict[str, set[str]] = {
+    "card_encoder": {
+        "LABEL_HEAD_NAMES", "CardEncoder", "SealedEncoderConfig", "SealedEncoderModel",
+        "parse_deterministic_features",
+    },
     "collection_settings": {
         "DIRECTED_RULE_PROBABILITY_PREFIX", "CollectionCaps", "DirectedForkNeeds",
         "DirectedRuleNeed",
@@ -76,7 +80,8 @@ def test_only_two_modules_read_through_the_converted_card_parser():
         _LAYER.all_files(), lambda module: module.startswith("price_predictor.infrastructure"),
     )
     assert [line.partition(":")[0] for line in adapters] == [
-        "src/sealed/domain/deck/_manabase.py", "src/sealed/domain/deterministic_features.py",
+        "src/sealed/domain/card_encoder/_deterministic_features.py",
+        "src/sealed/domain/deck/_manabase.py",
     ]
     assert all(line.endswith(f" imports {_CONVERTED_CARD_PARSER}") for line in adapters)
 

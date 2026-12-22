@@ -14,7 +14,7 @@ from torch.utils.data import DataLoader
 from price_predictor.domain.value_objects import WUBRG
 from sealed.application.train_encoder._training_loop import _Batch, _forward_batch, _TrainContext
 from sealed.application.winnability_labels import LABEL_NAMES
-from sealed.domain.encoder_model import SealedEncoderModel
+from sealed.domain.card_encoder import SealedEncoderModel
 
 # ── Per-label prediction↔target correlation (validation-set diagnostics) ──────
 

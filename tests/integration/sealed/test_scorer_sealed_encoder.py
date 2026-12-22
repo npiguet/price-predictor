@@ -20,8 +20,8 @@ import torch
 from price_predictor.infrastructure.tokenizer_store import save_vocabulary
 from sealed.application.train_scorer import TrainScorerConfig, train_scorer
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
+from sealed.domain.card_encoder import SealedEncoderConfig, SealedEncoderModel
 from sealed.domain.deck_scorer import DeckScorer
-from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
 from sealed.infrastructure.checkpoints import load_training_checkpoint, save_sealed_encoder
 from tests.unit.sealed.checkpoint_files import best_checkpoint
 from tests.unit.sealed.commands import handler

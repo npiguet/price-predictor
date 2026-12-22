@@ -29,7 +29,7 @@ from sealed.application.train_encoder._training_loop import (
     _TrainContext,
 )
 from sealed.application.winnability_labels import WinnabilityLabelTable
-from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
+from sealed.domain.card_encoder import SealedEncoderConfig, SealedEncoderModel
 from sealed.infrastructure.card_files import ConvertedCards
 
 if TYPE_CHECKING:

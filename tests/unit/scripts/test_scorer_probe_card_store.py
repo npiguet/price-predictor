@@ -17,7 +17,7 @@ from scorer_probes.post_hoc_slices_parts import addrobust, colors, decks
 from price_predictor.domain.card_text import ConvertedCardText
 from price_predictor.infrastructure.card_filenames import sanitize_card_name
 from sealed.domain import card_embedding_layout as layout
-from sealed.domain.deterministic_features import parse_deterministic_features
+from sealed.domain.card_encoder import parse_deterministic_features
 
 TEXTS = {
     "Shivan Dragon": "name: shivan dragon\nmana cost: {4}{R}{R}\ntypes: creature dragon\n"
