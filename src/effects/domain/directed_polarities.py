@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from effects.domain.fork_operation import ForkOperation
 from effects.domain.records import EffectRecord
 from effects.domain.rule_catalogue import Polarity, ScenarioCatalogue
-from price_predictor.domain.directed_fork_probabilities import directed_fork_probability
+from sealed.domain.collection_settings import directed_fork_probability
 
 #: The polarities a fork's records are counted under; ``other`` is never counted.
 COUNTED_POLARITIES = frozenset({Polarity.FIRES, Polarity.DOES_NOT_FIRE})

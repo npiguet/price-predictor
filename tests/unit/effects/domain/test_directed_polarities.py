@@ -28,7 +28,7 @@ from effects.infrastructure.rules_catalogue_io import (
     load_registered_scenario_variants,
     load_scenarios,
 )
-from price_predictor.domain.directed_fork_probabilities import directed_fork_probability
+from sealed.domain.collection_settings import directed_fork_probability
 
 _PLAYED = Path(__file__).parents[3] / "fixtures" / "effects" / "directed-702.19ef-combats.jsonl"
 _MELD = Path(__file__).parents[3] / "fixtures" / "effects" / "directed-meld-fork.jsonl"

@@ -82,9 +82,6 @@ _ALLOWED: dict[str, set[str] | None] = {
     # build-corpus over it refuse another.
     "price_predictor.infrastructure.records_conversion": {"record_collection", "require_joinable"},
     "price_predictor.domain.converted_provenance": {"Conversion", "ConversionRefused"},
-    # A directed rule's fork probability, one formula for collect-altered-cards and
-    # sealed match-outcomes, which never imports effects.
-    "price_predictor.domain.directed_fork_probabilities": {"directed_fork_probability"},
     "sealed.domain.deck": {"compute_basic_lands"},
     "sealed.infrastructure.card_files": {"ConvertedCards"},
     # The integer argument types the collectors' config flags share.
@@ -92,8 +89,11 @@ _ALLOWED: dict[str, set[str] | None] = {
     # The collection flags every collecting supervisor carries, one definition
     # for match-outcomes and the effects collectors alike, with their checks.
     "sealed.infrastructure.collection_flags": {"add_collection_flags", "collection_caps"},
-    # The caps' one definition, which ``sealed`` reads too.
-    "sealed.domain.collection_settings": {"DIRECTED_RULE_PROBABILITY_PREFIX", "CollectionCaps"},
+    # The caps' one definition, which ``sealed`` reads too, and a directed rule's
+    # fork probability, one formula for collect-altered-cards and match-outcomes.
+    "sealed.domain.collection_settings": {
+        "DIRECTED_RULE_PROBABILITY_PREFIX", "CollectionCaps", "directed_fork_probability",
+    },
     # The match worker's launch, which starts it, and its decks; the
     # dropped-event table the collectors print.
     "sealed.infrastructure.forge_workers": {

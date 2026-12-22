@@ -32,7 +32,7 @@ _INTERFACES: dict[str, set[str]] = {
     },
     "collection_settings": {
         "DIRECTED_RULE_PROBABILITY_PREFIX", "CollectionCaps", "DirectedForkNeeds",
-        "DirectedRuleNeed",
+        "DirectedRuleNeed", "directed_fork_probability",
     },
     "deck": {"BASIC_LAND_NAMES", "Deck", "GeneratedDeck", "SealedPool", "compute_basic_lands"},
     "deck_picker": {

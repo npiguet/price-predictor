@@ -13,7 +13,7 @@ from effects.domain.directed_polarities import (
     directed_polarity_counts,
     forkable_polarities,
 )
-from price_predictor.domain.directed_fork_probabilities import directed_fork_probability
+from sealed.domain.collection_settings import directed_fork_probability
 
 if TYPE_CHECKING:
     from effects.application.collect_altered_cards import CollectAlteredCardsConfig

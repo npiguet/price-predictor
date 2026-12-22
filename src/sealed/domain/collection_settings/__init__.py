@@ -10,10 +10,12 @@ from sealed.domain.collection_settings._caps import (
     CollectionCaps,
 )
 from sealed.domain.collection_settings._directed_forks import DirectedForkNeeds, DirectedRuleNeed
+from sealed.domain.collection_settings._fork_probability import directed_fork_probability
 
 __all__ = [
     "DIRECTED_RULE_PROBABILITY_PREFIX",
     "CollectionCaps",
     "DirectedForkNeeds",
     "DirectedRuleNeed",
+    "directed_fork_probability",
 ]

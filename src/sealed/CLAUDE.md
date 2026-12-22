@@ -45,7 +45,7 @@ domain/                       the pipeline's concepts, with no file, flag or JVM
   deck_search/         (pkg)  building a deck by search with the deck scorer
   deck_picker.py              the deck picker: the model that ranks a pool's cards, and the pick walk that reads a deck off it
   match/               (pkg)  what a match leaves behind: its outcome, its cards-played rows, a scorer playtest's win rates
-  collection_settings/ (pkg)  what a collection run asks of its workers: the effect-record caps, the directed-fork needs
+  collection_settings/ (pkg)  what a collection run asks of its workers: the effect-record caps, the directed-fork needs and the fork probability that follows from them
 
 application/                  what the pipeline does
   deck_building/       (pkg)  a builder (deck search or deck picker) turns pools into decks; scoring and listing decks [build-decks, pick-decks]

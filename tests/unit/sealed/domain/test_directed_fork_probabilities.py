@@ -4,10 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from price_predictor.domain.directed_fork_probabilities import (
-    MIN_NEEDED_PROBABILITY,
-    directed_fork_probability,
-)
+from sealed.domain.collection_settings import directed_fork_probability
 
 
 class TestTheBoundaries:
@@ -27,8 +24,7 @@ class TestTheBoundaries:
         assert directed_fork_probability((500, 25), 100) == pytest.approx(0.75)
 
     def test_a_nearly_met_rule_keeps_the_floor_probability(self):
-        assert directed_fork_probability((99, 100), 100) == MIN_NEEDED_PROBABILITY
-        assert MIN_NEEDED_PROBABILITY == 0.05
+        assert directed_fork_probability((99, 100), 100) == 0.05
 
     def test_the_shorter_polarity_decides(self):
         assert directed_fork_probability((10, 90), 100) == directed_fork_probability(

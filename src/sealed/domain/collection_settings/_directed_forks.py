@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from price_predictor.domain.directed_fork_probabilities import directed_fork_probability
+from sealed.domain.collection_settings._fork_probability import directed_fork_probability
 
 #: The tally's count of the forks a rule kept.
 _KEPT = "kept"

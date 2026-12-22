@@ -83,7 +83,7 @@ def test_the_real_list_s_file_is_accepted_by_match_outcomes_at_its_counts_probab
     tmp_path,
 ):
     """Every listed rule's registered scenario variants have one polarity (two would be refused)."""
-    from price_predictor.domain.directed_fork_probabilities import directed_fork_probability
+    from sealed.domain.collection_settings import directed_fork_probability
 
     _, chosen = _real_chosen()
     starting = _real_needs(tmp_path, chosen).probabilities()
