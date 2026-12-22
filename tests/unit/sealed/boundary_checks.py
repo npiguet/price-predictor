@@ -10,6 +10,7 @@ import ast
 import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -85,16 +86,17 @@ class BoundedFolder:
         """Every source, script and test file that names the folder, parsed."""
         for top in ("src", "scripts", "tests"):
             for path in python_files(ROOT / top):
-                if self.prefix in path.read_text(encoding="utf-8"):
+                if self.prefix in _source(path):
                     yield path, parsed(path)
 
     def _owner(self, path: Path) -> str | None:
         """The package ``path`` belongs to: one of its source files, or a file
         of its own test folder."""
         own_tests = ROOT / "tests" / "unit" / Path(*self.prefix.split("."))
-        for package in self.interfaces:
-            if path in self.package_files(package) or own_tests / package in path.parents:
-                return package
+        for folder in (self.folder, own_tests):
+            if folder in path.parents:
+                entry = path.relative_to(folder).parts[0].removesuffix(".py")
+                return entry if entry in self.interfaces else None
         return None
 
     def _import_violation(
@@ -135,12 +137,19 @@ class BoundedFolder:
         return name not in self.interfaces[package]
 
 
+@cache
 def python_files(folder: Path) -> list[Path]:
     return sorted(p for p in folder.rglob("*.py") if "__pycache__" not in p.parts)
 
 
+@cache
+def _source(path: Path) -> str:
+    """The file's text, read once for the three layers' tests."""
+    return path.read_text(encoding="utf-8")
+
+
 def parsed(path: Path) -> ast.Module:
-    return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    return ast.parse(_source(path), filename=str(path))
 
 
 def imports_of(tree: ast.Module) -> list[tuple[str, tuple[str, ...], int]]:

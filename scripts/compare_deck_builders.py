@@ -42,8 +42,8 @@ from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
 from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
 from sealed.application.build_decks import BuildDecksConfig, BuildDecksUseCase
 from sealed.application.deck_assembly import load_pool_embeddings
+from sealed.application.deck_building import format_decks_for_display, score_decks
 from sealed.application.pick_decks import LoadedPicker, PickDecksUseCase
-from sealed.application.playtest_scorer import format_decks_for_display, score_decks
 from sealed.domain.deck import SealedPool
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.card_files import ConvertedCards

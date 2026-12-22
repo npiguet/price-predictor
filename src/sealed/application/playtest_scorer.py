@@ -9,15 +9,13 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-import numpy as np
 import torch
 
-from price_predictor.domain.value_objects import ManaCost
 from sealed.application.deck_assembly import (
     assemble_full_deck,
     load_pool_embeddings,
 )
-from sealed.domain.deck import BASIC_LAND_NAMES
+from sealed.application.deck_building import format_decks_for_display, score_decks
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
 from sealed.domain.playtest_results import PlaytestResults, aggregate_results
@@ -41,51 +39,6 @@ class ScorerPlaytestConfig:
     #: The ``.npz`` embeddings' tree, laid out like ``cards_path``; None
     #: reads them beside the cards.
     card_embeddings_path: Path | None = None
-
-
-def score_decks(
-    model: DeckScorer,
-    decks: list[list[str]],
-    locator: ConvertedCards,
-) -> list[float]:
-    """Score each deck's picked cards using the scorer model in one batched forward pass."""
-    model.eval()
-    if not decks:
-        return []
-
-    device = next(model.parameters()).device
-    deck_embeddings = [_load_picked_embeddings(deck, locator) for deck in decks]
-    lengths = [len(e) for e in deck_embeddings]
-    if max(lengths, default=0) == 0:
-        return [0.0] * len(decks)
-
-    d_model = model.d_model
-    deck_tensors = [
-        torch.from_numpy(np.stack(embeds)) if embeds else torch.zeros(0, d_model)
-        for embeds in deck_embeddings
-    ]
-    cards_t = torch.nn.utils.rnn.pad_sequence(
-        deck_tensors, batch_first=True,
-    ).to(device)
-    lengths_t = torch.tensor(lengths, device=device)
-    mask_t = torch.arange(cards_t.size(1), device=device)[None, :] < lengths_t[:, None]
-
-    with torch.no_grad():
-        out = model(cards_t, mask_t).squeeze(-1)
-    return out.cpu().tolist()
-
-
-def _load_picked_embeddings(
-    deck: list[str], locator: ConvertedCards,
-) -> list[np.ndarray]:
-    embeds: list[np.ndarray] = []
-    for name in deck:
-        if name.lower() in BASIC_LAND_NAMES:
-            continue
-        emb = locator.embedding(name)
-        if emb is not None:
-            embeds.append(emb)
-    return embeds
 
 
 class ScorerPlaytestUseCase:
@@ -173,56 +126,13 @@ class ScorerPlaytestUseCase:
         a_decks, b_decks = deck_pairs
         a_scores = score_decks(model, a_decks, locator)
         b_scores = score_decks(model, b_decks, locator)
-        write_decks_file(work_dir / "decks-scorer.txt", a_decks, locator, a_scores)
-        write_decks_file(work_dir / "decks-forge-best.txt", b_decks, locator, b_scores)
-
-
-def _mana_value(cost: str) -> int:
-    """The mana value (CR 202.3) of a cost string like ``{2}{R}{R}``; 0 for a
-    card without one."""
-    mana = ManaCost.parse_braces(cost)
-    return int(mana.total_mana_value) if mana is not None else 0
-
-
-def format_decks_for_display(
-    decks: list[list[str]],
-    locator: ConvertedCards,
-    scores: list[float],
-) -> str:
-    """Format decks for human inspection: one card per line with mana cost,
-    blank-line-separated, with a `=== Deck N  score=X.XXXX ===` header.
-
-    Cards within each deck are sorted by mana value ascending, with lands
-    (no mana cost) grouped at the bottom and ties broken by name.
-    """
-    cost_cache: dict[str, str] = {}
-
-    def cost_for(name: str) -> str:
-        if name not in cost_cache:
-            converted = locator.text(name)
-            cost_cache[name] = (converted.mana_cost_line() if converted else None) or ""
-        return cost_cache[name]
-
-    lines: list[str] = []
-    for i, deck in enumerate(decks):
-        score = scores[i] if i < len(scores) else 0.0
-        lines.append(f"=== Deck {i + 1}  score={score:+.4f} ===")
-        deck_with_costs = [(card, cost_for(card)) for card in deck]
-        deck_with_costs.sort(key=lambda pair: (pair[1] == "", _mana_value(pair[1]), pair[0]))
-        for card, cost in deck_with_costs:
-            lines.append(f"{card:<32}{cost}".rstrip())
-        lines.append("")
-
-    return "\n".join(lines)
-
-
-def write_decks_file(
-    path: Path,
-    decks: list[list[str]],
-    locator: ConvertedCards,
-    scores: list[float],
-) -> None:
-    path.write_text(format_decks_for_display(decks, locator, scores), encoding="utf-8")
+        for name, decks, scores in (
+            ("decks-scorer.txt", a_decks, a_scores),
+            ("decks-forge-best.txt", b_decks, b_scores),
+        ):
+            (work_dir / name).write_text(
+                format_decks_for_display(decks, locator, scores), encoding="utf-8",
+            )
 
 
 def build_deck_pairs(

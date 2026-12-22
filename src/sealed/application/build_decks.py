@@ -12,7 +12,7 @@ from sealed.application.deck_assembly import (
     assemble_full_deck,
     load_pool_embeddings,
 )
-from sealed.application.playtest_scorer import format_decks_for_display, score_decks
+from sealed.application.deck_building import format_decks_for_display, score_decks
 from sealed.domain.deck import Deck
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch, DeckSearchSettings
