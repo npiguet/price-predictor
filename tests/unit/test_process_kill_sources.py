@@ -16,8 +16,9 @@ from pathlib import Path
 import pytest
 
 from tests.tree_kill_guard import BOUND_AT_LOAD
+from tests.unit.boundary_checks import ROOT, python_files, sources
 
-_SRC = Path(__file__).parents[2] / "src"
+_SRC = ROOT / "src"
 
 #: The one module that may.
 _THE_KILLER = _SRC / "price_predictor" / "infrastructure" / "jvm_processes.py"
@@ -86,11 +87,17 @@ def _direct_kills(source: str) -> Iterator[int]:
             yield node.lineno
 
 
+def _sources_beside_the_killer() -> Iterator[tuple[Path, str]]:
+    """Every source file but the one that may kill, with its text."""
+    files = [path for path in python_files(_SRC) if path != _THE_KILLER]
+    return zip(files, sources(files))
+
+
 def test_only_jvm_processes_kills_by_pid():
     found = [
         f"{path.relative_to(_SRC).as_posix()}:{line}"
-        for path in sorted(_SRC.rglob("*.py")) if path != _THE_KILLER
-        for line in _direct_kills(path.read_text(encoding="utf-8"))
+        for path, source in _sources_beside_the_killer()
+        for line in _direct_kills(source)
     ]
     assert found == []
 
@@ -154,8 +161,7 @@ def _binds_the_kill_at_load(source: str) -> bool:
 
 def test_the_modules_that_bind_the_kill_at_load_are_known():
     found = {
-        path for path in _SRC.rglob("*.py")
-        if path != _THE_KILLER and _binds_the_kill_at_load(path.read_text(encoding="utf-8"))
+        path for path, source in _sources_beside_the_killer() if _binds_the_kill_at_load(source)
     }
     assert found == {Path(module.__file__) for module in BOUND_AT_LOAD}
 

@@ -89,7 +89,7 @@ class BoundedFolder:
     def _files_naming_the_folder(self) -> Iterator[tuple[Path, ast.Module]]:
         """Every source, script and test file that names the folder, parsed."""
         paths = [path for top in ("src", "scripts", "tests") for path in python_files(ROOT / top)]
-        for path, source in zip(paths, _sources(paths)):
+        for path, source in zip(paths, sources(paths)):
             if self.prefix in source:
                 yield path, parsed(path)
 
@@ -162,11 +162,11 @@ def python_files(folder: Path) -> list[Path]:
 
 @cache
 def _source(path: Path) -> str:
-    """The file's text, read once for the three layers' tests."""
+    """The file's text, read once for every test of the process."""
     return path.read_text(encoding="utf-8")
 
 
-def _sources(paths: list[Path]) -> list[str]:
+def sources(paths: list[Path]) -> list[str]:
     """The files' texts. Windows takes about 10 ms to open a file it has not
     seen lately, which one at a time is over 10 s for the whole tree."""
     with ThreadPoolExecutor(max_workers=8) as readers:
