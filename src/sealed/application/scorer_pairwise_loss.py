@@ -66,16 +66,6 @@ class _BatchStats:
         )
 
 
-def _batch_to_device(batch: TrainingBatch, device: torch.device) -> TrainingBatch:
-    return TrainingBatch(
-        winner_indices=batch.winner_indices.to(device),
-        loser_indices=batch.loser_indices.to(device),
-        winner_mask=batch.winner_mask.to(device),
-        loser_mask=batch.loser_mask.to(device),
-        margins=batch.margins.to(device),
-    )
-
-
 def _score_batch(
     model: DeckScorer,
     embedding_table: EmbeddingTable,

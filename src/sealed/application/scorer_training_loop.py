@@ -12,7 +12,6 @@ from price_predictor.infrastructure.torch_training import clip_per_group
 from sealed.application.scorer_log import _log
 from sealed.application.scorer_pairwise_loss import (
     PairScoring,
-    _batch_to_device,
     _BatchStats,
     _compute_margin_weights,
     _pairwise_bce,
@@ -64,7 +63,7 @@ def _train_one_epoch(ctx: _TrainingContext) -> EpochStats:
     norms_per_batch: dict[str, list[float]] = {}
 
     for batch in ctx.training_loader:
-        batch = _batch_to_device(batch, ctx.device)
+        batch = batch.to(ctx.device)
         ctx.optimizer.zero_grad()
         if ctx.encoder is not None:
             _phase_b_inject_encoder(ctx, batch)
@@ -104,7 +103,7 @@ def _validate(
     stats = _BatchStats()
     with torch.no_grad():
         for batch in validation_loader:
-            batch = _batch_to_device(batch, scoring.device)
+            batch = batch.to(scoring.device)
             score_winner, score_loser = _score_batch(model, scoring.embedding_table, batch)
             weights = _compute_margin_weights(batch.margins, scoring.margin_weighting)
             loss = _pairwise_bce(score_winner, score_loser, weights)

@@ -1,16 +1,19 @@
 """Match outcomes as the deck scorer's training tensors.
 
-Hides how a match becomes a training example (each deck's non-basic cards as
-rows of one shared ``EmbeddingTable`` loaded from the ``.npz`` card embeddings,
-the margin, which matches are dropped and why) and how examples are padded and
-masked into batches. Splitting examples into training and validation sets is
-the trainer's (``sealed.application.scorer_dataset``).
+Hides what a training example is (each deck's non-basic cards as rows of one
+shared ``EmbeddingTable`` loaded from the ``.npz`` card embeddings, the
+margin, which matches are dropped and why) and how examples are padded and
+masked into batches. A caller holds the examples ``build_training_examples``
+returns as an opaque list: it splits them into training and validation sets
+(``sealed.application.scorer_dataset``) and hands them back to
+``example_loader`` and ``EmbeddingTable.feature_stats``.
 """
 
 from __future__ import annotations
 
 import sys
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
 
@@ -28,7 +31,6 @@ from sealed.infrastructure.card_files import CardEmbeddingTable, ConvertedCards
 
 __all__ = [
     "EmbeddingTable",
-    "MatchTrainingExample",
     "TrainingBatch",
     "build_training_examples",
     "example_loader",
@@ -40,7 +42,7 @@ class _MatchDropReason(Enum):
 
 
 @dataclass
-class MatchTrainingExample:
+class _MatchTrainingExample:
     winner_indices: torch.Tensor  # (N,) long, rows into the EmbeddingTable
     loser_indices: torch.Tensor   # (M,) long
     margin: int                   # |wins_a - wins_b|, e.g. 1..4 for Bo7
@@ -53,6 +55,16 @@ class TrainingBatch:
     winner_mask: torch.Tensor     # (batch, max_winner_cards) bool
     loser_mask: torch.Tensor      # (batch, max_loser_cards) bool
     margins: torch.Tensor         # (batch,) float
+
+    def to(self, device: torch.device) -> TrainingBatch:
+        """The batch with every tensor on ``device``."""
+        return TrainingBatch(
+            winner_indices=self.winner_indices.to(device),
+            loser_indices=self.loser_indices.to(device),
+            winner_mask=self.winner_mask.to(device),
+            loser_mask=self.loser_mask.to(device),
+            margins=self.margins.to(device),
+        )
 
 
 class EmbeddingTable(nn.Module):
@@ -68,16 +80,18 @@ class EmbeddingTable(nn.Module):
     encoder outputs into the leading slice each batch step so the scorer's
     forward pass sees live, gradient-tracking vectors that flow back into the
     encoder parameters.
+
+    ``names`` holds each row's card name, in row order.
     """
 
-    def __init__(self, vectors: torch.Tensor, name_to_idx: dict[str, int]) -> None:
+    def __init__(self, vectors: torch.Tensor, names: Sequence[str]) -> None:
         super().__init__()
         num_cards, d_model = vectors.shape
         self.embedding = nn.Embedding(num_cards, d_model)
         with torch.no_grad():
             self.embedding.weight.copy_(vectors)
         self.embedding.weight.requires_grad = False
-        self.name_to_idx = dict(name_to_idx)
+        self.names = tuple(names)
         self._live_weight: torch.Tensor | None = None
 
     @property
@@ -113,10 +127,16 @@ class EmbeddingTable(nn.Module):
             return F.embedding(indices, self._live_weight)
         return self.embedding(indices)
 
-    def deterministic_feature_stats(
-        self, indices: torch.Tensor,
+    def feature_stats(
+        self, examples: Sequence[_MatchTrainingExample],
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Return ``(mean, std)`` of the deterministic-feature slice over the given rows."""
+        """``(mean, std)`` of the deterministic-feature slice over every card
+        of the examples' decks, a card counted once per deck copy; a feature
+        that never varies has a std of 1. ``examples`` holds at least one."""
+        indices = torch.cat(
+            [ex.winner_indices for ex in examples]
+            + [ex.loser_indices for ex in examples]
+        )
         offset = self.embedding.embedding_dim - FEATURE_COUNT
         feats = self.embedding.weight.detach()[indices, offset:]
         mean = feats.mean(dim=0)
@@ -127,7 +147,7 @@ class EmbeddingTable(nn.Module):
 
 def build_training_examples(
     outcomes: list[MatchOutcome], cards: ConvertedCards,
-) -> tuple[list[MatchTrainingExample], EmbeddingTable]:
+) -> tuple[list[_MatchTrainingExample], EmbeddingTable]:
     """Build a shared embedding table and per-match training examples.
 
     Walks every deck once, loading each unique card embedding into a single
@@ -145,9 +165,9 @@ class _ExampleBuilder:
         self._cards = cards
         self._table = CardEmbeddingTable(cards)
 
-    def build(self, outcomes: list[MatchOutcome]) -> list[MatchTrainingExample]:
+    def build(self, outcomes: list[MatchOutcome]) -> list[_MatchTrainingExample]:
         self._preload_embeddings(outcomes)
-        examples: list[MatchTrainingExample] = []
+        examples: list[_MatchTrainingExample] = []
         drops: Counter[_MatchDropReason] = Counter()
         for outcome in outcomes:
             result = self._resolve_match(outcome)
@@ -177,14 +197,14 @@ class _ExampleBuilder:
 
     def _resolve_match(
         self, outcome: MatchOutcome,
-    ) -> MatchTrainingExample | _MatchDropReason:
+    ) -> _MatchTrainingExample | _MatchDropReason:
         winner = self._resolve_deck(outcome.winner)
         loser = self._resolve_deck(outcome.loser)
         if winner is None or loser is None:
             return _MatchDropReason.MISSING_CARD
         if not winner or not loser:
             return _MatchDropReason.EMPTY_AFTER_BASICS
-        return MatchTrainingExample(
+        return _MatchTrainingExample(
             winner_indices=torch.tensor(winner, dtype=torch.long),
             loser_indices=torch.tensor(loser, dtype=torch.long),
             margin=abs(outcome.wins_a - outcome.wins_b),
@@ -206,7 +226,7 @@ class _ExampleBuilder:
             stacked = torch.from_numpy(self._table.matrix()).float()
         else:
             stacked = torch.zeros(1, ScorerConfig().d_model)
-        return EmbeddingTable(stacked, {name: row for row, name in enumerate(names)})
+        return EmbeddingTable(stacked, names)
 
     def _resolve_deck(self, deck: Deck) -> list[int] | None:
         """The deck's non-basic cards as table rows; None when one has no
@@ -220,7 +240,7 @@ class _ExampleBuilder:
         return rows
 
 
-def _collate(batch: list[MatchTrainingExample]) -> TrainingBatch:
+def _collate(batch: list[_MatchTrainingExample]) -> TrainingBatch:
     """Collate variable-length training examples into a padded batch."""
     winner_seqs = [ex.winner_indices for ex in batch]
     loser_seqs = [ex.loser_indices for ex in batch]
@@ -240,8 +260,9 @@ def _length_mask(sequences: list[torch.Tensor], padded_len: int) -> torch.Tensor
 
 
 def example_loader(
-    examples: list[MatchTrainingExample], batch_size: int, *, shuffle: bool,
+    examples: Sequence[_MatchTrainingExample], batch_size: int, *, shuffle: bool,
 ) -> DataLoader:
-    """Batches of ``examples``, each a :class:`TrainingBatch`: each deck's card
-    rows padded to the batch's longest, with a mask of the real ones."""
+    """Batches of ``examples`` (as ``build_training_examples`` returned them),
+    each a :class:`TrainingBatch`: each deck's card rows padded to the batch's
+    longest, with a mask of the real ones."""
     return DataLoader(examples, batch_size=batch_size, shuffle=shuffle, collate_fn=_collate)

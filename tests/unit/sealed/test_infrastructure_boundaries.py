@@ -49,8 +49,7 @@ _INTERFACES: dict[str, set[str]] = {
         "ResumableFlags", "ResumeRefused", "Resumed", "recorded_config", "resumed_input_paths",
     },
     "scorer_examples": {
-        "EmbeddingTable", "MatchTrainingExample", "TrainingBatch",
-        "build_training_examples", "example_loader",
+        "EmbeddingTable", "TrainingBatch", "build_training_examples", "example_loader",
     },
 }
 

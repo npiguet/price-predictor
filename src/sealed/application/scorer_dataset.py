@@ -6,9 +6,8 @@ statistics."""
 from __future__ import annotations
 
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-import torch
 from sklearn.model_selection import train_test_split
 from torch.utils.data import DataLoader
 
@@ -18,7 +17,6 @@ from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.corpus_files import iter_match_outcomes
 from sealed.infrastructure.scorer_examples import (
     EmbeddingTable,
-    MatchTrainingExample,
     build_training_examples,
     example_loader,
 )
@@ -26,10 +24,14 @@ from sealed.infrastructure.scorer_examples import (
 if TYPE_CHECKING:
     from sealed.application.train_scorer import TrainScorerConfig
 
+#: Training examples as ``scorer_examples`` builds them: opaque here, split
+#: and handed back to its loader and its feature statistics.
+Examples = list[Any]
+
 
 def _load_dataset(
     config: TrainScorerConfig, cards: ConvertedCards,
-) -> tuple[list[MatchTrainingExample], list[MatchTrainingExample], EmbeddingTable]:
+) -> tuple[Examples, Examples, EmbeddingTable]:
     """Load all outcomes, build a shared EmbeddingTable, and randomly split examples."""
     t0 = time.monotonic()
     outcomes = list(iter_match_outcomes(config.outcomes_path))
@@ -53,8 +55,8 @@ def _load_dataset(
 
 
 def _make_loaders(
-    training_examples: list[MatchTrainingExample],
-    validation_examples: list[MatchTrainingExample],
+    training_examples: Examples,
+    validation_examples: Examples,
     batch_size: int,
 ) -> tuple[DataLoader, DataLoader]:
     return (
@@ -65,16 +67,13 @@ def _make_loaders(
 
 def _set_normalization_stats(
     model: DeckScorer,
-    examples: list[MatchTrainingExample],
+    examples: Examples,
     embedding_table: EmbeddingTable,
 ) -> None:
-    """Compute per-feature mean and std for the deterministic-feature slice."""
+    """Give the scorer the per-feature mean and std of the examples' cards'
+    deterministic features; with no example it keeps its own."""
     if not examples:
         return
-    flat = torch.cat(
-        [ex.winner_indices for ex in examples]
-        + [ex.loser_indices for ex in examples]
-    )
-    mean, std = embedding_table.deterministic_feature_stats(flat)
+    mean, std = embedding_table.feature_stats(examples)
     model.feat_mean.copy_(mean)
     model.feat_std.copy_(std)

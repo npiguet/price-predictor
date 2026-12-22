@@ -5,6 +5,7 @@ optimizer and the loaders, gathered into the run's training context."""
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -46,7 +47,7 @@ class PhaseBEncoder:
     tokenizer: MtgTokenizer | None = None
     max_seq_len: int | None = None
     locator: ConvertedCards | None = None
-    idx_to_name: dict[int, str] | None = None
+    idx_to_name: Sequence[str] | None = None
 
 
 def _log_scorer_source(config: TrainScorerConfig, resume: ResumeState) -> None:
@@ -84,9 +85,7 @@ def _load_phase_b_encoder(
     _check_encoder_width(encoder, stored.table.embedding_dim, stored.cards.embeddings_dir)
     encoder.to(device)
     locator = stored.cards
-    idx_to_name = {
-        idx: name for name, idx in stored.table.name_to_idx.items()
-    }
+    idx_to_name = stored.table.names
     _log(
         f"Phase B encoder loaded (d_model={encoder.config.d_model}, "  # type: ignore[attr-defined]
         f"max_seq_len={max_seq_len}); {len(idx_to_name)} cards available "

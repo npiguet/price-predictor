@@ -133,7 +133,7 @@ class TestPhaseBTraining:
         d_model = encoder_cfg.d_model
         from sealed.domain.card_embedding_layout import total_dim
         baseline = torch.randn(3, total_dim(d_model))
-        table = EmbeddingTable(baseline, {"card_0": 0, "card_1": 1, "card_2": 2})
+        table = EmbeddingTable(baseline, ["card_0", "card_1", "card_2"])
 
         # Batch references card 0 three times and card 1 once.
         batch = TrainingBatch(
@@ -157,7 +157,7 @@ class TestPhaseBTraining:
             tokenizer=tokenizer,
             card_token_cache={},
             locator=locator,
-            idx_to_name={0: "card_0", 1: "card_1", 2: "card_2"},
+            idx_to_name=table.names,
             reference_batch=None,
             max_seq_len=encoder_cfg.max_seq_len,
         )

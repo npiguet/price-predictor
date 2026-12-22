@@ -4,6 +4,7 @@ tokenizer and the reference batch the embedding drift is measured on."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import torch
@@ -42,7 +43,7 @@ class _TrainingContext:
     tokenizer: MtgTokenizer | None = None
     card_token_cache: dict[int, tuple[torch.Tensor, torch.Tensor]] | None = None
     locator: ConvertedCards | None = None
-    idx_to_name: dict[int, str] | None = None
+    idx_to_name: Sequence[str] | None = None
     reference_batch: ReferenceBatch | None = None
     max_seq_len: int | None = None
     encoder_chunk_size: int = 128
