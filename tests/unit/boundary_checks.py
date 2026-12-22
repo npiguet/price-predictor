@@ -1,5 +1,5 @@
-"""What the boundary tests of ``sealed``'s layers share: how a folder of
-packages is parsed and held to the interfaces a test declares for it.
+"""What the boundary tests share: how a folder of packages is parsed and held to
+the interfaces a test declares for it.
 
 The source tree is parsed, never imported, so a boundary test loads no torch.
 """
@@ -10,11 +10,11 @@ import ast
 import re
 from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 @dataclass(frozen=True)
@@ -27,11 +27,14 @@ class BoundedFolder:
     ``tests/unit/<prefix as a path>/<entry>/``, is the one place outside it
     that may reach its private modules. ``whole_modules`` are the
     entries another file may import as a module, ``from <prefix> import <entry>``.
+    ``may_reach_inside`` names, per entry, the files outside its test folder
+    that may use its private modules, each as a path from the repository root.
     """
 
     prefix: str
     interfaces: Mapping[str, set[str]]
     whole_modules: frozenset[str] = frozenset()
+    may_reach_inside: Mapping[str, frozenset[str]] = field(default_factory=dict)
 
     @property
     def folder(self) -> Path:
@@ -72,14 +75,14 @@ class BoundedFolder:
         import, or a string naming an attribute as a ``monkeypatch`` target does."""
         violations = []
         for path, tree in self._files_naming_the_folder():
-            owner = self._owner(path)
             where = path.relative_to(ROOT).as_posix()
+            owned = self._owned_by(path, where)
             for module, names, lineno in imports_of(tree):
-                problem = self._import_violation(module, names, owner)
+                problem = self._import_violation(module, names, owned)
                 if problem is not None:
                     violations.append(f"{where}:{lineno} {problem}")
             violations.extend(
-                f"{where}: {problem}" for problem in self._string_violations(tree, owner)
+                f"{where}: {problem}" for problem in self._string_violations(tree, owned)
             )
         return violations
 
@@ -89,6 +92,11 @@ class BoundedFolder:
         for path, source in zip(paths, _sources(paths)):
             if self.prefix in source:
                 yield path, parsed(path)
+
+    def _owned_by(self, path: Path, where: str) -> set[str]:
+        """The entries whose private modules ``path`` may use."""
+        invited = {entry for entry, files in self.may_reach_inside.items() if where in files}
+        return invited | ({self._owner(path)} - {None})
 
     def _owner(self, path: Path) -> str | None:
         """The package ``path`` belongs to: one of its source files, or a file
@@ -101,7 +109,7 @@ class BoundedFolder:
         return None
 
     def _import_violation(
-        self, module: str, names: tuple[str, ...], owner: str | None,
+        self, module: str, names: tuple[str, ...], owned: set[str],
     ) -> str | None:
         """Why an import from the folder reaches past an interface, or None."""
         if module == self.prefix:
@@ -109,7 +117,7 @@ class BoundedFolder:
         if not module.startswith(self.prefix + "."):
             return None
         package, _, inside = module.removeprefix(self.prefix + ".").partition(".")
-        if package == owner:
+        if package in owned:
             return None
         if package not in self.interfaces:
             return f"imports {module}, which declares no interface"
@@ -129,19 +137,20 @@ class BoundedFolder:
             f"package, as `from {self.prefix}.<package> import ...`"
         )
 
-    def _string_violations(self, tree: ast.Module, owner: str | None) -> list[str]:
+    def _string_violations(self, tree: ast.Module, owned: set[str]) -> list[str]:
         """The strings naming an attribute of a package that is not in its interface."""
         attribute = re.compile(rf"{re.escape(self.prefix)}\.(\w+)\.(\w+)")
         return [
             f"line {lineno} names {self.prefix}.{package}.{name} in a string"
             for text, lineno in _strings(tree)
             for package, name in attribute.findall(text)
-            if self._hidden(package, name, owner)
+            if self._hidden(package, name, owned)
         ]
 
-    def _hidden(self, package: str, name: str, owner: str | None) -> bool:
-        """Whether ``package.name``, named by a file of ``owner``, is hidden from it."""
-        if package == owner or package not in self.interfaces:
+    def _hidden(self, package: str, name: str, owned: set[str]) -> bool:
+        """Whether ``package.name``, named by a file that may use the
+        private modules of ``owned``, is hidden from it."""
+        if package in owned or package not in self.interfaces:
             return False
         return name not in self.interfaces[package]
 

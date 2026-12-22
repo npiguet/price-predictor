@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.unit.sealed.boundary_checks import BoundedFolder, import_violations, report
+from tests.unit.boundary_checks import BoundedFolder, import_violations, report
 from tests.unit.torch_free import torch_verdicts
 
 _PREFIX = "sealed.domain"
