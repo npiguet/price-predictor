@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+import torch
 
 from sealed.application.train_scorer import (
     TrainScorerConfig,
@@ -56,13 +57,15 @@ class TestNormalizationStats:
 
 class TestTrainingReducesLoss:
     def test_training_step_reduces_loss(self, tmp_path, scorer_corpus):
-        """Training on synthetic data should reduce loss over epochs."""
+        """Five epochs learn the 16 training matches by heart."""
+        torch.manual_seed(0)
         result = _train(
-            _config(scorer_corpus, tmp_path / "checkpoints", epochs=5, patience=10),
+            _config(scorer_corpus, tmp_path / "checkpoints", epochs=5, patience=10, lr=1e-2),
         )
 
-        assert len(result.metrics.training_losses) > 0
-        assert result.metrics.training_losses[-1] <= result.metrics.training_losses[0] + 0.5
+        losses = result.metrics.training_losses
+        assert len(losses) == 5
+        assert losses[-1] < losses[0] / 2
 
 
 class TestValidationSplit:

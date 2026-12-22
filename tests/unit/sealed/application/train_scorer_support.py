@@ -21,8 +21,13 @@ class ScorerCorpus:
 def _config(
     corpus: ScorerCorpus, checkpoint_dir: Path, *, epochs: int = 1, **overrides,
 ) -> TrainScorerConfig:
-    kwargs = {"batch_size": 8, "lr": 1e-3}
-    kwargs.update(overrides)
+    """A run of ``epochs`` on ``corpus`` training a tiny scorer; ``overrides``
+    set the other fields."""
+    kwargs = {
+        "batch_size": 8, "lr": 1e-3,
+        "n_layers": 1, "n_heads": 2, "n_seeds": 2, "d_ff": 32, "mlp_hidden": 16,
+        **overrides,
+    }
     return TrainScorerConfig(
         outcomes_path=corpus.outcomes_file,
         cards_path=corpus.cards_dir,
