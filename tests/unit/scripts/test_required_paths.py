@@ -4,13 +4,12 @@ exit with a usage error naming it, and ``--help`` names no such default."""
 
 from __future__ import annotations
 
-import os
 import re
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
+
+from tests.unit.scripts.command_driver import Ended, run_all
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -67,7 +66,6 @@ COMMANDS = {
         ["scripts/effect_knowledge_probes/ladder_check.py", *_GRID], ("--probe-set-dir",)),
 }
 
-# "(default: output/...)" or "(default: models/...)", over line wraps
 # Flags the battery's shared parser refuses first, before a script's own flags are read.
 REFUSED_FIRST = {
     "effect_embedding_probes/build_texts": ("--checkpoint", "--abilities-root", "--reports-dir"),
@@ -77,12 +75,13 @@ REFUSED_FIRST = {
 _PRE_LAYOUT_PATH = re.compile(r"\b(?:output|models)/")
 
 
-def _run(*arguments: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [sys.executable, *arguments], cwd=REPO, capture_output=True, text=True,
-        encoding="utf-8", errors="replace", timeout=300, check=False,
-        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
-    )
+@pytest.fixture(scope="module")
+def ended() -> dict[tuple[str, str], Ended]:
+    """How each command ended, by its name and what was added to it: nothing,
+    or ``--help``."""
+    keys = [(name, added) for name in COMMANDS for added in ("", "--help")]
+    command_lines = [[*COMMANDS[name][0], *added.split()] for name, added in keys]
+    return dict(zip(keys, run_all(command_lines, REPO)))
 
 
 def _entry(help_text: str, flag: str) -> str:
@@ -94,19 +93,19 @@ def _entry(help_text: str, flag: str) -> str:
 
 
 @pytest.mark.parametrize("name", COMMANDS)
-def test_started_without_its_path_flags_the_command_refuses_naming_them(name):
-    command, flags = COMMANDS[name]
-    result = _run(*command)
-    assert result.returncode == 2, result.stderr[-600:]
+def test_started_without_its_path_flags_the_command_refuses_naming_them(name, ended):
+    _command, flags = COMMANDS[name]
+    result = ended[name, ""]
+    assert result.code == 2, result.stderr[-600:]
     for flag in REFUSED_FIRST.get(name, flags):
         assert flag in result.stderr, f"{flag} not named in: {result.stderr[-600:]}"
 
 
 @pytest.mark.parametrize("name", COMMANDS)
-def test_help_names_no_default_under_output_or_models_for_those_flags(name):
-    command, flags = COMMANDS[name]
-    result = _run(*command, "--help")
-    assert result.returncode == 0, result.stderr[-600:]
+def test_help_names_no_default_under_output_or_models_for_those_flags(name, ended):
+    _command, flags = COMMANDS[name]
+    result = ended[name, "--help"]
+    assert result.code == 0, result.stderr[-600:]
     for flag in flags:
         entry = _entry(result.stdout, flag)
         assert not _PRE_LAYOUT_PATH.search(entry), entry
