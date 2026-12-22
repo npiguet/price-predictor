@@ -8,9 +8,9 @@ from unittest.mock import patch
 
 import pytest
 
-from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
-from price_predictor.infrastructure.worker_log_mark import LogMark, past_forge_start
-from price_predictor.infrastructure.worker_stops import STARTUP_LINE
+from forge_runner.worker_pool._log_files import WorkerLogFiles
+from forge_runner.worker_pool._log_mark import LogMark, past_forge_start
+from forge_runner.worker_pool._stops import STARTUP_LINE
 
 MIB = 1024 * 1024
 NOISE = "The custom card x_altered_card was not assigned to any set and will be skipped\n"

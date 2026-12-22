@@ -25,7 +25,7 @@ from forge_runner.jvm._processes import (
 # for a stub, so the probe itself can still be exercised here.
 from forge_runner.jvm._processes import java_feature_version as real_java_feature_version
 from forge_runner.jvm._processes import kill_process_tree as real_kill_process_tree
-from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
+from forge_runner.worker_pool import WorkerLogFiles
 from tests.tree_kill_guard import REAL_KILL_TREE
 from tests.unit.forge_runner.real_processes import (
     SLEEPER,

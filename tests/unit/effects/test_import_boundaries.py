@@ -32,10 +32,14 @@ _ALLOWED: dict[str, set[str] | None] = {
     # Running Forge: its JVMs and the worker pool.
     "forge_runner": {"jvm"},
     "forge_runner.jvm": None,
-    "price_predictor.infrastructure.worker_stops": None,
-    "price_predictor.infrastructure.worker_log_files": None,
-    "price_predictor.infrastructure.worker_log_mark": None,
-    "price_predictor.infrastructure.forge_worker_pool": None,
+    "forge_runner.worker_pool": {
+        "ALLOW_DEGRADED_HELP", "DEFAULT_RECYCLE_SECONDS", "DEFAULT_STOP_TIMEOUT",
+        "ForgeWorkerPool", "MAX_WORKERS", "PoolOptions", "RECYCLE_SECONDS_HELP",
+        "STOP_TIMEOUT_HELP", "WorkerEngineRefused", "WorkerFailures", "WorkerLogFiles",
+        "WorkerLogReport", "WorkerStartError", "WorkerStopSettings", "WorkerStops",
+        "recycle_seconds", "render_fork_refusals", "render_hook_failures", "stop_timeout",
+        "worker_count",
+    },
     "run_files.torch_checkpoint": None,
     "run_files.atomic_write": {"write_atomically"},
     "run_files.torch_training": {"clip_per_group"},
@@ -57,15 +61,6 @@ _ALLOWED: dict[str, set[str] | None] = {
         "READ_ONLY", "REFUSAL_DEST", "ManifestTable", "Writes", "annotate_run", "dispatch",
         "refused_run_ids", "tag_subcommands",
     },
-    # The worker-log scan, shared with sealed match-outcomes.
-    "price_predictor.domain.worker_failures": {"WorkerFailures"},
-    # The worker status line's run totals, rendered for the round report,
-    # and the refusal of a run whose workers' engine is not whole.
-    "price_predictor.domain.worker_status": {
-        "render_fork_refusals", "render_hook_failures", "ALLOW_DEGRADED_HELP",
-        "WorkerEngineRefused",
-    },
-    "price_predictor.infrastructure.worker_log_scan": {"WorkerLogReport"},
     # The sidecars and their digest, one definition for convert, build-corpus
     # and the collectors, and the conversion a collection reads from its tree
     # and checks against the connector JAR. A records directory holds one

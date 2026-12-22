@@ -5,9 +5,8 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from price_predictor.domain.worker_status import ALLOW_DEGRADED_HELP
-from price_predictor.infrastructure.forge_worker_pool import worker_count as forge_worker_count
-from price_predictor.infrastructure.worker_stops import add_worker_stop_flags
+from forge_runner.worker_pool import ALLOW_DEGRADED_HELP, add_worker_stop_flags
+from forge_runner.worker_pool import worker_count as forge_worker_count
 from sealed.infrastructure.collection_flags import add_collection_flags
 from sealed.infrastructure.forge_workers import WorkerDecks
 

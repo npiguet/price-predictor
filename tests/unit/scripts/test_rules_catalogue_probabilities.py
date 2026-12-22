@@ -103,14 +103,11 @@ def test_a_rule_at_1_filled_by_this_run_s_kept_forks_is_written_at_0_for_the_nex
 ):
     """DR1: 118.12b (fires 0 in the counts) once the workers' status lines report
     100 kept forks."""
-    from price_predictor.domain.worker_status import SlotStatuses, directed_fork_tally_document
-    from tests.unit.worker_status_line import directed_counts, status_line
+    from tests.unit.worker_status_line import directed_counts
 
     _, chosen = _real_chosen()
-    slot = SlotStatuses()
-    slot.add_line(status_line("a", directed={"118.12b": directed_counts(
-        matched=130, drawn=110, budget_blocked=10, taken=100, kept=100)}))
-    tally = directed_fork_tally_document([slot])
+    tally = {"118.12b": directed_counts(
+        matched=130, drawn=110, budget_blocked=10, taken=100, kept=100)}
     assert _real_needs(tmp_path, chosen).probabilities(tally)["118.12b"] == 0.0
 
 

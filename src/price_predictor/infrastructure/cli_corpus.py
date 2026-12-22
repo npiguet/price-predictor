@@ -237,7 +237,7 @@ _UNTOUCHED_EXIT = 2
 
 def _converted(args: argparse.Namespace, convert: Callable[[], int]) -> int:
     """Run ``convert`` and keep, in this invocation's ``run.json`` entry, the
-    conversion it left (``converted_provenance``): the commit of the Forge
+    conversion it left (``forge_runner.conversion_record``): the commit of the Forge
     checkout holding ``--cards-path`` as it stood at the start, the digest of
     the scripts read, the sidecars' digest and the connector's key-code
     digest once it finished whole, ``null`` when it may have changed the

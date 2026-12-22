@@ -10,8 +10,8 @@ import re
 
 import pytest
 
-from price_predictor.domain.worker_failures import classify
-from price_predictor.domain.worker_status import (
+from forge_runner.worker_pool._failure_lines import classify
+from forge_runner.worker_pool._status_line import (
     STATUS_PREFIX,
     EngineCheck,
     SlotStatuses,

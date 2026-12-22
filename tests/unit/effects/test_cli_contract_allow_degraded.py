@@ -9,7 +9,7 @@ from unittest.mock import patch
 import pytest
 
 from effects.infrastructure.cli import build_parser, run_collect_altered_cards, run_collect_coverage
-from price_predictor.domain.worker_status import WorkerEngineRefused
+from forge_runner.worker_pool import WorkerEngineRefused
 from run_files.run_manifest import REFUSAL_DEST
 from tests.unit.conversion_fixtures import STAND_IN_CONVERSION, TREES_CONVERSION
 

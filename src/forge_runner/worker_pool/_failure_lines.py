@@ -8,15 +8,15 @@ from its shards, like a run that played half as many games. Every supervisor
 that gives its workers a log scans it and reports these lines by kind: the
 effects collectors after every round, ``sealed match-outcomes
 --effect-records`` at every status line
-(``price_predictor.infrastructure.worker_log_scan.WorkerLogReport``).
+(``forge_runner.worker_pool._log_report.WorkerLogReport``).
 
 Each kind is recognised by the text the Java side prints, found anywhere in
 a line: a worker's stdout and stderr share one log and interleave mid-line,
 so a failure line can begin after another stream's unfinished text. The
 fragment each pattern is built from is checked against the connector's
-sources by ``tests/unit/domain/test_worker_failures.py``, and the
+sources by ``tests/unit/forge_runner/worker_pool/test_worker_failures.py``, and the
 same tests hold routine worker output to no match. The counts a worker prints
-beside these lines, never failures, are its status line (``worker_status``).
+beside these lines, never failures, are its status line (``_status_line``).
 """
 
 from __future__ import annotations
@@ -88,7 +88,7 @@ class WorkerFailure(StrEnum):
     #: A log generation rotated away before it was scanned; never a line.
     LOG_UNREAD = "log_unread"
     #: A line carrying the status line's prefix whose object does not parse
-    #: (``worker_status.UnreadableStatusLine``): the engine and the counts
+    #: (``_status_line.UnreadableStatusLine``): the engine and the counts
     #: it carried are not read. Counted by the log scan, never by a pattern.
     STATUS_LINE_UNREADABLE = "status_line_unreadable"
 

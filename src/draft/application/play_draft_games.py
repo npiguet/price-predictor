@@ -25,7 +25,7 @@ from draft.domain.pod_table import (
 )
 from draft.infrastructure.draft_game_connector import DraftGameConnector, DraftGameLaunch
 from draft.infrastructure.draft_record_io import read_records
-from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool, PoolOptions
+from forge_runner.worker_pool import ForgeWorkerPool, PoolOptions
 
 DEFAULT_WORKERS = 12
 DEFAULT_BEST_OF = 3

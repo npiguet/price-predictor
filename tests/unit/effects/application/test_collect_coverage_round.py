@@ -142,7 +142,7 @@ class TestARoundEndsInItsReport:
         import logging
 
         from effects.application import collect_coverage
-        from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
+        from forge_runner.worker_pool import ForgeWorkerPool
 
         config = self._one_card_config(tmp_path)
         with patch.object(ForgeWorkerPool, "run", pool_run), \

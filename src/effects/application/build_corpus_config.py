@@ -24,7 +24,7 @@ from effects.domain.stratum_placement import (
     MIN_GAMES_PER_HALF,
     PlacementRule,
 )
-from price_predictor.infrastructure.forge_worker_pool import MAX_WORKERS, worker_count
+from forge_runner.worker_pool import MAX_WORKERS, worker_count
 
 if TYPE_CHECKING:
     from effects.infrastructure.converted_trees import SourceTrees

@@ -33,7 +33,7 @@ def worker_stop_settings(args: argparse.Namespace):
     """The workers' stop settings, or None (exit 2 named by
     :func:`worker_stop_error`) when a stop flag is given without
     ``--effect-records``."""
-    from price_predictor.infrastructure.worker_stops import (
+    from forge_runner.worker_pool import (
         DEFAULT_RECYCLE_SECONDS,
         DEFAULT_STOP_TIMEOUT,
         WorkerStopSettings,
@@ -86,8 +86,7 @@ def _supervise_match_outcomes(
     matches recorded nothing, else 0."""
     from forge_runner import jvm
     from forge_runner.conversion_record import ConversionRefused
-    from price_predictor.domain.worker_status import WorkerEngineRefused
-    from price_predictor.infrastructure import forge_worker_pool
+    from forge_runner.worker_pool import WorkerEngineRefused, WorkerStartError
     from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions
 
     output_path = outcomes_dir(args) / MATCH_OUTCOMES_FILE
@@ -130,7 +129,7 @@ def _supervise_match_outcomes(
         )
         supervisor.steer_directed_forks(directed_fork_needs(args))
         supervisor.run()
-    except (FileNotFoundError, forge_worker_pool.WorkerStartError) as exc:
+    except (FileNotFoundError, WorkerStartError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
     except (ConversionRefused, WorkerEngineRefused) as exc:

@@ -9,9 +9,9 @@ the new one. Rotated twice between scans, the generation read so far is gone
 ``log_unread``, and the ``.1`` there now, never read, is read whole.
 
 The same reading follows each slot's status lines, the counts each worker
-JVM prints and no failure lines (``worker_status.SlotStatuses``), and keeps
+JVM prints and no failure lines (``_status_line.SlotStatuses``), and keeps
 the run's first one, whose engine every later lifetime's is compared with
-(``worker_status.judge_engine``). A line carrying the status prefix that
+(``_status_line.judge_engine``). A line carrying the status prefix that
 does not parse is a failure line of its own kind,
 ``status_line_unreadable``; and a run whose workers named their shards or
 played a match while no lifetime printed a line that parses is refused.
@@ -25,8 +25,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from forge_runner.conversion_record import recorded_collection_version
-from price_predictor.domain.worker_failures import WorkerFailure, WorkerFailures
-from price_predictor.domain.worker_status import (
+from forge_runner.worker_pool._failure_lines import WorkerFailure, WorkerFailures
+from forge_runner.worker_pool._status_line import (
     EngineCheck,
     EngineVerdict,
     SlotStatuses,
@@ -39,7 +39,7 @@ from price_predictor.domain.worker_status import (
 )
 
 if TYPE_CHECKING:
-    from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
+    from forge_runner.worker_pool._log_files import WorkerLogFiles
 
 
 class WorkerLogScan:
@@ -84,7 +84,7 @@ class WorkerLogScan:
     ) -> EngineVerdict:
         """The first lifetime's engine against ``run_version``, and
         every lifetime read so far whose engine differs from it
-        (``worker_status.judge_engine``); ``silent`` when the caller saw
+        (``_status_line.judge_engine``); ``silent`` when the caller saw
         workers that should have printed a status line by now."""
         return judge_engine(
             self._first, self._statuses.values(),
@@ -93,17 +93,17 @@ class WorkerLogScan:
 
     def hook_failures(self) -> dict[str, dict[str, int]]:
         """The hook-failure counts every log read so far reports, summed
-        (``worker_status.hook_failure_document``)."""
+        (``_status_line.hook_failure_document``)."""
         return hook_failure_document(self._statuses.values())
 
     def fork_refusals(self) -> dict[str, int]:
         """The fork refusals every log read so far reports, summed
-        (``worker_status.fork_refusal_document``)."""
+        (``_status_line.fork_refusal_document``)."""
         return fork_refusal_document(self._statuses.values())
 
     def directed_fork_tally(self) -> dict[str, dict[str, int]]:
         """The directed fork tallies every log read so far reports, summed
-        (``worker_status.directed_fork_tally_document``)."""
+        (``_status_line.directed_fork_tally_document``)."""
         return directed_fork_tally_document(self._statuses.values())
 
     def _scan_one(self, path: Path, failures: WorkerFailures) -> None:

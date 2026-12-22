@@ -24,10 +24,23 @@ _INTERFACES: dict[str, set[str]] = {
         "forge_module_jar", "kill_process_tree", "project_root", "resolve_connector_jar",
         "run_forge_worker", "unstage_custom_cards",
     },
+    "worker_pool": {
+        "ALLOW_DEGRADED_HELP", "DEFAULT_RECYCLE_SECONDS", "DEFAULT_STOP_TIMEOUT",
+        "MAX_WORKERS", "RECYCLE_SECONDS_HELP", "RECYCLE_SECONDS_PROPERTY",
+        "STOP_FILE_PROPERTY", "STOP_TIMEOUT_HELP", "ForgeWorkerPool", "PoolOptions",
+        "WorkerEngineRefused", "WorkerFailure", "WorkerFailures", "WorkerLogFiles",
+        "WorkerLogReport", "WorkerStartError", "WorkerStopSettings", "WorkerStops",
+        "add_worker_stop_flags", "graceful_popen_options", "recycle_seconds",
+        "render_fork_refusals", "render_hook_failures", "stop_timeout", "worker_count",
+    },
 }
 
 #: The sibling entries each entry may import.
-_MAY_IMPORT: dict[str, set[str]] = {"conversion_record": {"jvm"}, "jvm": set()}
+_MAY_IMPORT: dict[str, set[str]] = {
+    "conversion_record": {"jvm"},
+    "jvm": set(),
+    "worker_pool": {"conversion_record", "jvm"},
+}
 
 #: ``jvm`` is called as ``jvm.run_forge_worker(...)`` where a test replaces it.
 _WHOLE_MODULES = frozenset({"jvm"})
@@ -43,6 +56,7 @@ _FOLDER = BoundedFolder(
     may_reach_inside={
         "conversion_record": frozenset({"tests/unit/conversion_fixtures.py"}),
         "jvm": frozenset({*_KILL_GUARDS, "tests/unit/forge_on_disk.py"}),
+        "worker_pool": frozenset({"tests/tree_kill_guard.py", "tests/unit/worker_log_lines.py"}),
     },
 )
 

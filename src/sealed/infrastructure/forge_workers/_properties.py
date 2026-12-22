@@ -6,10 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from price_predictor.infrastructure.worker_stops import (
-    RECYCLE_SECONDS_PROPERTY,
-    STOP_FILE_PROPERTY,
-)
+from forge_runner.worker_pool import RECYCLE_SECONDS_PROPERTY, STOP_FILE_PROPERTY
 
 if TYPE_CHECKING:
     from sealed.infrastructure.forge_workers._launch import WorkerDecks, WorkerLaunch

@@ -83,7 +83,7 @@ class Conversion:
     #: The digest of the connector's key code the conversion ran with; empty
     #: for a conversion recorded without one, which is not compared on it.
     connector_digest: str = ""
-    #: The digest of the card scripts converted (``converted_provenance.script_digest``).
+    #: The digest of the card scripts converted (``_trees.script_digest``).
     script_digest: str = ""
     #: The collection version of the connector JAR a collection checked; None
     #: for a tree's own conversion, and for a collecting invocation that

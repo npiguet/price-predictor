@@ -12,7 +12,7 @@ from pathlib import Path
 
 from effects.domain import default_paths
 from effects.infrastructure.converted_trees import SourceTrees
-from price_predictor.infrastructure.forge_worker_pool import MAX_WORKERS, worker_count
+from forge_runner.worker_pool import MAX_WORKERS, worker_count
 
 
 @dataclass(frozen=True, slots=True)

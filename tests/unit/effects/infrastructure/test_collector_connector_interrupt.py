@@ -7,8 +7,7 @@ from unittest.mock import patch
 
 from effects.domain.collection_caps import CollectionCaps
 from effects.infrastructure.collector_connector import CollectorRun, CollectorSupervisor, RoundSpec
-from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
-from price_predictor.infrastructure.worker_stops import WorkerStopSettings
+from forge_runner.worker_pool import ForgeWorkerPool, WorkerStopSettings
 
 _DECKS = [["Plains"]]
 

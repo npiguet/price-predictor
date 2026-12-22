@@ -56,8 +56,7 @@ from effects.domain.records import TurnActionSubkind
 from effects.infrastructure.record_codec import record_from_dict
 from effects.infrastructure.shard_io import ended_games, iter_shard_lines, iter_shards
 from forge_runner.conversion_record import collection_conversion, record_collection
-from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
-from price_predictor.infrastructure.worker_stops import STOPPED_LINE, WorkerStopSettings
+from forge_runner.worker_pool import ForgeWorkerPool, WorkerStopSettings
 from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions
 from sealed.infrastructure.collection_flags import collection_caps
 from sealed.infrastructure.command_line import build_parser
@@ -65,6 +64,7 @@ from tests.integration.conftest import assert_no_lost_output, require_jar
 from tests.unit.effects.builders import FIXTURE_KEYWORD_DEFINITIONS
 from tests.unit.effects.file_builders import write_vocabulary
 from tests.unit.run_manifests import run_as_command
+from tests.unit.worker_log_lines import STOPPED_LINE
 
 pytestmark = pytest.mark.integration
 

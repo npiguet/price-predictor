@@ -13,8 +13,8 @@ import subprocess
 import threading
 import time
 
-from price_predictor.infrastructure.worker_log_mark import LogMark
-from price_predictor.infrastructure.worker_stops import WorkerStops
+from forge_runner.worker_pool._log_mark import LogMark
+from forge_runner.worker_pool._stops import WorkerStops
 
 
 @dataclasses.dataclass(eq=False)

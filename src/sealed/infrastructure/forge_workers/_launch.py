@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import IO
 
 from forge_runner import jvm
-from price_predictor.infrastructure.worker_stops import graceful_popen_options
+from forge_runner.worker_pool import graceful_popen_options
 from sealed.domain.collection_settings import CollectionCaps
 from sealed.infrastructure.forge_workers._properties import system_properties
 

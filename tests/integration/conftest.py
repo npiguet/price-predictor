@@ -42,7 +42,7 @@ def pytest_runtest_protocol(item):
         return (yield)
 
 
-#: The worker-failure kinds (``price_predictor.domain.worker_failures``) whose
+#: The worker-failure kinds (``forge_runner.worker_pool``) whose
 #: line means a match, a game or a worker's output (its counts, for a status
 #: line that does not parse) was lost: a run the stop protocol ended cleanly
 #: has none. The others (a fork discarded, a fidelity

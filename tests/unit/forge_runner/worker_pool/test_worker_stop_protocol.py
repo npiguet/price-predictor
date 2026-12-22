@@ -27,23 +27,19 @@ from pathlib import Path
 
 import pytest
 
-from price_predictor.infrastructure import worker_stops
-from price_predictor.infrastructure.forge_worker_pool import (
-    ForgeWorkerPool,
-    PoolOptions,
-    WorkerStartError,
-)
-from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
-from price_predictor.infrastructure.worker_log_mark import stop_line_of
-from price_predictor.infrastructure.worker_stops import (
+from forge_runner.worker_pool import _stops as worker_stops
+from forge_runner.worker_pool._log_files import WorkerLogFiles
+from forge_runner.worker_pool._log_mark import stop_line_of
+from forge_runner.worker_pool._pool import ForgeWorkerPool, PoolOptions, WorkerStartError
+from forge_runner.worker_pool._stops import (
     RECYCLE_SECONDS_PROPERTY,
     STARTUP_LINE,
     STOP_FILE_PROPERTY,
     WorkerStopSettings,
 )
 from tests.unit.forge_runner.real_processes import end_tree, wait_for_file
+from tests.unit.forge_runner.worker_pool import stand_in_worker as stand_in
 from tests.unit.forge_sources import connector_source
-from tests.unit.infrastructure import stand_in_worker as stand_in
 
 STAND_IN = Path(stand_in.__file__)
 

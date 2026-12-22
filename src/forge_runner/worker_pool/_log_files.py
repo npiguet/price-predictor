@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import IO
 
-from price_predictor.infrastructure.worker_stops import GracefulStop, WorkerStopSettings
+from forge_runner.worker_pool._stops import GracefulStop, WorkerStopSettings
 
 
 class WorkerLogFiles:

@@ -9,7 +9,7 @@ import json
 
 import pytest
 
-from price_predictor.domain.worker_status import WorkerEngineRefused
+from forge_runner.worker_pool import WorkerEngineRefused
 from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions
 from tests.unit.fake_process import FakeProcess
 from tests.unit.run_manifests import run_as_command

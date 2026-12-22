@@ -8,7 +8,7 @@ import functools
 
 import pytest
 
-from price_predictor.domain.worker_failures import (
+from forge_runner.worker_pool._failure_lines import (
     FAILURE_PATTERNS,
     WorkerFailure,
     WorkerFailures,
@@ -207,7 +207,7 @@ def test_the_stop_protocol_s_lines_are_no_failure():
     """A worker that stopped at a game end, or that says at its start how it
     will stop, reports nothing wrong. Spelled from the stand-in's literals,
     which are pinned to the Java sources."""
-    from tests.unit.infrastructure import stand_in_worker as java
+    from tests.unit.forge_runner.worker_pool import stand_in_worker as java
 
     stopped = (f"{java.STOPPED} ({java.REASON_STOP_FILE}C:/logs/run.0.stop); 4 "
                f"{java.PROGRESS_NOUN}{java.IN_THIS_JVM}5{java.GAMES_TAIL}")

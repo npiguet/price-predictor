@@ -17,7 +17,7 @@ from contextlib import contextmanager
 
 from forge_runner import jvm
 from forge_runner.jvm import _processes
-from price_predictor.infrastructure import forge_worker_pool
+from forge_runner.worker_pool import _pool
 
 #: The real tree kill, taken before :func:`install` replaces it.
 REAL_KILL_TREE = _processes._kill_tree
@@ -26,7 +26,7 @@ REAL_KILL_TREE = _processes._kill_tree
 #: that shows it included. Loading
 #: them here, with the real kill still in place, lets a test that puts it back
 #: at the names that held it (``real_process_kill``) reach theirs too.
-BOUND_AT_LOAD = (jvm, forge_worker_pool)
+BOUND_AT_LOAD = (jvm, _pool)
 
 #: The real class, whatever a test puts at ``subprocess.Popen``.
 _POPEN = subprocess.Popen

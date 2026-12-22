@@ -15,7 +15,7 @@ import pytest
 
 from effects.domain.collection_caps import CollectionCaps
 from effects.infrastructure.collector_connector import CollectorRun, CollectorSupervisor, RoundSpec
-from price_predictor.infrastructure.worker_stops import WorkerStopSettings
+from forge_runner.worker_pool import WorkerStopSettings
 from tests.unit.worker_status_line import status_line
 
 #: The one deck every round here plays: a decks-only round refuses none.
@@ -230,7 +230,7 @@ class TestTheRoundShutsTheRealPoolDown:
     """
 
     def _played_round(self, tmp_path) -> CollectorSupervisor:
-        from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
+        from forge_runner.worker_pool import ForgeWorkerPool
 
         supervisor = _supervisor(tmp_path)
         with patch.object(ForgeWorkerPool, "run", autospec=True):
@@ -239,7 +239,7 @@ class TestTheRoundShutsTheRealPoolDown:
         return supervisor
 
     def test_stop_asks_the_real_pool_to_stop(self, tmp_path):
-        from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
+        from forge_runner.worker_pool import ForgeWorkerPool
 
         supervisor = self._played_round(tmp_path)
 
@@ -255,7 +255,7 @@ class TestTheRoundShutsTheRealPoolDown:
 
     def test_a_second_round_can_follow_a_stopped_one(self, tmp_path):
         """The coverage loop plays round after round through one supervisor."""
-        from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
+        from forge_runner.worker_pool import ForgeWorkerPool
 
         supervisor = self._played_round(tmp_path)
         supervisor.stop()
@@ -274,7 +274,7 @@ class TestTheRoundReportsItsWorkerLogs:
     nothing read them, so a run losing its matches reported success."""
 
     def _round_logging(self, tmp_path, lines_by_slot, *, workers=2, survivors=()):
-        from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
+        from forge_runner.worker_pool import ForgeWorkerPool
 
         supervisor = _supervisor(tmp_path, workers=workers)
 
@@ -306,7 +306,7 @@ class TestTheRoundReportsItsWorkerLogs:
     def test_a_later_round_reports_only_its_own_lines(self, tmp_path, caplog):
         import logging
 
-        from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
+        from forge_runner.worker_pool import ForgeWorkerPool
 
         supervisor = self._round_logging(tmp_path, {0: ["Error generating match: a"]})
         with patch.object(ForgeWorkerPool, "run", autospec=True), caplog.at_level(logging.INFO):
@@ -417,7 +417,7 @@ class TestTheWorkersStopAtAGameEnd:
         supervisor.stop()
 
     def test_the_round_s_pool_runs_the_protocol_on_the_same_files(self, tmp_path):
-        from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
+        from forge_runner.worker_pool import ForgeWorkerPool
 
         supervisor = _supervisor(tmp_path, run_id="r1")
         pools = []
@@ -434,7 +434,7 @@ class TestTheWorkersStopAtAGameEnd:
     def test_cut_games_are_reported_by_round_and_kept_in_the_manifest(self, tmp_path, caplog):
         import json
 
-        from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
+        from forge_runner.worker_pool import ForgeWorkerPool
         from tests.unit.run_manifests import run_as_command
 
         def body():
@@ -464,8 +464,8 @@ class TestTheWorkersStopAtAGameEnd:
         import subprocess
         import sys
 
-        from price_predictor.infrastructure.worker_log_mark import stop_line_of
-        from tests.unit.infrastructure import stand_in_worker
+        from tests.unit.forge_runner.worker_pool import stand_in_worker
+        from tests.unit.worker_log_lines import stop_line_of
 
         supervisor = _supervisor(tmp_path, workers=2, stop=WorkerStopSettings(
             timeout=20, recycle_seconds=3600))
@@ -533,7 +533,7 @@ class TestInterruptIsVisibleToTheCaller:
     """
 
     def _round(self, tmp_path, *, interrupted: bool) -> CollectorSupervisor:
-        from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
+        from forge_runner.worker_pool import ForgeWorkerPool
 
         supervisor = _supervisor(tmp_path)
 
@@ -572,7 +572,7 @@ class TestACtrlCDuringARoundIsNotLost:
     ):
         import signal
 
-        from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
+        from forge_runner.worker_pool import ForgeWorkerPool
 
         supervisor = _supervisor(tmp_path)
         saved = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)}

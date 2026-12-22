@@ -513,7 +513,7 @@ class TestWorkersMustBeAbleToStart:
 
     @COLLECTORS
     def test_a_pool_that_cannot_start_exits_1(self, command, module, runner, caplog):
-        from price_predictor.infrastructure.forge_worker_pool import WorkerStartError
+        from forge_runner.worker_pool import WorkerStartError
 
         with patch(module, side_effect=WorkerStartError("every slot failed")):
             assert runner(parse(command, "--exclude-cards", "h.txt")) == 1
@@ -773,7 +773,7 @@ class TestTheWorkerStopFlags:
 
     @COLLECTORS
     def test_the_values_reach_the_supervisor_s_settings(self, command, module, runner):
-        from price_predictor.infrastructure.worker_stops import WorkerStopSettings
+        from forge_runner.worker_pool import WorkerStopSettings
 
         with patch(module, return_value=0) as collect:
             assert runner(parse(

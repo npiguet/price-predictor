@@ -522,7 +522,7 @@ class TestMatchOutcomesWorkerPrerequisites:
         assert "Java not found" in capsys.readouterr().err
 
     def test_a_pool_that_cannot_start_ends_the_run_with_an_error(self, capsys):
-        from price_predictor.infrastructure.forge_worker_pool import WorkerStartError
+        from forge_runner.worker_pool import WorkerStartError
 
         with patch(SUPERVISOR) as mock_sup:
             mock_sup.return_value.run.side_effect = WorkerStartError("every slot failed")

@@ -12,9 +12,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 from forge_runner.jvm import bind_to_this_process, kill_process_tree
-from price_predictor.infrastructure.worker_log_mark import LogMark, past_forge_start, stop_line_of
-from price_predictor.infrastructure.worker_pool_books import PoolWorker, WorkerBooks
-from price_predictor.infrastructure.worker_stops import GracefulStop, WorkerStops
+from forge_runner.worker_pool._books import PoolWorker, WorkerBooks
+from forge_runner.worker_pool._log_mark import LogMark, past_forge_start, stop_line_of
+from forge_runner.worker_pool._stops import GracefulStop, WorkerStops
 
 #: The most workers a pool may run: the machine runs at most twelve CPU-busy
 #: processes, and a Forge worker is one.

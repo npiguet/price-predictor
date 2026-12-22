@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 from typing import IO
 
-from price_predictor.infrastructure.worker_stops import STARTUP_LINE, STOPPED_LINE
+from forge_runner.worker_pool._stops import STARTUP_LINE, STOPPED_LINE
 
 #: The most a startup scan reads at once: Forge prints a line per custom card
 #: before its startup line, megabytes with a staged altered-card tree, so the scan

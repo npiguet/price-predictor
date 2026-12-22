@@ -6,9 +6,8 @@ from __future__ import annotations
 
 import pytest
 
-from price_predictor.domain.worker_status import SlotStatuses, directed_fork_tally_document
 from sealed.domain.collection_settings import DirectedForkNeeds, DirectedRuleNeed
-from tests.unit.worker_status_line import directed_counts, status_line
+from tests.unit.worker_status_line import directed_counts
 
 #: 118.12b and 704.5f as `rules_catalogue.py directed-rules --probabilities-output`
 #: writes them from `rules/directed-fork-counts.json` (fires 0 records, its one
@@ -20,12 +19,11 @@ NEEDS = DirectedForkNeeds(count_per_polarity=100, rules={
 
 
 def _tally(kept: dict[str, int]) -> dict[str, dict[str, int]]:
-    """The supervisor's summed tally after one worker's status line reported ``kept``."""
-    slot = SlotStatuses()
-    slot.add_line(status_line("a", directed={
+    """The run's summed tally once its workers kept ``kept``."""
+    return {
         rule: directed_counts(matched=n + 5, drawn=n, taken=n, kept=n)
-        for rule, n in kept.items()}))
-    return directed_fork_tally_document([slot])
+        for rule, n in kept.items()
+    }
 
 
 def test_the_starting_probabilities_follow_the_file_s_records():

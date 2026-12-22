@@ -45,11 +45,11 @@ from effects.infrastructure.deck_file import write_deck_file
 from effects.infrastructure.record_codec import record_from_dict
 from effects.infrastructure.shard_io import ended_games, iter_shard_lines, iter_shards
 from forge_runner.jvm import kill_process_tree, resolve_connector_jar
-from price_predictor.infrastructure.worker_stops import STOPPED_LINE
 from sealed.infrastructure.forge_workers import (
     WorkerDecks,
     WorkerLaunch,
 )
+from tests.unit.worker_log_lines import STOPPED_LINE
 
 pytestmark = pytest.mark.integration
 

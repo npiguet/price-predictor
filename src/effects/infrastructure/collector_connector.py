@@ -16,16 +16,18 @@ from pathlib import Path
 
 from effects.domain.collection_caps import CollectionCaps
 from effects.infrastructure.deck_file import write_deck_file
-from price_predictor.domain.worker_failures import WorkerFailures
-from price_predictor.domain.worker_status import (
+from forge_runner.worker_pool import (
+    ForgeWorkerPool,
+    PoolOptions,
     WorkerEngineRefused,
+    WorkerFailures,
+    WorkerLogFiles,
+    WorkerLogReport,
+    WorkerStops,
+    WorkerStopSettings,
     render_fork_refusals,
     render_hook_failures,
 )
-from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool, PoolOptions
-from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
-from price_predictor.infrastructure.worker_log_scan import WorkerLogReport
-from price_predictor.infrastructure.worker_stops import WorkerStops, WorkerStopSettings
 from run_files.run_manifest import annotate_run
 from sealed.infrastructure.forge_workers import (
     WorkerDecks,
@@ -88,7 +90,7 @@ class CollectorSupervisor:
     status lines: an engine not ``patched`` with every hook stops the round
     by that same protocol and ``play_round`` raises
     :class:`WorkerEngineRefused`, unless ``allow_degraded``; an engine that
-    changes under the run always does (``worker_status.EngineVerdict``).
+    changes under the run always does.
     """
 
     def __init__(self, run: CollectorRun) -> None:

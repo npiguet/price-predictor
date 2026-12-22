@@ -391,13 +391,13 @@ class TestTheWorkerStopFlags:
     stop at its game's end; the flags bound the wait and set the recycle."""
 
     def test_unset_they_take_the_defaults(self, monkeypatch):
-        from price_predictor.infrastructure.worker_stops import WorkerStopSettings
+        from forge_runner.worker_pool import WorkerStopSettings
 
         assert self._settings(monkeypatch, "--effect-records", "records") == (
             WorkerStopSettings(timeout=600, recycle_seconds=600))
 
     def test_the_values_reach_the_supervisor(self, monkeypatch):
-        from price_predictor.infrastructure.worker_stops import WorkerStopSettings
+        from forge_runner.worker_pool import WorkerStopSettings
 
         assert self._settings(
             monkeypatch, "--effect-records", "records", "--stop-timeout", "45",
@@ -529,7 +529,7 @@ class TestTheEngineRefusal:
         from unittest.mock import MagicMock
 
         from forge_runner import jvm
-        from price_predictor.domain.worker_status import WorkerEngineRefused
+        from forge_runner.worker_pool import WorkerEngineRefused
         from run_files.run_manifest import REFUSAL_DEST
 
         supervisor = MagicMock()

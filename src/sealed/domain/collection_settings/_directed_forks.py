@@ -5,7 +5,7 @@ A rule's registered scenario variants all have one polarity (``fires`` or
 ``does_not_fire``), so each fork it keeps adds a game to that polarity. The
 supervisor starts from the records the polarity has in the counts
 ``--directed-fork-probabilities`` names, adds the forks the workers' status
-lines report kept (``price_predictor.domain.worker_status``) and
+lines report kept (``forge_runner.worker_pool``) and
 recomputes the rule's probability with the formula ``collect-altered-cards`` uses.
 """
 

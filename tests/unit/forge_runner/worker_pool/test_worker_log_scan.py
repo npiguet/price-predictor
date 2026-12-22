@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from price_predictor.infrastructure.worker_log_scan import WorkerLogScan
+from forge_runner.worker_pool._log_report import WorkerLogScan
 from tests.unit.worker_status_line import directed_counts, hooks_document, status_line
 
 
@@ -119,8 +119,8 @@ def test_a_status_line_still_being_written_is_read_whole_next_time(tmp_path):
 
 def test_the_totals_reach_the_manifest_fields(tmp_path):
     """Each lifetime's latest line, summed over lifetimes and slots, no failure line."""
-    from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
-    from price_predictor.infrastructure.worker_log_scan import WorkerLogReport
+    from forge_runner.worker_pool._log_files import WorkerLogFiles
+    from forge_runner.worker_pool._log_report import WorkerLogReport
 
     def directed(n: int) -> dict:
         return {"704.5f": directed_counts(matched=n, drawn=1, taken=1, kept=1)}
@@ -175,8 +175,8 @@ _BEFORE_THE_STATUS_LINE = (
 
 
 def _report(tmp_path, text: str = "", **options):
-    from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
-    from price_predictor.infrastructure.worker_log_scan import WorkerLogReport
+    from forge_runner.worker_pool._log_files import WorkerLogFiles
+    from forge_runner.worker_pool._log_report import WorkerLogReport
 
     logs = WorkerLogFiles(tmp_path, "run")
     if text:
@@ -236,7 +236,7 @@ def test_nothing_named_and_nothing_played_is_no_verdict_yet(tmp_path):
 
 
 def test_a_malformed_status_line_is_a_failure_line_of_its_own_kind(tmp_path):
-    from price_predictor.domain.worker_status import STATUS_PREFIX
+    from forge_runner.worker_pool._status_line import STATUS_PREFIX
 
     malformed = STATUS_PREFIX + '{"lifetime":"a","hooks":{"mode":"patched"}}'
     _, report = _report(tmp_path, malformed + "\n" + status_line("b") + "\n")

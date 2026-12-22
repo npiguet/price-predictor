@@ -33,8 +33,7 @@ from effects.infrastructure.cli_common import (
     exits_with,
     holdout_rule,
 )
-from price_predictor.domain.worker_status import WorkerEngineRefused
-from price_predictor.infrastructure.forge_worker_pool import WorkerStartError
+from forge_runner.worker_pool import WorkerEngineRefused, WorkerStartError
 from sealed.infrastructure.collection_flags import add_collection_flags, collection_caps
 
 

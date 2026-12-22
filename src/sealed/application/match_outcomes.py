@@ -14,16 +14,17 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from price_predictor.domain.worker_failures import WorkerFailure
-from price_predictor.domain.worker_status import (
+from forge_runner.worker_pool import (
+    ForgeWorkerPool,
+    PoolOptions,
     WorkerEngineRefused,
+    WorkerFailure,
+    WorkerLogFiles,
+    WorkerLogReport,
+    WorkerStopSettings,
     render_fork_refusals,
     render_hook_failures,
 )
-from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool, PoolOptions
-from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
-from price_predictor.infrastructure.worker_log_scan import WorkerLogReport
-from price_predictor.infrastructure.worker_stops import WorkerStopSettings
 from run_files.append_only import has_shard_record
 from run_files.run_manifest import annotate_run
 from sealed.domain.collection_settings import CollectionCaps, DirectedForkNeeds
@@ -74,7 +75,7 @@ class MatchOutcomeSupervisor:
     their status lines: one not ``patched`` with every hook ends the run by
     the stop protocol and :meth:`run` raises :class:`WorkerEngineRefused`,
     unless ``allow_degraded``; an engine that changes under the run always
-    does (``worker_status.EngineVerdict``). Without, the workers keep no log
+    does. Without, the workers keep no log
     and nothing is judged.
 
     Those mechanics live in :class:`ForgeWorkerPool` and are shared with
@@ -181,7 +182,7 @@ class MatchOutcomeSupervisor:
     def worker_failures(self):
         """Every failure line the run's workers logged, by kind (none
         without ``--effect-records``)."""
-        from price_predictor.domain.worker_failures import WorkerFailures
+        from forge_runner.worker_pool import WorkerFailures
 
         return self._log_report.totals if self._log_report is not None else WorkerFailures()
 
@@ -348,7 +349,7 @@ class MatchOutcomeSupervisor:
         different: it is the one case where a worker can trip one of this
         branch's five latched effect-record failure reporters, so it gets a
         real, size-capped destination instead (F4; see
-        ``price_predictor.infrastructure.worker_log_files.WorkerLogFiles``).
+        ``forge_runner.worker_pool.WorkerLogFiles``).
         """
         log_file = (
             self._worker_logs.get(worker_id) if self._worker_logs is not None

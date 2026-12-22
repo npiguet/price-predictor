@@ -19,9 +19,7 @@ import pytest
 
 from effects.domain.collection_caps import CollectionCaps
 from effects.infrastructure.collector_connector import CollectorRun, CollectorSupervisor, RoundSpec
-from price_predictor.domain.worker_status import WorkerEngineRefused
-from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
-from price_predictor.infrastructure.worker_stops import WorkerStopSettings
+from forge_runner.worker_pool import ForgeWorkerPool, WorkerEngineRefused, WorkerStopSettings
 from tests.unit.run_manifests import run_as_command
 from tests.unit.worker_status_line import (
     FORGE_COMMIT,

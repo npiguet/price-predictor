@@ -7,7 +7,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from price_predictor.infrastructure.forge_worker_pool import worker_count
+from forge_runner.worker_pool import worker_count
 
 
 def _build_play_draft_games_parser(subparsers) -> None:
@@ -198,7 +198,7 @@ def _play_config(args: argparse.Namespace, drafts_path: Path, run_ids: tuple[str
 def _execute_play_draft_games(config) -> int:
     """Run the use case; map its outcome to an exit code."""
     from draft.application.play_draft_games import PlayDraftGamesUseCase
-    from price_predictor.infrastructure.forge_worker_pool import WorkerStartError
+    from forge_runner.worker_pool import WorkerStartError
 
     try:
         summary = PlayDraftGamesUseCase().execute(config)
