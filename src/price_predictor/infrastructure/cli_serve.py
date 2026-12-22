@@ -110,7 +110,7 @@ def _load_optional_tokenizer(vocab_path: Path) -> Any | None:
         )
         return None
     try:
-        from price_predictor.infrastructure.tokenizer_store import load_tokenizer
+        from cards.infrastructure.vocabulary_file import load_tokenizer
         tokenizer = load_tokenizer(vocab_path)
     except Exception as e:
         logger.warning("Failed to load tokenizer: %s", e)

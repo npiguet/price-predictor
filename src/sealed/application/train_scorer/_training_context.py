@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import torch
 from torch.utils.data import DataLoader
 
-from price_predictor.domain.tokenizer import MtgTokenizer
+from cards.domain.tokenizer import MtgTokenizer
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import RunCheckpoints

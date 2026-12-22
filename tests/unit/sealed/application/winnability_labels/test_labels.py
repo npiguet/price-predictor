@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.mana_cost import WUBRG
 from sealed.application.winnability_labels._counters import CardCounters
 from sealed.application.winnability_labels._labels import WinnabilityLabels, winnability_labels
 from sealed.application.winnability_labels._snapshot import write_snapshot

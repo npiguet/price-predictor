@@ -59,7 +59,6 @@ from _lib.markdown import banner
 from _lib.rates import Rate
 from _lib.stats import mean_se
 from draft_corpus_common import (
-    WUBRG,
     ColourResolver,
     Corpus,
     Decision,
@@ -73,6 +72,8 @@ from draft_corpus_common import (
     seat_decisions,
     top_two_colours,
 )
+
+from cards.domain.mana_cost import WUBRG
 
 WINDOWS = (("1-5", 1, 5), ("6-10", 6, 10), ("11-15", 11, 15))
 LEAN_COLOURS = frozenset("GBW")

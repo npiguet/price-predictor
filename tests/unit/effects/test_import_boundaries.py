@@ -26,10 +26,9 @@ _SRC = Path(__file__).resolve().parents[3] / "src"
 # restricts the import to those names, which is how FR-002 words the two rows
 # that name a single symbol.
 _ALLOWED: dict[str, set[str] | None] = {
-    "price_predictor.domain.tokenizer": None,
-    "price_predictor.domain.keyword_tokens": {"keyword_token_form", "multi_word_keywords"},
-    "price_predictor.infrastructure.tokenizer_store": None,
-    "price_predictor.application.build_vocabulary": None,
+    "cards.domain.tokenizer": None,
+    "cards.infrastructure.vocabulary_file": None,
+    "cards.application.build_vocabulary": None,
     # The Forge JVM helpers and the worker pool, one module per concern.
     "price_predictor.infrastructure.forge_classpath": None,
     "price_predictor.infrastructure.custom_card_staging": None,
@@ -43,11 +42,11 @@ _ALLOWED: dict[str, set[str] | None] = {
     "run_files.atomic_write": {"write_atomically"},
     "run_files.torch_training": {"clip_per_group"},
     "run_files.append_only": None,
-    "price_predictor.infrastructure.card_filenames": {"sanitize_card_name"},
+    "cards.infrastructure.card_filenames": {"sanitize_card_name"},
     # Feature 024: the value head's cost targets parse a line's `Cost$` with
     # the existing mana-cost parser rather than a second one (research.md §
     # Adjacent prior art, FR-058a).
-    "price_predictor.domain.value_objects": {"ManaCost"},
+    "cards.domain.mana_cost": {"ManaCost"},
     # One reading of a dataclass field's default, shared with the price and
     # sealed CLIs rather than spelled again per package.
     "run_files.dataclass_defaults": {"field_default"},
@@ -104,7 +103,7 @@ _ALLOWED: dict[str, set[str] | None] = {
 }
 
 #: The packages ``effects`` may import (``tests/unit/test_package_order.py``).
-_LOWER_PACKAGES = ("run_files", "price_predictor", "sealed")
+_LOWER_PACKAGES = ("run_files", "cards", "price_predictor", "sealed")
 
 
 def _python_files(package: str) -> list[Path]:

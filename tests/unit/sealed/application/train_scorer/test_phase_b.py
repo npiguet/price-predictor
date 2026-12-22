@@ -124,7 +124,7 @@ class TestPhaseBTraining:
 
         encoder._encode_and_pool = counting_forward  # type: ignore[method-assign]
 
-        from price_predictor.infrastructure.tokenizer_store import load_tokenizer
+        from cards.infrastructure.vocabulary_file import load_tokenizer
         tokenizer = load_tokenizer(phase_b_setup["vocab_path"])
 
         from sealed.infrastructure.card_files import ConvertedCards

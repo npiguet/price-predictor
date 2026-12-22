@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from cards.domain.printing_data import PrintingData
+from cards.domain.tokenizer import MtgTokenizer
 from price_predictor.application.transformer_inference import (
     PriceTransformerPredictor,
     shifted_log_to_eur,
 )
-from price_predictor.domain.entities import PriceEstimate
-from price_predictor.domain.tokenizer import MtgTokenizer
-from price_predictor.domain.value_objects import PrintingData
+from price_predictor.domain.price_model import PriceEstimate
 from price_predictor.infrastructure.transformer_store import load_model
 
 

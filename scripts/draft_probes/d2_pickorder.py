@@ -67,7 +67,7 @@ from _lib.jsonio import write_json
 from _lib.markdown import banner, print_table
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols, spearman
-from draft_corpus_common import WUBRG, ColourResolver
+from draft_corpus_common import ColourResolver
 from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
     COMPARED,
@@ -84,6 +84,7 @@ from draft_probes.probe_lib import (
     static_agreement,
 )
 
+from cards.domain.mana_cost import WUBRG
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.infrastructure.card_files import ConvertedCards
 

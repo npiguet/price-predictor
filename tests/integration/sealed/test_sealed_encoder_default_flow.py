@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 import torch
 
-from price_predictor.infrastructure.tokenizer_store import save_vocabulary
+from cards.infrastructure.vocabulary_file import save_vocabulary
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.card_encoder import SealedEncoderConfig, SealedEncoderModel
 from sealed.infrastructure.checkpoints import save_sealed_encoder

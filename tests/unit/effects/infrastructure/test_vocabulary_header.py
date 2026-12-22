@@ -11,11 +11,11 @@ import json
 
 import pytest
 
+from cards.infrastructure.vocabulary_file import load_vocabulary
 from effects.application.build_vocab import BuildVocabConfig, run
 from effects.domain.ability_tokenizer import Surface
 from effects.domain.tokenizer_files import TokenizerFiles
 from effects.infrastructure.tokenizer_loading import load_tokenizer
-from price_predictor.infrastructure.tokenizer_store import load_vocabulary
 
 
 @pytest.fixture

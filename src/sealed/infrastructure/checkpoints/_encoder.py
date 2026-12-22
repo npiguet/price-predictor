@@ -170,7 +170,7 @@ def build_card_encoder(encoder_config: dict[str, Any], encoder_state: dict[str, 
     if _is_sealed(encoder_config):
         encoder = SealedEncoderModel(SealedEncoderConfig(**encoder_config))
     else:
-        from price_predictor.domain.entities import TransformerConfig
+        from price_predictor.domain.price_model import TransformerConfig
         from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 
         encoder = CardPriceTransformerModel(TransformerConfig(**encoder_config))

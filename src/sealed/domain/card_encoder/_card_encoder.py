@@ -7,8 +7,8 @@ from typing import Protocol
 import numpy as np
 import torch
 
-from price_predictor.domain.card_text import ConvertedCardText
-from price_predictor.domain.tokenizer import MtgTokenizer
+from cards.domain.converted_card import ConvertedCardText
+from cards.domain.tokenizer import MtgTokenizer
 from sealed.domain.card_encoder._deterministic_features import parse_deterministic_features
 
 

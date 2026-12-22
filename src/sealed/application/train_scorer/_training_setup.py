@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from price_predictor.domain.tokenizer import MtgTokenizer
+from cards.domain.tokenizer import MtgTokenizer
 from sealed.application.train_scorer._dataset import (
     _load_dataset,
     _make_loaders,

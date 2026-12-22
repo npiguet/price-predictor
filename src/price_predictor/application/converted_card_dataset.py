@@ -20,12 +20,12 @@ import logging
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from cards.domain.converted_card import Card
+from cards.domain.printing_data import PrintingData
+from cards.domain.tokenizer import extract_card_name
+from cards.infrastructure.converted_card_files import parse_converted_cards
 from price_predictor.application.training_sample import TrainingSample
 from price_predictor.domain.card_name_resolver import CardNameResolver
-from price_predictor.domain.entities import Card
-from price_predictor.domain.tokenizer import extract_card_name
-from price_predictor.domain.value_objects import PrintingData
-from price_predictor.infrastructure.converted_card_parser import parse_converted_cards
 
 logger = logging.getLogger(__name__)
 

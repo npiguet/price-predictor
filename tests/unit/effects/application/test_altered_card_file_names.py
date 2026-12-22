@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import pytest
 
+from cards.infrastructure.card_filenames import sanitize_card_name
 from effects.application.collect_altered_cards import write_altered_card
 from effects.domain.altered_card_scripts import altered_card_digest, altered_card_name
-from price_predictor.infrastructure.card_filenames import sanitize_card_name
 
 #: (altered-card name, expected file stem): literal, and the same in Java.
 ALTERED_CARD_FILE_STEMS = [

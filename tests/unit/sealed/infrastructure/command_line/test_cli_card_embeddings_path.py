@@ -183,7 +183,7 @@ def _encode_one_card(tmp_path, monkeypatch, *extra) -> list[str]:
     (cards / "a" / "card_a.txt").write_text("type: creature", encoding="utf-8")
 
     monkeypatch.setattr("sealed.infrastructure.checkpoints.load_card_encoder", _stub_encoder)
-    monkeypatch.setattr("price_predictor.infrastructure.tokenizer_store.load_tokenizer",
+    monkeypatch.setattr("cards.infrastructure.vocabulary_file.load_tokenizer",
                         lambda _path: object())
     monkeypatch.setattr(
         "sealed.domain.card_encoder.CardEncoder",

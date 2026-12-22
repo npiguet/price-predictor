@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from price_predictor.infrastructure.tokenizer_store import save_vocabulary
+from cards.infrastructure.vocabulary_file import save_vocabulary
 from sealed.application.train_encoder import TrainEncoderConfig, train_encoder
 from sealed.domain.card_encoder import SealedEncoderModel
 from sealed.infrastructure.checkpoints import load_card_encoder

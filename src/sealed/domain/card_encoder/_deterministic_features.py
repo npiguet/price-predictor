@@ -9,15 +9,15 @@ from __future__ import annotations
 
 import numpy as np
 
-from price_predictor.domain.card_text import ConvertedCardText
-from price_predictor.domain.entities import Card
-from price_predictor.domain.power_toughness import parse_combat_stat
-from price_predictor.domain.value_objects import WUBRG, ManaCost
-from price_predictor.infrastructure.converted_card_parser import (
+from cards.domain.converted_card import (
     MANA_BRACE_RE,
+    Card,
+    ConvertedCardText,
+    parse_combat_stat,
     parse_converted_text,
     parse_mana_production,
 )
+from cards.domain.mana_cost import WUBRG, ManaCost
 from sealed.domain.card_embedding_layout import (
     COLOR_FLAGS,
     COLOR_PIPS,

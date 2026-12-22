@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
+from cards.infrastructure.card_filenames import sanitize_card_name
 from effects.application.collection_rounds import (
     RoundDecks,
     RoundPlan,
@@ -73,7 +74,6 @@ from effects.domain.rule_outcomes import (
 from effects.domain.split import HeldOutCards
 from effects.infrastructure.altered_card_staging import claim_staging, unstage_altered_cards
 from effects.infrastructure.one_shot_workers import write_altered_card_sidecars
-from price_predictor.infrastructure.card_filenames import sanitize_card_name
 from run_files.flag_types import non_negative_int, positive_int
 
 if TYPE_CHECKING:

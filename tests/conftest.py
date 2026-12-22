@@ -7,8 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from price_predictor.domain.entities import Card
-from price_predictor.domain.value_objects import ManaCost, PrintingData
+from cards.domain.converted_card import Card
+from cards.domain.mana_cost import ManaCost
+from cards.domain.printing_data import PrintingData
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 FORGE_CARDS_DIR = FIXTURES_DIR / "forge_cards"

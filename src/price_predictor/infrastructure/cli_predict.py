@@ -95,9 +95,8 @@ def _read_card_text(args: argparse.Namespace) -> str | None:
 
 def run_predict_sklearn(args: argparse.Namespace) -> int:
     """Predict with the sklearn model using converted card text."""
+    from cards.domain.converted_card import ConvertedCardText, parse_converted_text
     from price_predictor.application.predict import PredictPriceUseCase
-    from price_predictor.domain.card_text import ConvertedCardText
-    from price_predictor.infrastructure.converted_card_parser import parse_converted_text
     from price_predictor.infrastructure.model_store import ModelNotFoundError
 
     card_text = _read_card_text(args)
@@ -133,15 +132,15 @@ def run_predict_sklearn(args: argparse.Namespace) -> int:
 
 def run_predict_transformer(args: argparse.Namespace) -> int:
     """Predict with the transformer model using raw card text."""
+    from cards.domain.printing_data import PrintingData
+    from cards.infrastructure.vocabulary_file import load_tokenizer
     from price_predictor.application.predict_transformer import PredictTransformerUseCase
-    from price_predictor.domain.value_objects import PrintingData
-    from price_predictor.infrastructure.tokenizer_store import load_tokenizer
 
     card_text = _read_card_text(args)
     if card_text is None:
         return 1
 
-    from price_predictor.domain.tokenizer import extract_card_name
+    from cards.domain.tokenizer import extract_card_name
     card_name = extract_card_name(card_text)
     printing_data: PrintingData | None = None
     if card_name:

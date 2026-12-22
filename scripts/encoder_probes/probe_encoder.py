@@ -8,8 +8,8 @@ from typing import Sequence
 import numpy as np
 import torch
 
-from price_predictor.domain.card_text import ConvertedCardText
-from price_predictor.infrastructure.tokenizer_store import load_tokenizer
+from cards.domain.converted_card import ConvertedCardText
+from cards.infrastructure.vocabulary_file import load_tokenizer
 from sealed.domain.card_encoder import SealedEncoderModel
 from sealed.infrastructure.checkpoints import load_card_encoder
 

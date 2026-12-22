@@ -13,8 +13,8 @@ class TestVocabularyBuildPipeline:
     """Run build_vocabulary against fixture corpus and verify round-trip."""
 
     def test_build_and_round_trip_via_save_load(self, tmp_path: Path):
-        from price_predictor.application.build_vocabulary import build_vocabulary
-        from price_predictor.infrastructure.tokenizer_store import load_tokenizer, save_vocabulary
+        from cards.application.build_vocabulary import build_vocabulary
+        from cards.infrastructure.vocabulary_file import load_tokenizer, save_vocabulary
 
         if not FIXTURE_CORPUS.exists():
             pytest.skip("Fixture corpus not found")
@@ -27,8 +27,8 @@ class TestVocabularyBuildPipeline:
         assert tok.vocab_size == result.vocab_size
 
     def test_known_tokens_from_fixtures_appear_in_vocab(self, tmp_path: Path):
-        from price_predictor.application.build_vocabulary import build_vocabulary
-        from price_predictor.infrastructure.tokenizer_store import load_tokenizer, save_vocabulary
+        from cards.application.build_vocabulary import build_vocabulary
+        from cards.infrastructure.vocabulary_file import load_tokenizer, save_vocabulary
 
         if not FIXTURE_CORPUS.exists():
             pytest.skip("Fixture corpus not found")
@@ -45,8 +45,8 @@ class TestVocabularyBuildPipeline:
             assert token in tok._vocab, f"Expected token not found: {token!r}"
 
     def test_first_strike_as_single_token_in_vocab(self, tmp_path: Path):
-        from price_predictor.application.build_vocabulary import build_vocabulary
-        from price_predictor.infrastructure.tokenizer_store import load_tokenizer, save_vocabulary
+        from cards.application.build_vocabulary import build_vocabulary
+        from cards.infrastructure.vocabulary_file import load_tokenizer, save_vocabulary
 
         if not FIXTURE_CORPUS.exists():
             pytest.skip("Fixture corpus not found")
@@ -66,8 +66,8 @@ class TestVocabularyToDatasetPipeline:
     def test_full_pipeline_batch_shapes(self, tmp_path: Path):
         import torch
 
-        from price_predictor.application.build_vocabulary import build_vocabulary
-        from price_predictor.infrastructure.tokenizer_store import load_tokenizer, save_vocabulary
+        from cards.application.build_vocabulary import build_vocabulary
+        from cards.infrastructure.vocabulary_file import load_tokenizer, save_vocabulary
         from price_predictor.infrastructure.transformer_dataset import TransformerTrainingDataset
 
         if not FIXTURE_CORPUS.exists():
@@ -82,8 +82,8 @@ class TestVocabularyToDatasetPipeline:
         tok = load_tokenizer(vocab_path)
 
         # Construct dataset
+        from cards.domain.printing_data import PrintingData
         from price_predictor.application.training_sample import TrainingSample
-        from price_predictor.domain.value_objects import PrintingData
 
         pd = PrintingData.defaults()
         samples = [
@@ -108,8 +108,8 @@ class TestVocabularyToDatasetPipeline:
         assert item["input_ids"].dtype == torch.long
 
     def test_vocab_size_from_custom_tokenizer_not_30522(self, tmp_path: Path):
-        from price_predictor.application.build_vocabulary import build_vocabulary
-        from price_predictor.infrastructure.tokenizer_store import load_tokenizer, save_vocabulary
+        from cards.application.build_vocabulary import build_vocabulary
+        from cards.infrastructure.vocabulary_file import load_tokenizer, save_vocabulary
 
         if not FIXTURE_CORPUS.exists():
             pytest.skip("Fixture corpus not found")

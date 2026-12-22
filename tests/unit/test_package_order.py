@@ -17,10 +17,11 @@ _SRC = ROOT / "src"
 #: Each package's allowed imports, lowest package first.
 _MAY_IMPORT: dict[str, set[str]] = {
     "run_files": set(),
-    "price_predictor": {"run_files"},
-    "sealed": {"run_files", "price_predictor"},
-    "draft": {"run_files", "price_predictor", "sealed"},
-    "effects": {"run_files", "price_predictor", "sealed"},
+    "cards": set(),
+    "price_predictor": {"run_files", "cards"},
+    "sealed": {"run_files", "cards", "price_predictor"},
+    "draft": {"run_files", "cards", "price_predictor", "sealed"},
+    "effects": {"run_files", "cards", "price_predictor", "sealed"},
 }
 
 _NOT_INSTALLED = {"scripts", "tests"}

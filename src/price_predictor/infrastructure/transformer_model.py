@@ -5,7 +5,7 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 
-from price_predictor.domain.entities import TransformerConfig
+from price_predictor.domain.price_model import TransformerConfig
 
 
 class CardPriceTransformerModel(nn.Module):

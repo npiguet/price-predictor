@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.mana_cost import WUBRG
 from sealed.application.winnability_labels._counters import count_games
 from sealed.domain.match import CardsPlayedRow, Side
 from sealed.infrastructure.card_files import ConvertedCards

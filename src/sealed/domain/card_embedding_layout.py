@@ -24,7 +24,7 @@ they work for an embedding of any total width.
 
 from __future__ import annotations
 
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.mana_cost import WUBRG
 
 __all__ = [
     "COLORLESS_PIP",

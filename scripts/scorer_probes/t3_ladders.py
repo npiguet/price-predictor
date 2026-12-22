@@ -51,7 +51,7 @@ from scorer_probes.probe_lib import (
     swapped,
 )
 
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.mana_cost import WUBRG
 
 OUT_NAME = "t3_ladders.csv"
 COLUMNS = ["ladder", "context_id", "rung", "realized_x", "score", "delta"]

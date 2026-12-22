@@ -14,6 +14,7 @@ from __future__ import annotations
 import pytest
 
 from tests.unit.boundary_checks import BoundedFolder, import_violations, report
+from tests.unit.conftest import OWN_PACKAGES
 from tests.unit.torch_free import torch_verdicts
 
 _PREFIX = "sealed.domain"
@@ -59,10 +60,6 @@ _WHOLE_MODULES = frozenset({"card_embedding_layout"})
 
 _LAYER = BoundedFolder(_PREFIX, _INTERFACES, _WHOLE_MODULES)
 
-#: The one adapter the domain reads through: the converted card format's parser,
-#: which ``price_predictor`` keeps in its infrastructure.
-_CONVERTED_CARD_PARSER = "price_predictor.infrastructure.converted_card_parser"
-
 
 def test_the_folder_holds_only_the_declared_entries():
     assert _LAYER.entries() == set(_INTERFACES)
@@ -80,25 +77,15 @@ def test_code_outside_an_entry_uses_only_its_interface():
 
 
 def _outside_the_domain(module: str) -> bool:
-    if module.split(".")[0] in ("draft", "effects", "scripts"):
-        return True
-    return module.startswith(("sealed.application", "sealed.infrastructure"))
+    """Whether ``module`` is ours, but of no domain below or beside this one."""
+    if module.split(".")[0] not in (*OWN_PACKAGES, "scripts"):
+        return False
+    return not module.startswith(("sealed.domain", "cards.domain"))
 
 
 def test_the_domain_imports_no_other_layer():
     violations = import_violations(_LAYER.all_files(), _outside_the_domain)
     assert not violations, report("sealed.domain may not import:", violations)
-
-
-def test_only_two_modules_read_through_the_converted_card_parser():
-    adapters = import_violations(
-        _LAYER.all_files(), lambda module: module.startswith("price_predictor.infrastructure"),
-    )
-    assert [line.partition(":")[0] for line in adapters] == [
-        "src/sealed/domain/card_encoder/_deterministic_features.py",
-        "src/sealed/domain/deck/_manabase.py",
-    ]
-    assert all(line.endswith(f" imports {_CONVERTED_CARD_PARSER}") for line in adapters)
 
 
 @pytest.fixture(scope="module")

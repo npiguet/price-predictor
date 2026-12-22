@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from price_predictor.domain.entities import TransformerConfig
+from price_predictor.domain.price_model import TransformerConfig
 from price_predictor.infrastructure.transformer_store import load_model
 from run_files.torch_checkpoint import (
     MissingCheckpointEntry,

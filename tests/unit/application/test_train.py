@@ -92,8 +92,9 @@ class TestTrainModelUseCase:
     def test_trained_cards_have_printing_data(self, train_kwargs: dict) -> None:
         """Training attaches printing_data to Cards so the printing-data feature
         group is non-zero for cards whose printing data was found."""
-        from price_predictor.domain.entities import Card
-        from price_predictor.domain.value_objects import ManaCost, PrintingData
+        from cards.domain.converted_card import Card
+        from cards.domain.mana_cost import ManaCost
+        from cards.domain.printing_data import PrintingData
 
         use_case = TrainModelUseCase()
         result = use_case.execute(**train_kwargs)

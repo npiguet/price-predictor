@@ -13,16 +13,14 @@ import numpy as np
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
+from cards.domain.converted_card import Card, ConvertedCardText, parse_converted_text
+from cards.domain.printing_data import PrintingData
+from cards.domain.tokenizer import MtgTokenizer, extract_card_name
 from price_predictor.application.transformer_inference import (
     PriceTransformerPredictor,
     shifted_log_to_eur,
 )
 from price_predictor.domain.card_name_resolver import CardNameResolver
-from price_predictor.domain.card_text import ConvertedCardText
-from price_predictor.domain.entities import Card
-from price_predictor.domain.tokenizer import MtgTokenizer, extract_card_name
-from price_predictor.domain.value_objects import PrintingData
-from price_predictor.infrastructure.converted_card_parser import parse_converted_text
 
 logger = logging.getLogger(__name__)
 

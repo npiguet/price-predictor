@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import torch
 
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.mana_cost import WUBRG
 
 # Per FR-017, the four scalar labels sum unweighted into L_reg; the five
 # color_lift labels sum with a 1/5 prefactor. _LABEL_LOSS_WEIGHT[h] gives

@@ -94,7 +94,7 @@ class TestCheckpointRoundTrip:
         ]
 
     def test_a_price_encoder_reads_back_as_a_price_encoder(self, tmp_path):
-        from price_predictor.domain.entities import TransformerConfig
+        from price_predictor.domain.price_model import TransformerConfig
         from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 
         path = tmp_path / "phase_b.pt"

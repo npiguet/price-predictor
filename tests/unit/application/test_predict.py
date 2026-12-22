@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
+from cards.domain.converted_card import Card
+from cards.domain.mana_cost import ManaCost
 from price_predictor.application.converted_card_dataset import CardDataPaths
 from price_predictor.application.predict import PredictPriceUseCase
 from price_predictor.application.train import TrainModelUseCase
-from price_predictor.domain.entities import Card
-from price_predictor.domain.value_objects import ManaCost
 from price_predictor.infrastructure.model_store import ModelNotFoundError
 
 

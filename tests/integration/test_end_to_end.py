@@ -7,12 +7,12 @@ from pathlib import Path
 import joblib
 import pytest
 
+from cards.domain.converted_card import Card
+from cards.domain.mana_cost import ManaCost
 from price_predictor.application.converted_card_dataset import CardDataPaths
 from price_predictor.application.evaluate import EvaluateModelUseCase
 from price_predictor.application.predict import PredictPriceUseCase
 from price_predictor.application.train import TrainModelUseCase
-from price_predictor.domain.entities import Card
-from price_predictor.domain.value_objects import ManaCost
 
 
 @pytest.mark.integration
@@ -150,7 +150,7 @@ class TestEndToEnd:
         assert prediction.predicted_price_eur > 0
 
         # Predict with a card that has printing_data -- should also work
-        from price_predictor.domain.value_objects import PrintingData
+        from cards.domain.printing_data import PrintingData
         card_with_pd = Card(
             name="Enriched Test",
             types=["Creature"],

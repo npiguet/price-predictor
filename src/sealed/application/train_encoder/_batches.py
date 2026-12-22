@@ -11,7 +11,7 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset, Sampler
 
-from price_predictor.domain.tokenizer import MtgTokenizer
+from cards.domain.tokenizer import MtgTokenizer
 from sealed.application.train_encoder._training_common import RANDOM_SEED
 from sealed.application.winnability_labels import LABEL_NAMES, WinnabilityLabelTable
 from sealed.infrastructure.card_files import ConvertedCards

@@ -17,8 +17,8 @@ from pathlib import Path
 from _lib.corpora import iter_matches
 from _lib.rates import Rate
 
-from price_predictor.domain.entities import Card
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.converted_card import Card
+from cards.domain.mana_cost import WUBRG
 from sealed.infrastructure.card_files import ConvertedCards
 
 BEST_OFS = [1, 3, 5, 7]  # match-length variants to simulate

@@ -21,7 +21,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
-from price_predictor.infrastructure.tokenizer_store import load_vocabulary
+from cards.infrastructure.vocabulary_file import load_vocabulary
 from sealed.application.train_encoder._evaluation import (
     _eval_loss,
     _EvalMetrics,

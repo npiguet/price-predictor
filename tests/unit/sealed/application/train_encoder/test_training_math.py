@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 import torch
 
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.mana_cost import WUBRG
 from sealed.application.train_encoder._evaluation import _LabelCorrAccumulator
 from sealed.application.train_encoder._losses import _per_batch_weighted_mse
 from sealed.application.train_encoder._mlm import MlmMaskSpec, _draw_mlm_mask

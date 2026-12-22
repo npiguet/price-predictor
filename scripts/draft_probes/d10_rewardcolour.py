@@ -69,8 +69,8 @@ from draft_probes.probe_lib import (
     wg_ur,
 )
 
+from cards.domain.mana_cost import WUBRG
 from draft.domain.draft_geometry import Drafter
-from price_predictor.domain.value_objects import WUBRG
 
 COLOURS = WUBRG
 # What this script writes into --out-dir.

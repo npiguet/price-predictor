@@ -13,8 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from cards.infrastructure.vocabulary_file import vocabulary_of
 from effects.domain.ability_tokenizer import Surface
-from price_predictor.infrastructure.tokenizer_store import vocabulary_of
 
 #: Line 0 of every effects vocabulary, followed by the surface's value.
 HEADER = "# effects vocabulary, surface: "

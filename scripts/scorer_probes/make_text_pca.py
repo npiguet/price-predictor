@@ -29,7 +29,7 @@ from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import ols, participation_ratio
 from scorer_probes.card_store import FC, CardStore
 
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.mana_cost import WUBRG
 
 MAIN = ["shrunk_play_score", "shrunk_draw_score", "shrunk_played_rate",
         "shrunk_cast_lift"]

@@ -99,9 +99,7 @@ class TestAlteredCardGeneration:
     def test_an_altered_card_name_survives_sanitizing_without_punctuation(self):
         """A parenthesised suffix reads as a set code on a Forge deck-list line
         and survives both filename sanitizers verbatim."""
-        from price_predictor.infrastructure.card_filenames import (
-            sanitize_card_name,
-        )
+        from cards.infrastructure.card_filenames import sanitize_card_name
 
         stem = sanitize_card_name(altered_card_name("Lightning Bolt", "0a1b2c3d"))
         assert stem == "lightning_bolt_altered_0a1b2c3d"

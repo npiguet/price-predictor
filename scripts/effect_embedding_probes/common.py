@@ -39,9 +39,9 @@ from _domain.card import Card
 from _lib.markdown import md_table
 from _lib.paths import REPO
 
+from cards.domain.converted_card import ConvertedCardText
+from cards.domain.mana_cost import ManaCost
 from effects.domain import default_paths
-from price_predictor.domain.card_text import ConvertedCardText
-from price_predictor.domain.value_objects import ManaCost
 
 # The converted trees are sources, the one default these scripts keep; every
 # path they write or read from a run (checkpoint, cache, reports) is a flag.

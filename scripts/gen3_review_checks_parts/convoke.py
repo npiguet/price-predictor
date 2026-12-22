@@ -6,7 +6,7 @@ import re
 
 from _lib.raw_records import first_or_empty, payload_of, state_of
 
-from price_predictor.domain.value_objects import ManaCost
+from cards.domain.mana_cost import ManaCost
 
 from .model import Line
 from .sidecars import SidecarCheck, Sidecars

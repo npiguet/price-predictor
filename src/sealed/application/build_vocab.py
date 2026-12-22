@@ -14,11 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from price_predictor.application.build_vocabulary import (
-    build_vocabulary,
-    truncate_to_target_size,
-)
-from price_predictor.infrastructure.tokenizer_store import save_vocabulary
+from cards.application.build_vocabulary import build_vocabulary, truncate_to_target_size
+from cards.infrastructure.vocabulary_file import save_vocabulary
 
 __all__ = ["BuildVocabConfig", "EmptyCardsFolderError", "run"]
 

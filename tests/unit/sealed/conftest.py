@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pytest
 
-from price_predictor.domain.entities import TransformerConfig
-from price_predictor.infrastructure.tokenizer_store import save_vocabulary
+from cards.infrastructure.vocabulary_file import save_vocabulary
+from price_predictor.domain.price_model import TransformerConfig
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
 
 if TYPE_CHECKING:

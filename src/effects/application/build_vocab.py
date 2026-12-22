@@ -1,6 +1,6 @@
 """``build-vocab``: the effects-side tokenizer vocabulary (FR-064, FR-065).
 
-A wrapper over ``price_predictor.application.build_vocabulary``. Both surfaces
+A wrapper over ``cards.application.build_vocabulary``. Both surfaces
 stage the sidecars' script lines: the script surface reads them, and the prose
 surface reads a line with no prose (an altered card's) as its script reading
 (``script_text.script_reading``). Script lines are tokenized here
@@ -21,6 +21,12 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from cards.application.build_vocabulary import (
+    MULTI_WORD_KEYWORDS,
+    build_vocabulary,
+    truncate_to_target_size,
+)
+from cards.domain.tokenizer import multi_word_keywords
 from effects.application.build_vocab_report import KEY_RE, report_script_lines
 from effects.domain import default_paths
 from effects.domain.ability_tokenizer import (
@@ -32,12 +38,6 @@ from effects.domain.ability_tokenizer import (
 from effects.domain.script_text import SCRIPT_READING, SEG, script_reading
 from effects.infrastructure.tokenizer_loading import load_definitions
 from effects.infrastructure.vocabulary_file import save_vocabulary
-from price_predictor.application.build_vocabulary import (
-    MULTI_WORD_KEYWORDS,
-    build_vocabulary,
-    truncate_to_target_size,
-)
-from price_predictor.domain.keyword_tokens import multi_word_keywords
 
 logger = logging.getLogger(__name__)
 

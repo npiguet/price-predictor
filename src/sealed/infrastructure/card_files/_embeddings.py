@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from price_predictor.domain.card_text import ConvertedCardText
+from cards.domain.converted_card import ConvertedCardText
 
 _KEY = "embedding"
 _SUFFIX = ".npz"

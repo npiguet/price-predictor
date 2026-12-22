@@ -68,13 +68,14 @@ from _lib.corpora import load_winnability_labels
 from _lib.markdown import banner
 from _lib.stats import spearman
 from draft_corpus_common import (
-    WUBRG,
     ColourResolver,
     parse_drafts_arg,
     read_records,
     seat_decisions,
     top_two_colours,
 )
+
+from cards.domain.mana_cost import WUBRG
 
 AXES = ["play_score", "draw_score", "played_rate", "cast_lift"]
 ALL_AXES = AXES + ["color_lift"]

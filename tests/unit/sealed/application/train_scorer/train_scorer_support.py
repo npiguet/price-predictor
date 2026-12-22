@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from price_predictor.domain.entities import TransformerConfig
+from price_predictor.domain.price_model import TransformerConfig
 from sealed.application.train_scorer import TrainScorerConfig
 
 

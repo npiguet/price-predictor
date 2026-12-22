@@ -14,8 +14,8 @@ import pytest
 from scorer_probes import card_store as cs
 from scorer_probes.post_hoc_slices_parts import addrobust, colors, decks
 
-from price_predictor.domain.card_text import ConvertedCardText
-from price_predictor.infrastructure.card_filenames import sanitize_card_name
+from cards.domain.converted_card import ConvertedCardText
+from cards.infrastructure.card_filenames import sanitize_card_name
 from sealed.domain import card_embedding_layout as layout
 from sealed.domain.card_encoder import parse_deterministic_features
 

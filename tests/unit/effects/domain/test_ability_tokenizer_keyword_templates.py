@@ -240,12 +240,12 @@ def _seeded_tokenizer(
     staged: list[str],
 ) -> AbilityTokenizer:
     """A tokenizer over a vocabulary seeded the way ``build-vocab`` seeds it."""
+    from cards.application.build_vocabulary import MULTI_WORD_KEYWORDS
     from effects.application.build_vocab import (
         SEEDED_SPECIALS,
         seed_tokens,
         staging_tokenizer,
     )
-    from price_predictor.application.build_vocabulary import MULTI_WORD_KEYWORDS
 
     seeded = seed_tokens(staging_tokenizer(surface, definitions), definitions, staged)
     vocab: dict[str, int] = {}

@@ -13,16 +13,15 @@ import torch
 from sklearn.model_selection import train_test_split
 from torch.utils.data import DataLoader, WeightedRandomSampler
 
+from cards.domain.tokenizer import MtgTokenizer
+from cards.infrastructure.vocabulary_file import load_tokenizer
 from price_predictor.application.converted_card_dataset import (
     CardDataPaths,
     load_training_samples,
 )
 from price_predictor.application.training_sample import TrainingSample
-from price_predictor.domain.entities import TransformerConfig
-from price_predictor.domain.price_buckets import SAMPLING_BUCKETS
-from price_predictor.domain.tokenizer import MtgTokenizer
+from price_predictor.domain.price_model import SAMPLING_BUCKETS, TransformerConfig
 from price_predictor.infrastructure.mtgjson_loader import build_printing_data_map
-from price_predictor.infrastructure.tokenizer_store import load_tokenizer
 from price_predictor.infrastructure.transformer_dataset import TransformerTrainingDataset
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 from price_predictor.infrastructure.transformer_store import save_model

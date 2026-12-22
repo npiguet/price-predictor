@@ -36,6 +36,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import NamedTuple
 
+from cards.domain.mana_cost import ManaCost
 from effects.domain.field_types import FieldType
 from effects.domain.provenance import KEYWORD_API_TYPE, SidecarLine
 from effects.domain.script_text import (
@@ -49,7 +50,6 @@ from effects.domain.script_text import (
     segments,
 )
 from effects.domain.state_snapshot import COLORS
-from price_predictor.domain.value_objects import ManaCost
 
 #: ``(target, type)`` in the head's output order: append, never reorder. Each
 #: target is predicted and scored as a per-entity field of its type is.

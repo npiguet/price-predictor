@@ -10,9 +10,9 @@ import numpy as np
 import pytest
 import torch
 
+from cards.domain.tokenizer import MtgTokenizer
 from price_predictor.application.converted_card_dataset import CardDataPaths
-from price_predictor.domain.entities import TransformerConfig
-from price_predictor.domain.tokenizer import MtgTokenizer
+from price_predictor.domain.price_model import TransformerConfig
 
 
 def _make_config(**overrides) -> TransformerConfig:
@@ -67,7 +67,7 @@ class TestEvaluateTransformer:
 
         loaders["build_printing_data_map"].return_value = ({}, {})
 
-        from price_predictor.domain.value_objects import PrintingData
+        from cards.domain.printing_data import PrintingData
         pd = PrintingData()
         samples = [
             TrainingSample(

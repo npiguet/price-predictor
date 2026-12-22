@@ -35,7 +35,7 @@ from draft_probes import d10_rewardcolour as d10
 from draft_probes import d11_winratecolour as d11
 from draft_probes.probe_lib import colours_best_first
 
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.mana_cost import WUBRG
 
 PREFIX = "2026-08-29-draft"
 

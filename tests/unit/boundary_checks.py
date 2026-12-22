@@ -44,7 +44,7 @@ class BoundedFolder:
         """The packages and modules the folder holds, by name."""
         return {
             path.stem for path in self.folder.iterdir()
-            if path.name not in ("__init__.py", "__pycache__")
+            if path.name not in ("__init__.py", "__pycache__") and path.suffix in ("", ".py")
         }
 
     def all_files(self) -> list[Path]:

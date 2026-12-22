@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from cards.domain.printing_data import PrintingData
 from price_predictor.domain.card_name_resolver import CardNameResolver, ResolvedCard
-from price_predictor.domain.value_objects import PrintingData
 
 
 def _pd(rarity: str = "rare") -> PrintingData:

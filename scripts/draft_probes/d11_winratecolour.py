@@ -63,7 +63,7 @@ from draft_probes import d10_rewardcolour as d10
 from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import colours_best_first, deck_colour_shares, wg_ur
 
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.mana_cost import WUBRG
 
 COLOURS = WUBRG
 # What this script writes into --out-dir.

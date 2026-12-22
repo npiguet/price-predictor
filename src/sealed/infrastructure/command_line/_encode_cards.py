@@ -154,7 +154,7 @@ def _report_result(result, pooled_vector_dim: int) -> int:
 
 def run_encode_cards(args: argparse.Namespace) -> int:
     """Execute the encode-cards command."""
-    from price_predictor.infrastructure.tokenizer_store import load_tokenizer
+    from cards.infrastructure.vocabulary_file import load_tokenizer
     from sealed.application.encode_cards import encode_cards
     from sealed.domain.card_encoder import CardEncoder
 

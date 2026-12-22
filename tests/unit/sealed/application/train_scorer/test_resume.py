@@ -11,7 +11,7 @@ from unittest.mock import patch
 import pytest
 import torch
 
-from price_predictor.domain.entities import TransformerConfig
+from price_predictor.domain.price_model import TransformerConfig
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 from sealed.application.train_scorer import TrainScorerConfig
 from sealed.application.train_scorer._encoder_loading import _check_encoder_width

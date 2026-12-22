@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from price_predictor.domain.value_objects import PrintingData
+from cards.domain.printing_data import PrintingData
 
 
 @dataclass(frozen=True)

@@ -114,7 +114,7 @@ class TestResumeUnaffected:
         from sealed.infrastructure.command_line import build_parser
 
         monkeypatch.chdir(tmp_path)
-        from price_predictor.domain.entities import TransformerConfig
+        from price_predictor.domain.price_model import TransformerConfig
         from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 
         # Build a Phase B checkpoint: a scorer with the encoder it fine-tuned.

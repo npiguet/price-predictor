@@ -8,10 +8,10 @@ import pytest
 import torch
 from torch.utils.data import DataLoader
 
+from cards.domain.printing_data import PrintingData
+from cards.domain.tokenizer import MtgTokenizer
 from price_predictor.application.training_sample import TrainingSample
-from price_predictor.domain.entities import TransformerConfig
-from price_predictor.domain.tokenizer import MtgTokenizer
-from price_predictor.domain.value_objects import PrintingData
+from price_predictor.domain.price_model import TransformerConfig
 from price_predictor.infrastructure.transformer_dataset import TransformerTrainingDataset
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 from price_predictor.infrastructure.transformer_store import load_model, save_model

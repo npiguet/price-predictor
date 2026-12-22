@@ -10,10 +10,7 @@ from typing import TYPE_CHECKING
 import torch
 from torch.utils.data import DataLoader
 
-from price_predictor.infrastructure.tokenizer_store import (
-    load_tokenizer,
-    load_vocabulary,
-)
+from cards.infrastructure.vocabulary_file import load_tokenizer, load_vocabulary
 from sealed.application.train_encoder._batches import (
     _LengthBucketBatchSampler,
     _pad_collate,

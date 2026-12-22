@@ -18,10 +18,9 @@ from pathlib import Path
 
 import numpy as np
 
-from price_predictor.domain.card_text import ConvertedCardText
-from price_predictor.domain.entities import Card
-from price_predictor.infrastructure.card_filenames import sanitize_card_name
-from price_predictor.infrastructure.converted_card_parser import parse_converted_file
+from cards.domain.converted_card import Card, ConvertedCardText
+from cards.infrastructure.card_filenames import sanitize_card_name
+from cards.infrastructure.converted_card_files import parse_converted_file
 from sealed.infrastructure.card_files._embeddings import (
     EmbeddingSlot,
     delete_embeddings,

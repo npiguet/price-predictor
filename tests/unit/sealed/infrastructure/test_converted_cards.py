@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from price_predictor.infrastructure.card_filenames import sanitize_card_name
+from cards.infrastructure.card_filenames import sanitize_card_name
 from sealed.domain.deck import BASIC_LAND_NAMES
 from sealed.infrastructure.card_files import ConvertedCards
 

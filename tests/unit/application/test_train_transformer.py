@@ -9,6 +9,8 @@ import pytest
 import torch
 from torch import nn
 
+from cards.domain.printing_data import PrintingData
+from cards.domain.tokenizer import MtgTokenizer
 from price_predictor.application.converted_card_dataset import CardDataPaths
 from price_predictor.application.train_transformer import (
     TransformerTrainingInputs,
@@ -18,8 +20,6 @@ from price_predictor.application.train_transformer import (
     train_transformer,
 )
 from price_predictor.application.training_sample import TrainingSample
-from price_predictor.domain.tokenizer import MtgTokenizer
-from price_predictor.domain.value_objects import PrintingData
 
 
 def _make_fixture_tokenizer(vocab_size: int = 512) -> MtgTokenizer:

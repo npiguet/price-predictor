@@ -13,7 +13,7 @@ from _lib.stats import Summary
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import CardBook, CardInfo, DeckBank
 
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.mana_cost import WUBRG
 
 PREFERRED_METHODS = ("forge-best", "forge-3sub", "gen4-512", "gen4-256")
 MIN_NONLANDS = 8  # a context deck holds at least this many nonland cards

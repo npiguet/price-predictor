@@ -15,7 +15,7 @@ Format:  correct_sanitized_name → actual_filename_stem
          (use dir/ prefix when the first-letter directory differs)
 """
 
-from price_predictor.infrastructure.card_filenames import sanitize_card_name
+from cards.infrastructure.card_filenames import sanitize_card_name
 
 FILENAME_CORRECTIONS: dict[str, str] = {
     "fanatical_strength": "fanatical_strenght",

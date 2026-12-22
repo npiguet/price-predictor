@@ -12,7 +12,7 @@ from sklearn.model_selection import train_test_split
 from price_predictor.application.converted_card_dataset import CardDataPaths, load_parsed_cards
 from price_predictor.application.feature_engineering import FeatureEngineering
 from price_predictor.application.metrics import compute_regression_metrics
-from price_predictor.domain.entities import EvaluationMetrics
+from price_predictor.domain.price_model import EvaluationMetrics
 from price_predictor.infrastructure.model_store import load_model
 from price_predictor.infrastructure.mtgjson_loader import build_printing_data_map
 

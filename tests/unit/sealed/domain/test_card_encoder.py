@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import torch
 
-from price_predictor.domain.card_text import ConvertedCardText
+from cards.domain.converted_card import ConvertedCardText
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, pooled_vector_dim, total_dim
 from sealed.domain.card_encoder import CardEncoder, parse_deterministic_features
 
@@ -28,7 +28,7 @@ def _make_tokenizer(vocab_size: int = 50, max_seq_len: int = 16):
 
 def _make_model(d_model: int = 8, vocab_size: int = 50, max_seq_len: int = 16):
     """Build a real CardPriceTransformerModel in eval mode."""
-    from price_predictor.domain.entities import TransformerConfig
+    from price_predictor.domain.price_model import TransformerConfig
     from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 
     config = TransformerConfig(

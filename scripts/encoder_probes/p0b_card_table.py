@@ -29,8 +29,8 @@ from _domain.card_rules import MANA_PRODUCED  # noqa: E402
 from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
 from probe_vocabulary import KW_COL  # noqa: E402
 
-from price_predictor.domain.card_text import ConvertedCardText  # noqa: E402
-from price_predictor.domain.value_objects import ManaCost, mana_cost_symbols  # noqa: E402
+from cards.domain.converted_card import ConvertedCardText  # noqa: E402
+from cards.domain.mana_cost import ManaCost, mana_cost_symbols  # noqa: E402
 from sealed.application.winnability_labels import require_label_columns  # noqa: E402
 
 OUT_NAME = "card_table.pkl"

@@ -127,8 +127,8 @@ def _add_check_convert(subparsers: argparse._SubParsersAction) -> None:
 
 def run_vocabulary(args: argparse.Namespace) -> int:
     """Execute the vocabulary command — build MTG tokenizer vocabulary from card corpus."""
-    from price_predictor.application.build_vocabulary import build_vocabulary
-    from price_predictor.infrastructure.tokenizer_store import save_vocabulary
+    from cards.application.build_vocabulary import build_vocabulary
+    from cards.infrastructure.vocabulary_file import save_vocabulary
 
     cards_path = Path(args.cards_path)
     if not require_path_exists(cards_path, "Cards path"):
@@ -337,7 +337,7 @@ def _check_report(args: argparse.Namespace) -> Path:
 
 def run_check_convert(args: argparse.Namespace) -> int:
     """Execute the check-convert command."""
-    from price_predictor.application.check_convert import check_all, format_report
+    from cards.application.conversion_check import check_all, format_report
 
     output_dir = Path(args.output_path)
     cards_dir = Path(args.cards_path)

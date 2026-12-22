@@ -9,18 +9,9 @@ from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.utils.validation import check_is_fitted
 
-from price_predictor.domain.card_taxonomy import (
-    CARD_TYPES,
-    LAYOUTS,
-    RARITIES,
-    SUPERTYPES,
-)
-from price_predictor.domain.entities import Card
-from price_predictor.domain.power_toughness import (
-    is_variable_stat,
-    parse_combat_stat,
-)
-from price_predictor.domain.value_objects import RECOGNIZED_FORMATS
+from cards.domain.card_taxonomy import CARD_TYPES, LAYOUTS, RARITIES, SUPERTYPES
+from cards.domain.converted_card import Card, is_variable_stat, parse_combat_stat
+from cards.domain.printing_data import RECOGNIZED_FORMATS
 
 _TOP_KEYWORD_LIMIT = 30
 

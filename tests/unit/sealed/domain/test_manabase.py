@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from price_predictor.domain.card_text import ConvertedCardText
+from cards.domain.converted_card import ConvertedCardText
 from sealed.domain.deck import compute_basic_lands
 
 

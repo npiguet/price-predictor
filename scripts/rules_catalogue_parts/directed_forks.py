@@ -170,7 +170,7 @@ def converted_card_of_face(cards_folder):
     knows only by the card's own ``name:``, its first. A face several files
     print (both meld halves print the melded face) maps to the file whose first
     face melds into it, else to the sorted-first path, never by listing order."""
-    from price_predictor.domain.tokenizer import extract_card_name
+    from cards.domain.tokenizer import extract_card_name
 
     out, holder = {}, set()
     for path in sorted(cards_folder.rglob("*.txt"), key=lambda p: p.as_posix()):

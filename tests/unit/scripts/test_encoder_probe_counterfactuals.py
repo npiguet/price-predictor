@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from price_predictor.domain.tokenizer import MtgTokenizer
+from cards.domain.tokenizer import MtgTokenizer
 from tests.unit.scripts.conftest import SCRIPTS
 
 BEAR = "mana cost: {1}{G}\ntypes: creature bear\npower toughness: 2/2"

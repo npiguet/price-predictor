@@ -173,7 +173,7 @@ class TestDualModelResponse:
         """When both models loaded, response has sklearn and transformer objects."""
         import torch
 
-        from price_predictor.domain.tokenizer import MtgTokenizer
+        from cards.domain.tokenizer import MtgTokenizer
         from price_predictor.infrastructure.server import create_app
 
         # Mock transformer that returns a tensor

@@ -50,7 +50,7 @@ def load_converted_cards(cards_folder: Path) -> dict[str, ConvertedCard]:
     folded spelling, and Forge looks a deck line up without regard to case.
     The original case stays in the file's text.
     """
-    from price_predictor.domain.tokenizer import extract_card_name
+    from cards.domain.tokenizer import extract_card_name
 
     cards_folder = Path(cards_folder)
     out: dict[str, ConvertedCard] = {}

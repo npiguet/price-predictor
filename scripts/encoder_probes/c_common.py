@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _domain.card import ABILITY_PREFIXES, Card, Line, subtypes  # noqa: E402
 from probe_vocabulary import KW_COL  # noqa: E402
 
-from price_predictor.domain.value_objects import mana_cost_symbols  # noqa: E402
+from cards.domain.mana_cost import mana_cost_symbols  # noqa: E402
 
 # The sixteen keywords the battery substitutes (ward with a cost, as a card
 # carries it), and the card-table flag of each: the flag of the keyword

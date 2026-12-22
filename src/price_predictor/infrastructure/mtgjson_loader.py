@@ -8,7 +8,7 @@ from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
-from price_predictor.domain.value_objects import RECOGNIZED_FORMATS, PrintingData
+from cards.domain.printing_data import RECOGNIZED_FORMATS, PrintingData
 
 logger = logging.getLogger(__name__)
 

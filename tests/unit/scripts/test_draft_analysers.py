@@ -60,7 +60,7 @@ def test_a_missing_match_file_exits_non_zero(tmp_path, monkeypatch):
 def test_the_colour_resolver_reads_every_symbol_of_the_cost(cost, colours):
     from draft_corpus_common import ColourResolver
 
-    from price_predictor.domain.card_text import ConvertedCardText
+    from cards.domain.converted_card import ConvertedCardText
 
     text = ConvertedCardText(f"name: some card\nmana cost: {cost}\ntypes: instant")
     resolver = ColourResolver(Path("."))

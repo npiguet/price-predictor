@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import torch
 import torch.nn as nn
 
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.mana_cost import WUBRG
 
 #: The five label heads, by their name under ``label_heads`` in the state dict.
 LABEL_HEAD_NAMES: tuple[str, ...] = (

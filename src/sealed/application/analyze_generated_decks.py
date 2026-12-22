@@ -19,8 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from statistics import mean
 
-from price_predictor.domain.entities import Card
-from price_predictor.domain.value_objects import PrintingData
+from cards.domain.converted_card import Card
+from cards.domain.printing_data import PrintingData
 from price_predictor.infrastructure.mtgjson_loader import build_printing_data_map
 from sealed.domain.deck import BASIC_LAND_NAMES, GeneratedDeck
 from sealed.infrastructure.card_files import ConvertedCards

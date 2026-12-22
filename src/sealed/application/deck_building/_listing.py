@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from price_predictor.domain.value_objects import ManaCost
+from cards.domain.mana_cost import ManaCost
 from sealed.infrastructure.card_files import ConvertedCards
 
 

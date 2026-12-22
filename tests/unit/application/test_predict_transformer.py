@@ -9,10 +9,10 @@ from unittest.mock import MagicMock, patch
 import pytest
 import torch
 
+from cards.domain.printing_data import PrintingData
+from cards.domain.tokenizer import MtgTokenizer
 from price_predictor.application.predict_transformer import PredictTransformerUseCase
-from price_predictor.domain.entities import PriceEstimate, TransformerConfig
-from price_predictor.domain.tokenizer import MtgTokenizer
-from price_predictor.domain.value_objects import PrintingData
+from price_predictor.domain.price_model import PriceEstimate, TransformerConfig
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 
 

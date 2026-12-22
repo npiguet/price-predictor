@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from price_predictor.domain.card_text import ConvertedCardText
+from cards.domain.converted_card import ConvertedCardText
 from sealed.domain.card_encoder import parse_deterministic_features
 
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from price_predictor.domain.value_objects import PrintingData
+from cards.domain.printing_data import PrintingData
 from price_predictor.infrastructure.mtgjson_loader import (
     build_name_to_uuids,
     build_price_map_with_uuids,

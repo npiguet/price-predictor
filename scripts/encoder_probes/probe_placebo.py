@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _domain.card import ABILITY_PREFIXES, Card, Line, subtypes  # noqa: E402
 
-from price_predictor.domain.card_text import ConvertedCardText  # noqa: E402
+from cards.domain.converted_card import ConvertedCardText  # noqa: E402
 
 
 def subtype_frequencies(cards_path: Path, cache: Path) -> Counter:

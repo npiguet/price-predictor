@@ -236,8 +236,8 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         price-predictor `latest.pt` being present/unchanged)."""
         from argparse import Namespace
 
-        from price_predictor.domain.entities import TransformerConfig
-        from price_predictor.infrastructure.tokenizer_store import save_vocabulary
+        from cards.infrastructure.vocabulary_file import save_vocabulary
+        from price_predictor.domain.price_model import TransformerConfig
         from price_predictor.infrastructure.transformer_model import (
             CardPriceTransformerModel,
         )
@@ -288,7 +288,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         encoder, not a price encoder."""
         from argparse import Namespace
 
-        from price_predictor.infrastructure.tokenizer_store import save_vocabulary
+        from cards.infrastructure.vocabulary_file import save_vocabulary
         from sealed.domain.card_encoder import SealedEncoderConfig, SealedEncoderModel
         from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint, tiny_scorer
         from tests.unit.sealed.commands import handler

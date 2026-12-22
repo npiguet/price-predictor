@@ -3,9 +3,10 @@
 import numpy as np
 import pytest
 
+from cards.domain.converted_card import Card
+from cards.domain.mana_cost import ManaCost
+from cards.domain.printing_data import RECOGNIZED_FORMATS, PrintingData
 from price_predictor.application.feature_engineering import FeatureEngineering
-from price_predictor.domain.entities import Card
-from price_predictor.domain.value_objects import RECOGNIZED_FORMATS, ManaCost, PrintingData
 
 
 @pytest.fixture

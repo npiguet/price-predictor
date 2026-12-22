@@ -1,6 +1,6 @@
 """A card as the scripts read it: one converted card text, parsed once.
 
-:class:`Card` wraps ``price_predictor.domain.card_text.ConvertedCardText``
+:class:`Card` wraps ``cards.domain.converted_card.ConvertedCardText``
 with the fields every probe family reads: the name, the type line as words,
 the mana cost through ``ManaCost`` and ``cost_colours``, power and toughness,
 the static lines and the rest of the text. The text fields are lower-cased, as
@@ -20,8 +20,8 @@ from functools import cached_property
 import numpy as np
 
 from _domain import card_rules
-from price_predictor.domain.card_text import ConvertedCardText
-from price_predictor.domain.value_objects import ManaCost, cost_colours
+from cards.domain.converted_card import ConvertedCardText
+from cards.domain.mana_cost import ManaCost, cost_colours
 
 TYPE_WORDS = frozenset({
     "artifact", "battle", "conspiracy", "creature", "dungeon", "emblem",

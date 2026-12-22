@@ -9,9 +9,9 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader, Dataset
 
-from price_predictor.domain.entities import TransformerConfig
-from price_predictor.domain.tokenizer import MtgTokenizer
-from price_predictor.domain.value_objects import PrintingData
+from cards.domain.printing_data import PrintingData
+from cards.domain.tokenizer import MtgTokenizer
+from price_predictor.domain.price_model import TransformerConfig
 from price_predictor.infrastructure.printing_data_encoder import encode_printing_data
 
 

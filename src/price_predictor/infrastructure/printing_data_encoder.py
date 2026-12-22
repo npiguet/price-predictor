@@ -7,7 +7,7 @@ import math
 
 import torch
 
-from price_predictor.domain.value_objects import RECOGNIZED_FORMATS, PrintingData
+from cards.domain.printing_data import RECOGNIZED_FORMATS, PrintingData
 
 _RARITY_ORDINAL: dict[str, float] = {
     "common": 0.0,

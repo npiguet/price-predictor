@@ -11,7 +11,7 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.mana_cost import WUBRG
 from sealed.application.train_encoder._training_loop import _Batch, _forward_batch, _TrainContext
 from sealed.application.winnability_labels import LABEL_NAMES
 from sealed.domain.card_encoder import SealedEncoderModel

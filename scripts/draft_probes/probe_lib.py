@@ -36,11 +36,11 @@ from pathlib import Path
 import numpy as np
 from draft_corpus_common import BASIC_LAND_TYPES, ColourResolver, ranked_colours
 
+from cards.domain.mana_cost import WUBRG
 from draft.application.draft_pick_states import RawPickState
 from draft.domain.draft_geometry import Drafter, DraftGeometry, DraftRecord
 from draft.domain.draft_state import TYPE_PACK, TYPE_POOL, DraftState, PickPosition, build_state
 from draft.infrastructure.draft_record_io import exit_2_on_missing_draft_field, read_records
-from price_predictor.domain.value_objects import WUBRG
 from sealed.infrastructure.card_files import ConvertedCards
 
 # The draft agents the probes compare, by name, and the flag naming each checkpoint.

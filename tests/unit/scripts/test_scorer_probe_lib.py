@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from scorer_probes import probe_lib as pl
 
-from price_predictor.domain.card_text import ConvertedCardText
+from cards.domain.converted_card import ConvertedCardText
 from sealed.domain import card_embedding_layout as layout
 from sealed.domain.card_encoder import parse_deterministic_features
 

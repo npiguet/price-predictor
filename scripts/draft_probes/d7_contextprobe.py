@@ -42,7 +42,6 @@ from _lib.stats import auc, weighted_r2
 from draft_corpus_common import ColourResolver
 from draft_probes import probe_lib as dpl
 from draft_probes.probe_lib import (
-    WUBRG,
     CardTable,
     PickSample,
     absolute_pick,
@@ -53,6 +52,7 @@ from draft_probes.probe_lib import (
     pool_colour_fraction,
 )
 
+from cards.domain.mana_cost import WUBRG
 from draft.application.draft_training_common import leave_one_out_rewards
 
 PROBED = ("gen1", "gen3", "gen4")

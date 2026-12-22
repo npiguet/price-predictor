@@ -39,7 +39,7 @@ from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import DetBlock, Preset
 
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.mana_cost import WUBRG
 from sealed.domain import card_embedding_layout as layout
 
 OUT_NAME = "t2_card_values.csv"

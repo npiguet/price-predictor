@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
+from cards.domain.tokenizer import MtgTokenizer, keyword_token_form
 from effects.domain.bounded_cache import BoundedCache
 from effects.domain.keyword_definitions import KeywordDefinition
 from effects.domain.keyword_formatting import (
@@ -28,8 +29,6 @@ from effects.domain.provenance import Role, RoleSpan
 from effects.domain.recorded_version import recorded_version
 from effects.domain.script_regions import script_regions
 from effects.domain.script_text import SCRIPT_READING, SEG, is_script_reading
-from price_predictor.domain.keyword_tokens import keyword_token_form
-from price_predictor.domain.tokenizer import MtgTokenizer
 
 
 class Surface(StrEnum):

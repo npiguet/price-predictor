@@ -6,8 +6,9 @@ from pathlib import Path
 
 import numpy as np
 
+from cards.domain.converted_card import Card
 from price_predictor.application.feature_engineering import FeatureEngineering
-from price_predictor.domain.entities import Card, PriceEstimate
+from price_predictor.domain.price_model import PriceEstimate
 from price_predictor.infrastructure.model_store import load_model
 
 

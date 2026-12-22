@@ -7,8 +7,8 @@ import math
 import torch
 from torch.utils.data import Dataset
 
+from cards.domain.tokenizer import MtgTokenizer
 from price_predictor.application.training_sample import TrainingSample
-from price_predictor.domain.tokenizer import MtgTokenizer
 from price_predictor.infrastructure.printing_data_encoder import encode_printing_data
 
 

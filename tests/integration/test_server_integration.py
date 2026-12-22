@@ -9,12 +9,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from cards.domain.converted_card import ConvertedCardText, parse_converted_text
+from cards.domain.printing_data import PrintingData
 from price_predictor.application.converted_card_dataset import CardDataPaths
 from price_predictor.application.predict import PredictPriceUseCase
 from price_predictor.application.train import TrainModelUseCase
-from price_predictor.domain.card_text import ConvertedCardText
-from price_predictor.domain.value_objects import PrintingData
-from price_predictor.infrastructure.converted_card_parser import parse_converted_text
 from price_predictor.infrastructure.model_store import load_model
 from price_predictor.infrastructure.server import create_app
 

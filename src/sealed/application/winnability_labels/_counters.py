@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Iterable
 
-from price_predictor.domain.value_objects import WUBRG, cost_colours
+from cards.domain.mana_cost import WUBRG, cost_colours
 from sealed.domain.match import CardsPlayedRow, Side
 from sealed.infrastructure.card_files import ConvertedCards
 

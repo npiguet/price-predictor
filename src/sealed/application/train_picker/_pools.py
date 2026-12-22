@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from price_predictor.infrastructure.converted_card_parser import parse_converted_text
+from cards.domain.converted_card import parse_converted_text
 from sealed.domain.card_embedding_layout import is_land_embedding
 from sealed.domain.deck import SealedPool
 from sealed.domain.deck_search import NONLAND_DECK_SIZE

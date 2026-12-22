@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from price_predictor.domain.entities import TransformerConfig
+from price_predictor.domain.price_model import TransformerConfig
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 from price_predictor.infrastructure.transformer_store import load_model, save_model
 

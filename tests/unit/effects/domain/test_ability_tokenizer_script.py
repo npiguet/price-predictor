@@ -150,7 +150,7 @@ class TestScriptSurfaceTokenization:
 
     def test_the_shared_tokenizer_is_unchanged_on_a_script_line(self):
         """FR-010: ``MtgTokenizer`` output pinned from before this feature."""
-        from price_predictor.domain.tokenizer import MtgTokenizer
+        from cards.domain.tokenizer import MtgTokenizer
 
         shared = MtgTokenizer({"[PAD]": 0, "[UNK]": 1, "first_strike": 2})
         assert shared.tokenize(

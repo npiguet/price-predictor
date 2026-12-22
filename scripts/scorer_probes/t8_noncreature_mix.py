@@ -47,7 +47,7 @@ from _lib.probe_run import add_out_dir_argument, run_probe
 from scorer_probes import probe_lib as pl
 from scorer_probes.probe_lib import CardBook, CardInfo, ColourSource
 
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.mana_cost import WUBRG
 from sealed.infrastructure.corpus_files import read_generated_decks, read_pools
 
 OUT_CSV = "t8_noncreature_mix.csv"

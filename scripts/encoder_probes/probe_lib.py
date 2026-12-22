@@ -37,8 +37,8 @@ from typing import Iterable, Mapping, Sequence
 import numpy as np
 import pandas as pd
 
-from price_predictor.domain.card_text import ConvertedCardText
-from price_predictor.infrastructure.tokenizer_store import load_tokenizer  # noqa: F401
+from cards.domain.converted_card import ConvertedCardText
+from cards.infrastructure.vocabulary_file import load_tokenizer  # noqa: F401
 from sealed.application.card_embedding_probes import (
     AlphaSearch,
     ProbeSet,

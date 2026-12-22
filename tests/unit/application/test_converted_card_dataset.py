@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 
+from cards.domain.printing_data import PrintingData
 from price_predictor.application.converted_card_dataset import (
     ParsedCardDataset,
     load_parsed_cards,
     load_training_samples,
 )
 from price_predictor.application.training_sample import TrainingSample
-from price_predictor.domain.value_objects import PrintingData
 
 
 def _write_card(cards_dir: Path, filename: str, body: str) -> None:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 import torch
 
-from price_predictor.domain.value_objects import WUBRG
+from cards.domain.mana_cost import WUBRG
 from sealed.domain.card_encoder import (
     SealedEncoderConfig,
     SealedEncoderModel,

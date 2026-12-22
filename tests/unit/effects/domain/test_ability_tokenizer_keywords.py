@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
+from cards.domain.tokenizer import multi_word_keywords
 from effects.domain.ability_tokenizer import AbilityTokenizer, keyword_token
 from effects.domain.keyword_definitions import KeywordDefinition
-from price_predictor.domain.keyword_tokens import multi_word_keywords
 
 _DEFINITIONS_PATH = (
     Path(__file__).resolve().parents[3] / "fixtures" / "effects" / "keyword-definitions.json"

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from price_predictor.domain.tokenizer import MtgTokenizer
+from cards.domain.tokenizer import MtgTokenizer
 from sealed.application.train_scorer._resume import ResumeState
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.infrastructure.checkpoints import load_card_encoder
@@ -51,7 +51,7 @@ def _build_phase_b_encoder(
     vocabulary is the file `config.vocab_path` names: the flag's, or the one a
     resumed checkpoint recorded.
     """
-    from price_predictor.infrastructure.tokenizer_store import load_tokenizer
+    from cards.infrastructure.vocabulary_file import load_tokenizer
 
     assert config.vocab_path is not None  # Phase B always names its vocabulary
     encoder = resume.resumed.card_encoder if resume.resumed is not None else None
