@@ -10,17 +10,16 @@ import torch
 
 from sealed.application.scorer_checkpoints import EpochAccuracy, _persist_checkpoint
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.checkpoints import ScorerRunFiles, load_training_checkpoint
+from sealed.infrastructure.checkpoints import RunCheckpoints, load_training_checkpoint
+from tests.unit.sealed.checkpoint_files import best_checkpoint, scorer_run_config
 
 
 def _context(run_dir: Path) -> SimpleNamespace:
     """The parts of a training context a checkpoint is saved from."""
     model = DeckScorer(ScorerConfig())
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
     return SimpleNamespace(
-        model=model,
-        optimizer=torch.optim.AdamW(model.parameters(), lr=1e-3),
-        files=ScorerRunFiles(run_dir, "latest.pt", "best.pt", {}),
-        encoder=None,
+        checkpoints=RunCheckpoints(scorer_run_config(run_dir), model, optimizer),
     )
 
 
@@ -39,7 +38,7 @@ class TestBestScorerAccuracyRecorded:
 
         assert (new_best, best) == (True, 0.7)
         assert _recorded_best(tmp_path / "latest.pt") == 0.7
-        assert _recorded_best(tmp_path / "best.pt") == 0.7
+        assert _recorded_best(best_checkpoint(tmp_path)) == 0.7
 
     def test_an_epoch_below_the_best_keeps_it_and_writes_no_best(self, tmp_path):
         new_best, best = _persist_checkpoint(
@@ -48,4 +47,4 @@ class TestBestScorerAccuracyRecorded:
 
         assert (new_best, best) == (False, 0.7)
         assert _recorded_best(tmp_path / "latest.pt") == 0.7
-        assert not (tmp_path / "best.pt").exists()
+        assert not list(tmp_path.glob("best_*.pt"))

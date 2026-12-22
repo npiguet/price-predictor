@@ -28,8 +28,7 @@ from sealed.application.scorer_resume import (
 )
 from sealed.application.scorer_training_context import _TrainingContext
 from sealed.infrastructure.card_files import ConvertedCards
-from sealed.infrastructure.checkpoints import ScorerRunFiles
-from sealed.infrastructure.resume import recorded_config
+from sealed.infrastructure.checkpoints import RunCheckpoints
 from sealed.infrastructure.scorer_examples import EmbeddingTable
 
 if TYPE_CHECKING:
@@ -143,10 +142,7 @@ def _prepare(config: TrainScorerConfig) -> _TrainingContext:
         training_examples, validation_examples, config.batch_size,
     )
 
-    files = ScorerRunFiles(
-        config.checkpoint_dir, config.latest_checkpoint_name(), config.best_checkpoint_name(),
-        recorded_config(config),
-    )
+    checkpoints = RunCheckpoints(config, resume.model, optimizer, phase_b.encoder)
     _log(
         f"Setup complete in {time.monotonic() - t0:.1f}s "
         f"(batch_size={config.batch_size}, "
@@ -159,7 +155,7 @@ def _prepare(config: TrainScorerConfig) -> _TrainingContext:
         embedding_table=embedding_table,
         training_loader=training_loader,
         validation_loader=validation_loader,
-        files=files,
+        checkpoints=checkpoints,
         start_epoch=resume.start_epoch,
         best_scorer_accuracy=resume.best_scorer_accuracy,
         device=device,

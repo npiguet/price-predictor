@@ -60,32 +60,6 @@ class TrainScorerConfig:
     def phase(self) -> Literal["A", "B"]:
         return "A" if self.card_encoder_lr == 0 else "B"
 
-    def _margin_suffix(self) -> str:
-        if self.margin_weighting == "linear":
-            return "_mwlin"
-        if self.margin_weighting == "log":
-            return "_mwlog"
-        return ""
-
-    def best_checkpoint_name(self) -> str:
-        suffix = self._margin_suffix()
-        if self.phase == "B":
-            return (
-                f"best_phaseB_l{self.n_layers}_h{self.n_heads}_s{self.n_seeds}"
-                f"_ff{self.d_ff}_mlp{self.mlp_hidden}"
-                f"_lr{self.lr}_cenclr{self.card_encoder_lr}{suffix}.pt"
-            )
-        return (
-            f"best_l{self.n_layers}_h{self.n_heads}_s{self.n_seeds}"
-            f"_ff{self.d_ff}_mlp{self.mlp_hidden}_lr{self.lr}{suffix}.pt"
-        )
-
-    def latest_checkpoint_name(self) -> str:
-        suffix = self._margin_suffix()
-        return (
-            f"latest_phaseB{suffix}.pt" if self.phase == "B" else f"latest{suffix}.pt"
-        )
-
     def scorer_config(self, d_model: int) -> ScorerConfig:
         """Build the architecture config for a fresh scorer.
 

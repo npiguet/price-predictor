@@ -1,17 +1,11 @@
-"""What a ``train-scorer`` checkpoint holds: the rolling ``latest`` saved
-every epoch, the ``best`` saved on a new peak scorer accuracy, the
-Phase B encoder beside the scorer, and the flattened run config."""
+"""What ``train-scorer`` saves after an epoch: the run's checkpoint, as its
+best too on a new peak scorer accuracy."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from sealed.application.scorer_training_context import _TrainingContext
-from sealed.infrastructure.checkpoints import ScorerSnapshot
-
-if TYPE_CHECKING:
-    pass
 
 
 @dataclass(frozen=True)
@@ -30,8 +24,5 @@ def _persist_checkpoint(ctx: _TrainingContext, accuracy: EpochAccuracy) -> tuple
     from it starts from the right best."""
     new_best = accuracy.scorer_accuracy > accuracy.best_so_far
     best = accuracy.scorer_accuracy if new_best else accuracy.best_so_far
-    ctx.files.save(
-        ScorerSnapshot(ctx.model, ctx.optimizer, accuracy.epoch, best, ctx.encoder),
-        new_best=new_best,
-    )
+    ctx.checkpoints.save(accuracy.epoch, best, new_best=new_best)
     return new_best, best

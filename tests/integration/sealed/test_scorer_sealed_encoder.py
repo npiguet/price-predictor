@@ -23,6 +23,7 @@ from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
 from sealed.infrastructure.checkpoints import load_training_checkpoint, save_sealed_encoder
+from tests.unit.sealed.checkpoint_files import best_checkpoint
 from tests.unit.sealed.commands import handler
 
 _ENCODER_D_MODEL = 16
@@ -89,8 +90,7 @@ def test_train_scorer_with_attn_sealed_encoder(tmp_path: Path):
     result_a = TrainScorerUseCase().execute(cfg_a)
     assert result_a.model.config.d_model == _EXPECTED_EMB_DIM
     assert result_a.model.feature_offset == _ENCODER_D_MODEL
-    phase_a_best = phase_a_dir / cfg_a.best_checkpoint_name()
-    assert phase_a_best.exists()
+    phase_a_best = best_checkpoint(phase_a_dir)
 
     # --- Phase B: start from the Phase A starting checkpoint with the sealed encoder ------------
     phase_b_dir = tmp_path / "scorer_b"
@@ -101,6 +101,6 @@ def test_train_scorer_with_attn_sealed_encoder(tmp_path: Path):
     )
     result_b = TrainScorerUseCase().execute(cfg_b)
     assert len(result_b.metrics.embedding_drifts) == 1
-    loaded = load_training_checkpoint(phase_b_dir / cfg_b.best_checkpoint_name(), DeckScorer)
+    loaded = load_training_checkpoint(best_checkpoint(phase_b_dir), DeckScorer)
     assert loaded.phase == "B"
     assert loaded.model.config.d_model == _EXPECTED_EMB_DIM

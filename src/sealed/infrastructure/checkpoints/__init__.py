@@ -6,14 +6,13 @@ Hides each payload's keys, how a model and its config round-trip through it
 must hold (and the error naming a missing one), what tells a scorer's
 checkpoint from a picker's and a Phase B scorer checkpoint from a Phase A one,
 the optimizer state a resumed run restores and its move to the device, the
-``latest`` and ``best`` files of a training run with the order they are written
-in, the encoder-only state a sealed encoder file keeps, and how a card
+``latest`` and ``best`` files of a training run, their names and the order they
+are written in, the encoder-only state a sealed encoder file keeps, and how a card
 encoder's family (sealed or price) is told apart.
 """
 
 from sealed.infrastructure.checkpoints._encoder import load_card_encoder, save_sealed_encoder
-from sealed.infrastructure.checkpoints._picker import PickerRunFiles, PickerSnapshot
-from sealed.infrastructure.checkpoints._scorer import ScorerRunFiles, ScorerSnapshot
+from sealed.infrastructure.checkpoints._run import RunCheckpoints
 from sealed.infrastructure.checkpoints._training import (
     TrainingCheckpoint,
     load_picker,
@@ -22,10 +21,7 @@ from sealed.infrastructure.checkpoints._training import (
 )
 
 __all__ = [
-    "PickerRunFiles",
-    "PickerSnapshot",
-    "ScorerRunFiles",
-    "ScorerSnapshot",
+    "RunCheckpoints",
     "TrainingCheckpoint",
     "load_card_encoder",
     "load_picker",

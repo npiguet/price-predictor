@@ -12,7 +12,7 @@ import torch
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.command_line import build_parser
 from sealed.infrastructure.forge_workers import WorkerDecks
-from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
+from tests.unit.sealed.checkpoint_files import best_checkpoint, save_scorer_checkpoint
 from tests.unit.sealed.commands import handler
 
 
@@ -441,7 +441,7 @@ class TestEncodeCardsMutualExclusivity:
             card_encoder_lr=1e-5, lr=1e-5, epochs=1, patience=10, batch_size=4,
         )
         TrainScorerUseCase().execute(config)
-        phase_b = ckpt_dir / config.best_checkpoint_name()
+        phase_b = best_checkpoint(ckpt_dir)
 
         rc = run_encode_cards(_encode_cards_args(
             scorer_checkpoint=str(phase_b),

@@ -17,6 +17,7 @@ from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.checkpoints import load_training_checkpoint
 from tests.unit.sealed.application.train_scorer_support import ScorerCorpus, _config
+from tests.unit.sealed.checkpoint_files import best_checkpoint
 
 
 @dataclass(frozen=True)
@@ -90,9 +91,7 @@ class TestPredictionAccuracy:
 
 class TestCheckpointing:
     def test_best_checkpoint_saved_on_improvement(self, three_epoch_run):
-        ckpt_dir, config = three_epoch_run.checkpoint_dir, three_epoch_run.config
-
-        assert (ckpt_dir / config.best_checkpoint_name()).exists()
+        assert best_checkpoint(three_epoch_run.checkpoint_dir).exists()
 
     def test_latest_checkpoint_saved_every_validation(self, three_epoch_run):
         ckpt_dir = three_epoch_run.checkpoint_dir
@@ -152,7 +151,7 @@ class TestTrainConfigInCheckpoint:
             scorer_corpus, ckpt_dir, epochs=2, patience=10, lr=5e-4, batch_size=4,
         )
         _train(config)
-        loaded = load_training_checkpoint(ckpt_dir / config.best_checkpoint_name(), DeckScorer)
+        loaded = load_training_checkpoint(best_checkpoint(ckpt_dir), DeckScorer)
         assert loaded.training_config is not None
         assert loaded.training_config["lr"] == 5e-4
         assert loaded.training_config["batch_size"] == 4

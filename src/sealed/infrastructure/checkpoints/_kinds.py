@@ -1,13 +1,16 @@
 """What differs between the checkpoints of sealed's two trained models, the
 deck scorer and the deck picker: one row per kind.
 
-Everything else about a training checkpoint (its payload, its reader, a run's
-two files) is the same for both and is written once, over a row of this table.
+Everything else about a training checkpoint (its payload, its reader, the
+order a run's two files are written in) is the same for both and is written
+once, over a row of this table.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 import torch.nn as nn
@@ -28,8 +31,41 @@ class Kind:
     best_metric: str
     #: What to do about a checkpoint that lacks an entry.
     retrain: str
+    #: The names of a run's ``latest`` and ``best`` files, given the run's
+    #: config and the card encoder it trains beside its model (or None).
+    file_names: Callable[[Any, nn.Module | None], tuple[str, str]]
     #: A weight the model's state must hold, or None.
     required_weight: str | None = None
+
+
+#: What a scorer's file names end with for each margin weighting but ``none``,
+#: so that a weighted run does not overwrite an unweighted one of the same
+#: architecture.
+_MARGIN_SUFFIXES = {"linear": "_mwlin", "log": "_mwlog"}
+
+
+def _scorer_file_names(config: Any, card_encoder: nn.Module | None) -> tuple[str, str]:
+    """A scorer run's files: ``best`` named for the architecture and the
+    learning rates, both for the margin weighting, and both marked ``phaseB``
+    on an encoder fine-tuning run, whose files must not overwrite those of
+    the Phase A run it started from in the same directory."""
+    suffix = _MARGIN_SUFFIXES.get(config.margin_weighting, "")
+    trained = (
+        f"l{config.n_layers}_h{config.n_heads}_s{config.n_seeds}"
+        f"_ff{config.d_ff}_mlp{config.mlp_hidden}_lr{config.lr}"
+    )
+    if card_encoder is None:
+        return f"latest{suffix}.pt", f"best_{trained}{suffix}.pt"
+    return (
+        f"latest_phaseB{suffix}.pt",
+        f"best_phaseB_{trained}_cenclr{config.card_encoder_lr}{suffix}.pt",
+    )
+
+
+def _picker_file_names(_config: Any, _card_encoder: nn.Module | None) -> tuple[str, str]:
+    """A picker run's files: its best is its own, named for the time the run
+    started."""
+    return "latest.pt", f"best_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pt"
 
 
 #: The kinds, by the class of the model each holds.
@@ -39,6 +75,7 @@ _KINDS: dict[type[nn.Module], Kind] = {
         config_cls=ScorerConfig,
         best_metric="best_scorer_accuracy",
         retrain="Train the deck scorer again with `train-scorer`.",
+        file_names=_scorer_file_names,
     ),
     # A picker checkpoint carries picker weights only: no scorer or encoder
     # weights (FR-038).
@@ -47,6 +84,7 @@ _KINDS: dict[type[nn.Module], Kind] = {
         config_cls=DeckPickerConfig,
         best_metric="best_validation_reward",
         retrain="Train the deck picker again with `train-picker`.",
+        file_names=_picker_file_names,
         required_weight="pool_quality_head.weight",
     ),
 }

@@ -22,6 +22,7 @@ class TestPhaseBTraining:
             TrainScorerUseCase,
         )
         from sealed.infrastructure.checkpoints import load_training_checkpoint
+        from tests.unit.sealed.checkpoint_files import best_checkpoint
 
         ckpt_dir = phase_b_setup["cards_dir"].parent / "checkpoints"
         config = TrainScorerConfig(
@@ -46,7 +47,7 @@ class TestPhaseBTraining:
             assert d >= 0.0
 
         # Phase B best_*.pt carries the encoder + training_config
-        loaded = load_training_checkpoint(ckpt_dir / config.best_checkpoint_name(), DeckScorer)
+        loaded = load_training_checkpoint(best_checkpoint(ckpt_dir), DeckScorer)
         assert loaded.phase == "B"
         assert loaded.card_encoder is not None
         assert loaded.training_config is not None
@@ -105,7 +106,7 @@ class TestPhaseBTraining:
             embedding_table=table,
             training_loader=None,  # type: ignore[arg-type]
             validation_loader=None,  # type: ignore[arg-type]
-            files=None,  # type: ignore[arg-type]
+            checkpoints=None,  # type: ignore[arg-type]
             start_epoch=0,
             best_scorer_accuracy=-1.0,
             device=torch.device("cpu"),

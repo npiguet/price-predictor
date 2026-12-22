@@ -49,9 +49,8 @@ from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.infrastructure.card_files import ConvertedCards
-from sealed.infrastructure.checkpoints import PickerRunFiles, load_scorer
+from sealed.infrastructure.checkpoints import RunCheckpoints, load_scorer
 from sealed.infrastructure.corpus_files import read_pools
-from sealed.infrastructure.resume import recorded_config
 
 RANDOM_SEED = 42  # hardcoded (FR-018); governs init, shuffle, sampling, split.
 
@@ -186,7 +185,7 @@ class TrainPickerUseCase:
             models=TrainingModels(picker, scorer, auditor, reference, optimizer),
             config=config, device=device,
             training_pools=training_pools, validation_pools=validation_pools,
-            checkpoints=PickerRunFiles(config.checkpoint_dir, recorded_config(config)),
+            checkpoints=RunCheckpoints(config, picker, optimizer),
             rng=random.Random(RANDOM_SEED), start_epoch=resume.start_epoch,
         )
         best = BestSoFar(resume.best_validation_reward, resume.start_epoch)

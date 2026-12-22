@@ -12,7 +12,7 @@ from torch.utils.data import DataLoader
 from price_predictor.domain.tokenizer import MtgTokenizer
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.card_files import ConvertedCards
-from sealed.infrastructure.checkpoints import ScorerRunFiles
+from sealed.infrastructure.checkpoints import RunCheckpoints
 from sealed.infrastructure.scorer_examples import EmbeddingTable
 
 
@@ -34,7 +34,7 @@ class _TrainingContext:
     embedding_table: EmbeddingTable
     training_loader: DataLoader
     validation_loader: DataLoader
-    files: ScorerRunFiles
+    checkpoints: RunCheckpoints
     start_epoch: int
     best_scorer_accuracy: float
     device: torch.device

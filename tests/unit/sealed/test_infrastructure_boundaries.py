@@ -33,9 +33,8 @@ _PREFIX = "sealed.infrastructure"
 _INTERFACES: dict[str, set[str]] = {
     "card_files": {"CardEmbeddingTable", "ConvertedCards"},
     "checkpoints": {
-        "PickerRunFiles", "PickerSnapshot", "ScorerRunFiles", "ScorerSnapshot",
-        "TrainingCheckpoint", "load_card_encoder", "load_picker", "load_scorer",
-        "load_training_checkpoint", "save_sealed_encoder",
+        "RunCheckpoints", "TrainingCheckpoint", "load_card_encoder", "load_picker",
+        "load_scorer", "load_training_checkpoint", "save_sealed_encoder",
     },
     "collection_flags": {"add_collection_flags", "collection_caps", "directed_fork_needs"},
     "command_line": {"build_parser", "main"},
@@ -61,7 +60,7 @@ _INTERFACES: dict[str, set[str]] = {
 #: every other package imports ``sealed.domain`` and ``price_predictor`` only.
 _MAY_IMPORT: dict[str, set[str]] = {
     "card_files": set(),
-    "checkpoints": set(),
+    "checkpoints": {"resume"},
     "collection_flags": set(),
     "command_line": set(_INTERFACES) - {"command_line"},
     "corpus_files": set(),

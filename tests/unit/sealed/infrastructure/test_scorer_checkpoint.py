@@ -1,5 +1,6 @@
-"""Unit tests for the scorer's checkpoints: what a run's files hold, and the
-scorer, the run state and the card encoder a saved one reads back as."""
+"""Unit tests for the scorer's checkpoints: what a run's files hold and are
+named, and the scorer, the run state and the card encoder a saved one reads
+back as."""
 
 from __future__ import annotations
 
@@ -14,8 +15,7 @@ from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
 from sealed.infrastructure.checkpoints import (
-    ScorerRunFiles,
-    ScorerSnapshot,
+    RunCheckpoints,
     load_scorer,
     load_training_checkpoint,
 )
@@ -23,6 +23,7 @@ from tests.unit.sealed.checkpoint_files import (
     edit_checkpoint,
     save_picker_checkpoint,
     save_scorer_checkpoint,
+    scorer_run_config,
 )
 
 
@@ -160,8 +161,8 @@ class TestRestoredOptimizer:
         optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
         sum(parameter.sum() for parameter in model.parameters()).backward()
         optimizer.step()
-        ScorerRunFiles(tmp_path, "latest.pt", "best.pt", {}).save(
-            ScorerSnapshot(model, optimizer, 0, 0.5), new_best=False,
+        RunCheckpoints(scorer_run_config(tmp_path), model, optimizer).save(
+            0, 0.5, new_best=False,
         )
 
         loaded = load_training_checkpoint(tmp_path / "latest.pt", DeckScorer)
@@ -225,37 +226,88 @@ class TestPhaseBSealedEncoderEntries:
             load_training_checkpoint(path, DeckScorer)
 
 
-class TestRunFiles:
+def _run(run_dir: Path, encoder: torch.nn.Module | None = None, **flags: Any) -> RunCheckpoints:
+    """The checkpoints of a run in ``run_dir`` configured with ``flags``; a
+    Phase B run's when it trains ``encoder``."""
+    model = _make_model()
+    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+    return RunCheckpoints(scorer_run_config(run_dir, **flags), model, optimizer, encoder)
+
+
+def _files(run_dir: Path) -> list[str]:
+    return sorted(path.name for path in run_dir.iterdir())
+
+
+class TestRunCheckpoints:
     def test_the_directory_is_created_with_the_run(self, tmp_path):
-        ScorerRunFiles(tmp_path / "runs" / "one", "latest.pt", "best.pt", {})
+        _run(tmp_path / "runs" / "one")
 
         assert (tmp_path / "runs" / "one").is_dir()
 
     def test_an_epoch_that_is_no_new_best_writes_latest_only(self, tmp_path):
-        model = _make_model()
-        files = ScorerRunFiles(tmp_path, "latest_x.pt", "best_x.pt", {"lr": 1e-3})
+        checkpoints = _run(tmp_path)
 
-        files.save(_snapshot(model, epoch=1, accuracy=0.5), new_best=False)
+        checkpoints.save(1, 0.5, new_best=False)
 
-        assert load_training_checkpoint(tmp_path / "latest_x.pt", DeckScorer).next_epoch == 2
-        assert not (tmp_path / "best_x.pt").exists()
+        assert load_training_checkpoint(tmp_path / "latest.pt", DeckScorer).next_epoch == 2
+        assert not checkpoints.best_path.exists()
 
     def test_a_new_best_writes_the_same_payload_to_latest_and_best(self, tmp_path):
-        model = _make_model()
-        files = ScorerRunFiles(tmp_path, "latest_x.pt", "best_x.pt", {"lr": 1e-3})
+        checkpoints = _run(tmp_path, lr=1e-3)
 
-        files.save(_snapshot(model, epoch=2, accuracy=0.8), new_best=True)
+        checkpoints.save(2, 0.8, new_best=True)
 
-        for name in ("latest_x.pt", "best_x.pt"):
-            loaded = load_training_checkpoint(tmp_path / name, DeckScorer)
+        for path in (tmp_path / "latest.pt", checkpoints.best_path):
+            loaded = load_training_checkpoint(path, DeckScorer)
             assert (loaded.next_epoch, loaded.best) == (3, 0.8)
-            assert loaded.training_config == {"lr": 1e-3}
+            assert loaded.training_config["lr"] == 1e-3
+
+    def test_the_run_records_its_config_with_paths_as_strings(self, tmp_path):
+        checkpoints = _run(tmp_path, epochs=7)
+
+        checkpoints.save(0, 0.5, new_best=False)
+
+        recorded = load_training_checkpoint(tmp_path / "latest.pt", DeckScorer).training_config
+        assert (recorded["checkpoint_dir"], recorded["epochs"]) == (str(tmp_path), 7)
+        assert list(recorded)[:3] == ["outcomes_path", "cards_path", "checkpoint_dir"]
 
 
-def _snapshot(model: DeckScorer, epoch: int, accuracy: float) -> ScorerSnapshot:
-    return ScorerSnapshot(
-        model, torch.optim.Adam(model.parameters(), lr=1e-3), epoch, accuracy,
-    )
+class TestFileNames:
+    def test_the_best_file_is_named_for_the_architecture_and_the_learning_rate(self, tmp_path):
+        checkpoints = _run(
+            tmp_path, n_layers=3, n_heads=8, n_seeds=2, d_ff=2048, mlp_hidden=128, lr=5e-4,
+        )
+
+        checkpoints.save(0, 0.5, new_best=True)
+
+        assert _files(tmp_path) == ["best_l3_h8_s2_ff2048_mlp128_lr0.0005.pt", "latest.pt"]
+
+    def test_a_phase_b_run_overwrites_no_phase_a_file_of_its_directory(self, tmp_path):
+        """The Phase A files survive a Phase B run unmodified, so a
+        regression is reverted by switching back to them (SC-003)."""
+        _run(tmp_path, lr=1e-5).save(0, 0.5, new_best=True)
+
+        _run(tmp_path, _sealed_encoder(), lr=1e-5, card_encoder_lr=1e-7).save(
+            0, 0.5, new_best=True,
+        )
+
+        assert _files(tmp_path) == [
+            "best_l6_h4_s4_ff1088_mlp256_lr1e-05.pt",
+            "best_phaseB_l6_h4_s4_ff1088_mlp256_lr1e-05_cenclr1e-07.pt",
+            "latest.pt", "latest_phaseB.pt",
+        ]
+
+    @pytest.mark.parametrize(("weighting", "suffix"), [
+        ("none", ""), ("linear", "_mwlin"), ("log", "_mwlog"),
+    ])
+    def test_a_margin_weighted_run_overwrites_no_unweighted_file(
+        self, tmp_path, weighting, suffix,
+    ):
+        _run(tmp_path, lr=1e-5, margin_weighting=weighting).save(0, 0.5, new_best=True)
+
+        assert _files(tmp_path) == [
+            f"best_l6_h4_s4_ff1088_mlp256_lr1e-05{suffix}.pt", f"latest{suffix}.pt",
+        ]
 
 
 def test_load_scorer_is_the_saved_scorer_in_eval_mode_on_the_device(tmp_path):

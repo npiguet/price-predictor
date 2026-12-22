@@ -3,6 +3,8 @@ picker and run state a saved one reads back as."""
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -12,13 +14,13 @@ from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEnt
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.checkpoints import (
-    PickerRunFiles,
-    PickerSnapshot,
+    RunCheckpoints,
     load_picker,
     load_training_checkpoint,
 )
 from tests.unit.sealed.checkpoint_files import (
     edit_checkpoint,
+    picker_run_config,
     save_picker_checkpoint,
     save_scorer_checkpoint,
 )
@@ -30,9 +32,11 @@ def _make_model() -> DeckPicker:
     return DeckPicker(DeckPickerConfig(embedding_dim=EMB_DIM, d_model=EMB_DIM, n_heads=2))
 
 
-def _snapshot(model: DeckPicker, epoch: int = 1, reward: float = 0.0) -> PickerSnapshot:
-    """``model`` with a fresh AdamW optimizer, as a picker checkpoint saves it."""
-    return PickerSnapshot(model, torch.optim.AdamW(model.parameters(), lr=1e-3), epoch, reward)
+def _run(run_dir: Path, **flags: Any) -> RunCheckpoints:
+    """The checkpoints of a picker run in ``run_dir`` configured with ``flags``."""
+    model = _make_model()
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
+    return RunCheckpoints(picker_run_config(run_dir, **flags), model, optimizer)
 
 
 class TestCheckpointRoundTrip:
@@ -68,7 +72,9 @@ class TestCheckpointRoundTrip:
         optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
         sum(parameter.sum() for parameter in model.parameters()).backward()
         optimizer.step()
-        PickerRunFiles(tmp_path, {}).save(PickerSnapshot(model, optimizer, 0, 0.0), new_best=False)
+        RunCheckpoints(picker_run_config(tmp_path), model, optimizer).save(
+            0, 0.0, new_best=False,
+        )
 
         loaded = load_training_checkpoint(tmp_path / "latest.pt", DeckPicker)
         restored = torch.optim.AdamW(loaded.model.parameters(), lr=1e-3)
@@ -123,33 +129,33 @@ class TestCheckpointRoundTrip:
             load_training_checkpoint(path, DeckPicker)
 
 
-class TestRunFiles:
+class TestRunCheckpoints:
     def test_a_run_keeps_latest_and_its_own_timestamped_best(self, tmp_path):
-        files = PickerRunFiles(tmp_path / "run", {"lr": 3e-4})
+        checkpoints = _run(tmp_path / "run")
 
         assert (tmp_path / "run").is_dir()
-        assert files.best_path.parent == tmp_path / "run"
-        assert files.best_path.name.startswith("best_")
-        assert files.best_path.suffix == ".pt"
+        assert checkpoints.best_path.parent == tmp_path / "run"
+        assert re.fullmatch(r"best_\d{8}_\d{6}\.pt", checkpoints.best_path.name)
 
     def test_a_validation_that_is_no_new_best_writes_latest_only(self, tmp_path):
-        files = PickerRunFiles(tmp_path, {"lr": 3e-4})
+        checkpoints = _run(tmp_path)
 
-        files.save(_snapshot(_make_model(), epoch=1, reward=2.0), new_best=False)
+        checkpoints.save(1, 2.0, new_best=False)
 
         loaded = load_training_checkpoint(tmp_path / "latest.pt", DeckPicker)
         assert (loaded.next_epoch, loaded.best) == (2, 2.0)
-        assert not files.best_path.exists()
+        assert not checkpoints.best_path.exists()
 
     def test_a_new_best_writes_the_same_payload_to_latest_and_best(self, tmp_path):
-        files = PickerRunFiles(tmp_path, {"lr": 3e-4})
+        checkpoints = _run(tmp_path, lr=3e-4)
 
-        files.save(_snapshot(_make_model(), epoch=2, reward=3.5), new_best=True)
+        checkpoints.save(2, 3.5, new_best=True)
 
-        for path in (tmp_path / "latest.pt", files.best_path):
+        for path in (tmp_path / "latest.pt", checkpoints.best_path):
             loaded = load_training_checkpoint(path, DeckPicker)
             assert (loaded.next_epoch, loaded.best) == (3, 3.5)
-            assert loaded.training_config == {"lr": 3e-4}
+            assert loaded.training_config["lr"] == 3e-4
+            assert loaded.training_config["checkpoint_dir"] == str(tmp_path)
 
 
 def test_load_picker_is_the_saved_picker_in_eval_mode_on_the_device(tmp_path):

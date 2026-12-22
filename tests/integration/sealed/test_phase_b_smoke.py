@@ -23,7 +23,7 @@ from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCas
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.checkpoints import load_training_checkpoint
-from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
+from tests.unit.sealed.checkpoint_files import best_checkpoint, save_scorer_checkpoint
 from tests.unit.sealed.commands import handler
 
 _ENCODER_D_MODEL = 16
@@ -169,7 +169,7 @@ def test_phase_b_smoke(tmp_path):
     phase_b_dir = tmp_path / "scorer_b"
     config_b = _phase_b_config(fixture, phase_a_best, phase_b_dir)
     result = TrainScorerUseCase().execute(config_b)
-    phase_b_best = phase_b_dir / config_b.best_checkpoint_name()
+    phase_b_best = best_checkpoint(phase_b_dir)
 
     # (a) Phase B checkpoint contains both the scorer and its encoder.
     loaded = load_training_checkpoint(phase_b_best, DeckScorer)

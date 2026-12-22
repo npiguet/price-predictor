@@ -14,7 +14,7 @@ import torch
 from sealed.application.picker_pools import PreparedPool
 from sealed.domain.deck_picker import DeckPicker
 from sealed.domain.deck_scorer import DeckScorer
-from sealed.infrastructure.checkpoints import PickerRunFiles
+from sealed.infrastructure.checkpoints import RunCheckpoints
 
 if TYPE_CHECKING:
     from sealed.application.train_picker import TrainPickerConfig
@@ -43,7 +43,7 @@ class TrainingRun:
     device: torch.device
     training_pools: list[PreparedPool]
     validation_pools: list[PreparedPool]
-    checkpoints: PickerRunFiles
+    checkpoints: RunCheckpoints
     rng: random.Random
     start_epoch: int
 
