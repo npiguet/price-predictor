@@ -19,6 +19,7 @@ from draft.application.generate_draft_data import (
     GenerateDraftDataConfig,
     GenerateDraftDataSupervisor,
     MaxConsecutiveFaultsError,
+    build_labeler,
 )
 
 
@@ -321,43 +322,31 @@ def test_required_agent_defaults_to_none_on_the_config() -> None:
 # The labeler seam: one shared locator (research D14)
 # --------------------------------------------------------------------------- #
 
-def test_build_labeler_uses_a_supplied_locator(monkeypatch) -> None:
+@pytest.fixture
+def searching_over(monkeypatch) -> list:
+    """The converted cards each search builder is made over, the models faked."""
+    seen: list = []
+    monkeypatch.setattr(
+        "sealed.application.deck_building.Builder.searching",
+        lambda _scorer, cards: seen.append(cards),
+    )
+    monkeypatch.setattr(
+        "sealed.infrastructure.checkpoints.load_scorer", lambda _path, _device: object(),
+    )
+    return seen
+
+
+def test_build_labeler_uses_a_supplied_locator(searching_over) -> None:
     """One memoizing locator serves labeler + pick services + trainer."""
-    import draft.application.generate_draft_data as gdd
-
     sentinel = object()
-    captured: dict = {}
-
-    def fake_search(scorer, locator):
-        captured["locator"] = locator
-        return "labeler"
-
-    monkeypatch.setattr(gdd, "_SearchLabeler", fake_search)
-    monkeypatch.setattr(
-        "sealed.infrastructure.checkpoints.load_scorer", lambda _path, _device: object(),
-    )
-
-    gdd.build_labeler(_config(build_method="search"), locator=sentinel)
-    assert captured["locator"] is sentinel
+    build_labeler(_config(build_method="search"), locator=sentinel)
+    assert searching_over == [sentinel]
 
 
-def test_build_labeler_constructs_its_own_locator_when_absent(monkeypatch) -> None:
-    import draft.application.generate_draft_data as gdd
-
-    captured: dict = {}
-
-    def fake_search(scorer, locator):
-        captured["locator"] = locator
-        return "labeler"
-
-    monkeypatch.setattr(gdd, "_SearchLabeler", fake_search)
-    monkeypatch.setattr(
-        "sealed.infrastructure.checkpoints.load_scorer", lambda _path, _device: object(),
-    )
-
-    gdd.build_labeler(_config(build_method="search"))
-
+def test_build_labeler_constructs_its_own_locator_when_absent(searching_over) -> None:
     from sealed.infrastructure.card_files import ConvertedCards
-    assert isinstance(captured["locator"], ConvertedCards)
+
+    build_labeler(_config(build_method="search"))
+    assert [type(cards) for cards in searching_over] == [ConvertedCards]
 
 

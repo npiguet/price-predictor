@@ -15,12 +15,16 @@ torch/Forge); the surrounding builder/scorer wiring reuses ``sealed``.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from sealed.application.deck_building import Builder
 
 
 def _log(message: str) -> None:
@@ -128,15 +132,10 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
     """Build each pool with picker + two deck searches, score, and diagnose."""
     import torch
 
-    from sealed.application.deck_assembly import (
-        assemble_full_deck,
-        load_pool_embeddings,
-    )
-    from sealed.application.deck_building import score_decks
-    from sealed.domain.deck_picker import pick_walk
-    from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
+    from sealed.application.deck_building import Builder, score_decks
+    from sealed.domain.deck_search import NONLAND_DECK_SIZE
     from sealed.infrastructure.card_files import ConvertedCards
-    from sealed.infrastructure.checkpoints import load_picker, load_scorer
+    from sealed.infrastructure.checkpoints import load_scorer
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     locator = ConvertedCards(
@@ -144,52 +143,42 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
     )
 
     scorer = load_scorer(config.scorer_checkpoint, device)
-    picker = load_picker(config.picker_checkpoint, device)
+    picker = Builder.picking(config.picker_checkpoint, locator)
+    search = Builder.searching(scorer, locator)
     _log(f"Loaded scorer + picker on {device}")
 
     pools = _source_pools(config)
     _log(f"Sourced {len(pools)} pools; building picker + 2 deck searches each...")
 
-    picker_scores: list[float] = []
-    search_a: list[float] = []
-    search_b: list[float] = []
-    skipped = 0
+    def scores_of(pool: list[str]) -> list[float]:
+        builds = (builder.build(pool) for builder in (picker, search, search))
+        return score_decks(scorer, [deck for deck in builds if deck is not None], locator)
+
+    scored = _score_buildable(pools, picker, scores_of)
+    _log(
+        f"Done: {len(scored)} pools scored "
+        f"({len(pools) - len(scored)} skipped for < {NONLAND_DECK_SIZE} embeddable cards)"
+    )
+    return compute_diagnostic(
+        [picked for picked, _, _ in scored], [first for _, first, _ in scored],
+        [second for _, _, second in scored],
+    )
+
+
+def _score_buildable(
+    pools: list[list[str]], builder: Builder, scores_of: Callable[[list[str]], list[float]],
+) -> list[list[float]]:
+    """``scores_of`` each pool ``builder`` can build from, with a progress line
+    every twentieth of the pools."""
+    scored: list[list[float]] = []
     total = len(pools)
     report_every = max(1, total // 20)
     for i, pool in enumerate(pools, start=1):
-        embeddings, valid = load_pool_embeddings(pool, locator)
-        if len(valid) < NONLAND_DECK_SIZE:
-            skipped += 1
-            if i % report_every == 0 or i == total:
-                _log(f"  {i}/{total} pools  ({len(picker_scores)} scored, {skipped} skipped)")
-            continue
-        embs = [embeddings[n] for n in valid]
-        arr = np.stack(embs).astype(np.float32)
-        cards = torch.from_numpy(arr).unsqueeze(0).to(device)
-        mask = torch.ones(1, arr.shape[0], dtype=torch.bool, device=device)
-        with torch.no_grad():
-            logits, _ = picker(cards, mask)
-        picker_deck = assemble_full_deck(
-            pick_walk(logits[0].cpu(), embs, valid), locator,
-        )
-        search_deck_a = assemble_full_deck(
-            DeckSearch(scorer, embeddings).build(valid), locator,
-        )
-        search_deck_b = assemble_full_deck(
-            DeckSearch(scorer, embeddings).build(valid), locator,
-        )
-        scores = score_decks(scorer, [picker_deck, search_deck_a, search_deck_b], locator)
-        picker_scores.append(scores[0])
-        search_a.append(scores[1])
-        search_b.append(scores[2])
+        if builder.can_build(pool):
+            scored.append(scores_of(pool))
         if i % report_every == 0 or i == total:
-            _log(f"  {i}/{total} pools  ({len(picker_scores)} scored, {skipped} skipped)")
-
-    _log(
-        f"Done: {len(picker_scores)} pools scored "
-        f"({skipped} skipped for < {NONLAND_DECK_SIZE} embeddable cards)"
-    )
-    return compute_diagnostic(picker_scores, search_a, search_b)
+            _log(f"  {i}/{total} pools  ({len(scored)} scored, {i - len(scored)} skipped)")
+    return scored
 
 
 def _source_pools(config: ValidateBuilderConfig) -> list[list[str]]:

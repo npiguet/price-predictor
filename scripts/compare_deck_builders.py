@@ -14,11 +14,8 @@ with mana cost). Every deck's score header is rated by the *same* teacher
 scorer, so the three files are directly comparable pool-by-pool: ``Deck N`` is
 the same pool in all three files.
 
-This deliberately reuses the real use-case build methods
-(``BuildDecksUseCase`` / ``PickDecksUseCase``) so the decks match exactly what
-the CLI commands would produce. Those per-deck methods are private: the use
-cases expose only whole-file ``execute``, which cannot share one scorer across
-the three methods or keep the outputs pool-aligned.
+The decks come from the builders the two commands run (``Builder``), so they
+match exactly what the commands would produce.
 
 Example:
     python scripts/compare_deck_builders.py \
@@ -33,21 +30,17 @@ from __future__ import annotations
 
 import argparse
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 
 import torch
 
 from price_predictor.infrastructure.run_manifest import ScriptRun, run_script
 from price_predictor.infrastructure.torch_checkpoint import exit_2_on_missing_entry
-from sealed.application.build_decks import BuildDecksConfig, BuildDecksUseCase
-from sealed.application.deck_assembly import load_pool_embeddings
-from sealed.application.deck_building import format_decks_for_display, score_decks
-from sealed.application.pick_decks import LoadedPicker, PickDecksUseCase
+from sealed.application.deck_building import Builder, format_decks_for_display, score_decks
 from sealed.domain.deck import SealedPool
-from sealed.domain.deck_search import NONLAND_DECK_SIZE
+from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearchSettings
 from sealed.infrastructure.card_files import ConvertedCards
-from sealed.infrastructure.checkpoints import load_picker, load_scorer
+from sealed.infrastructure.checkpoints import load_scorer
 from sealed.infrastructure.corpus_files import read_pools
 from sealed.infrastructure.forge_workers import PlaytestConnector
 
@@ -86,51 +79,14 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     return ap.parse_args(argv)
 
 
-def _load_pools(args: argparse.Namespace) -> tuple[Path, list[SealedPool]]:
+def _load_pools(args: argparse.Namespace) -> list[SealedPool]:
     if args.pools_path is not None:
         _log(f"Using existing pools: {args.pools_path}")
-        return args.pools_path, read_pools(args.pools_path)
+        return read_pools(args.pools_path)
     pools_dir = args.output_dir / "pools"
     _log(f"Generating {args.size} pools (set={args.set_code or 'random'})...")
     PlaytestConnector().generate_pools(args.set_code, args.size, pools_dir)
-    pools_file = pools_dir / "pools.txt"
-    return pools_file, read_pools(pools_file)
-
-
-def _keep_buildable(
-    raw_pools: list[SealedPool], locator: ConvertedCards,
-) -> list[list[str]]:
-    """Keep only pools with >=23 embeddable cards.
-
-    The scorer and picker builders skip pools below that threshold, so
-    pre-filtering keeps all three output files line-aligned (Deck N is the
-    same pool in each).
-    """
-    return [pool.cards for pool in raw_pools
-            if len(load_pool_embeddings(pool.cards, locator)[1]) >= NONLAND_DECK_SIZE]
-
-
-@dataclass(frozen=True)
-class BuilderSetup:
-    """What the deck-builder method needs to build one deck per pool."""
-
-    use_case: BuildDecksUseCase
-    scorer: object
-    locator: ConvertedCards
-    config: BuildDecksConfig
-
-
-@dataclass(frozen=True)
-class PickerSetup:
-    """What the deck-picker method needs to build one deck per pool."""
-
-    use_case: PickDecksUseCase
-    picker: object
-    picker_dim: int
-    locator: ConvertedCards
-    device: torch.device
-    picker_checkpoint: Path
-    cards_path: Path
+    return read_pools(pools_dir / "pools.txt")
 
 
 def _log_progress(label: str, i: int, total: int, step: int) -> None:
@@ -138,30 +94,15 @@ def _log_progress(label: str, i: int, total: int, step: int) -> None:
         _log(f"  {label} {i}/{total}")
 
 
-def _build_builder_decks(kept: list[list[str]], setup: BuilderSetup) -> list[list[str]]:
+def _build_decks(label: str, builder: Builder, pools: list[list[str]]) -> list[list[str]]:
+    """The builder's deck for each of the buildable ``pools``, with a progress line now and then."""
     decks: list[list[str]] = []
-    step = max(1, len(kept) // 20)
-    for i, names in enumerate(kept, 1):
-        deck = setup.use_case._build_one_deck(
-            setup.scorer, names, setup.locator, setup.config)
-        decks.append(list(deck.cards) if deck is not None else [])
-        _log_progress("deck-builder", i, len(kept), step)
-    return decks
-
-
-def _build_picker_decks(kept: list[list[str]], setup: PickerSetup) -> list[list[str]]:
-    decks: list[list[str]] = []
-    step = max(1, len(kept) // 20)
-    width_checked = False
-    picker = LoadedPicker(setup.picker, setup.picker_dim, setup.locator, setup.device)
-    for i, names in enumerate(kept, 1):
-        embs, valid = load_pool_embeddings(names, setup.locator)
-        if not width_checked:
-            setup.use_case._check_width(setup.picker_dim, embs[valid[0]].shape[0],
-                                        setup.picker_checkpoint, setup.cards_path)
-            width_checked = True
-        decks.append(list(setup.use_case._build_one_deck(picker, embs, valid).cards))
-        _log_progress("deck-picker", i, len(kept), step)
+    step = max(1, len(pools) // 20)
+    for i, pool in enumerate(pools, 1):
+        deck = builder.build(pool)
+        assert deck is not None
+        decks.append(deck)
+        _log_progress(label, i, len(pools), step)
     return decks
 
 
@@ -180,57 +121,48 @@ def main(argv: list[str]) -> int:
 
 def _run(args: argparse.Namespace) -> int:
     _log(f"Output dir: {args.output_dir}")
-    locator = ConvertedCards(args.cards_path)
+    cards = ConvertedCards(args.cards_path)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    pools_file, raw_pools = _load_pools(args)
-    kept = _keep_buildable(raw_pools, locator)
-    skipped = len(raw_pools) - len(kept)
+    raw_pools = _load_pools(args)
+    # One teacher scorer instance both builds the deck-builder decks and scores
+    # every method's decks, so the score headers are directly comparable.
+    with exit_2_on_missing_entry():
+        scorer = load_scorer(args.scorer_checkpoint, device)
+        picker = Builder.picking(args.picker_checkpoint, cards)
+    search = Builder.searching(scorer, cards, DeckSearchSettings(
+        temperature=args.sa_temperature, cooling=args.sa_cooling,
+        max_iterations=args.sa_max_iterations,
+    ))
+
+    # A builder skips a pool it cannot build from: leaving those out for every
+    # method keeps the three files aligned (Deck N is the same pool in each).
+    kept = [pool.cards for pool in raw_pools if search.can_build(pool.cards)]
     _log(f"{len(kept)} usable pools "
-         f"({skipped} skipped for <{NONLAND_DECK_SIZE} embeddable cards)")
+         f"({len(raw_pools) - len(kept)} skipped for <{NONLAND_DECK_SIZE} embeddable cards)")
     if not kept:
         _log("No usable pools; aborting.")
         return 1
-
-    # One teacher scorer instance both builds the deck-builder decks and scores
-    # every method's decks, so the score headers are directly comparable.
-    builder = BuildDecksUseCase()
-    with exit_2_on_missing_entry():
-        scorer = load_scorer(args.scorer_checkpoint, device)
-        picker = load_picker(args.picker_checkpoint, device)
-    picker_uc = PickDecksUseCase()
-    picker_dim = picker.config.embedding_dim
-    bd_config = BuildDecksConfig(
-        pools_path=pools_file, label="deck-builder",
-        checkpoint=args.scorer_checkpoint, cards_path=args.cards_path,
-        output=args.output_dir / "deck-builder.txt",  # never written: decks stay in memory
-        sa_temperature=args.sa_temperature, sa_cooling=args.sa_cooling,
-        sa_max_iterations=args.sa_max_iterations,
-    )
 
     _log("Building forge-best decks (Forge JVM)...")
     forge_decks = PlaytestConnector().build_forge_best_decks(kept)
 
     _log("Building deck-builder (scorer deck search) decks...")
-    builder_decks = _build_builder_decks(
-        kept, BuilderSetup(use_case=builder, scorer=scorer, locator=locator, config=bd_config))
+    search_decks = _build_decks("deck-builder", search, kept)
 
     _log("Building deck-picker decks...")
-    picker_decks = _build_picker_decks(kept, PickerSetup(
-        use_case=picker_uc, picker=picker, picker_dim=picker_dim, locator=locator,
-        device=device, picker_checkpoint=args.picker_checkpoint, cards_path=args.cards_path,
-    ))
+    picker_decks = _build_decks("deck-picker", picker, kept)
 
     _log("\nScoring all decks with the teacher scorer and writing files:")
     for name, decks in (
         ("forge-best", forge_decks),
-        ("deck-builder", builder_decks),
+        ("deck-builder", search_decks),
         ("deck-picker", picker_decks),
     ):
-        scores = score_decks(scorer, decks, locator)
+        scores = score_decks(scorer, decks, cards)
         out = args.output_dir / f"{name}.txt"
         out.write_text(
-            format_decks_for_display(decks, locator, scores), encoding="utf-8",
+            format_decks_for_display(decks, cards, scores), encoding="utf-8",
         )
         mean = sum(scores) / len(scores) if scores else 0.0
         _log(f"  {name:<13} {len(decks):>4} decks  mean_score={mean:+.4f}  -> {out}")

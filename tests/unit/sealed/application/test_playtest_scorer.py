@@ -11,6 +11,7 @@ import pytest
 
 from price_predictor.domain.entities import TransformerConfig
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
+from sealed.application.deck_building import Builder
 from sealed.application.playtest_scorer import (
     ScorerPlaytestUseCase,
     build_deck_pairs,
@@ -100,7 +101,8 @@ class TestBuildDeckPairs:
         connector = _PoolEchoConnector()
 
         a_decks, b_decks = build_deck_pairs(
-            tiny_scorer().eval(), pools, _EmbeddedCardsLocator(embedded), connector,
+            Builder.searching(tiny_scorer().eval(), _EmbeddedCardsLocator(embedded)),
+            pools, connector,
         )
 
         assert connector.pools_sent == [pools[0], pools[2]]

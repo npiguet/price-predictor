@@ -27,11 +27,14 @@ from collections.abc import Callable, Generator, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from draft.application.agent_mix import format_agent_mix
 from draft.domain.draft_geometry import Booster, Drafter, DraftGeometry, DraftRecord
 from draft.infrastructure.draft_record_io import append_record, count_complete_records
+
+if TYPE_CHECKING:
+    from sealed.application.deck_building import Builder
 
 SENTINEL = "<<DRAFT-EVENT-JSON>>"
 PICK_REQUEST_SENTINEL = "<<DRAFT-PICK-REQUEST>>"
@@ -367,6 +370,7 @@ def build_labeler(
     """
     import torch
 
+    from sealed.application.deck_building import Builder
     from sealed.infrastructure.card_files import ConvertedCards
     from sealed.infrastructure.checkpoints import load_scorer
 
@@ -379,61 +383,19 @@ def build_labeler(
     scorer = load_scorer(config.scorer_checkpoint, device)
 
     if config.build_method == "search":
-        return _SearchLabeler(scorer, locator)
-    return _PickerLabeler(config.picker_checkpoint, scorer, locator, device)
+        builder = Builder.searching(scorer, locator)
+    else:
+        builder = Builder.picking(config.picker_checkpoint, locator)
+    return _BuilderLabeler(builder, scorer, locator)
 
 
-#: One pool a picker forward can take: its index in the pod, its embeddable
-#: card names and their embeddings.
-_PreparedPool = tuple[int, list[str], list]
+class _BuilderLabeler:
+    """Builds each pool's deck with ``builder`` and scores it with ``scorer``."""
 
-#: A deck built for the pool at this index of the pod.
-_BuiltDeck = tuple[int, list[str]]
-
-
-def _embeddable_pools(pools: list[list[str]], locator) -> list[_PreparedPool]:
-    """The pools with enough embeddable cards to build a deck from; the others
-    (< 23 cards) fail to ``([], None)``."""
-    from sealed.application.deck_assembly import load_pool_embeddings
-    from sealed.domain.deck_search import NONLAND_DECK_SIZE
-
-    prepared: list[_PreparedPool] = []
-    for i, pool in enumerate(pools):
-        embeddings, valid = load_pool_embeddings(pool, locator)
-        if len(valid) < NONLAND_DECK_SIZE:
-            continue
-        prepared.append((i, valid, [embeddings[n] for n in valid]))
-    return prepared
-
-
-def _scored_results(
-    scorer, locator, n_pools: int, built: list[_BuiltDeck],
-) -> list[tuple[list[str], float | None]]:
-    """One batched scorer forward over the ``built`` decks; every other pool of
-    the pod is a failed build."""
-    from sealed.application.deck_building import score_decks
-
-    results: list[tuple[list[str], float | None]] = [([], None) for _ in range(n_pools)]
-    if built:
-        scores = score_decks(scorer, [deck for _, deck in built], locator)
-        for j, (i, deck) in enumerate(built):
-            results[i] = (deck, float(scores[j]))
-    return results
-
-
-class _PickerLabeler:
-    """Picker forward + pick walk + basics, then scorer (mirrors pick_decks)."""
-
-    def __init__(self, picker_checkpoint, scorer, locator, device) -> None:
-        import torch
-
-        from sealed.infrastructure.checkpoints import load_picker
-
-        self._torch = torch
-        self._model = load_picker(picker_checkpoint, device)
+    def __init__(self, builder: Builder, scorer, cards) -> None:
+        self._builder = builder
         self._scorer = scorer
-        self._locator = locator
-        self._device = device
+        self._cards = cards
 
     def build_and_score(self, pool: list[str]) -> tuple[list[str], float | None]:
         return self.build_and_score_many([pool])[0]
@@ -441,81 +403,15 @@ class _PickerLabeler:
     def build_and_score_many(
         self, pools: list[list[str]],
     ) -> list[tuple[list[str], float | None]]:
-        """Label a whole pod in one picker forward + one scorer forward.
+        """Label a whole pod, its decks scored in one forward pass. A pool the
+        builder cannot build from (< 23 embeddable cards) is a failed build,
+        ``([], None)``."""
+        from sealed.application.deck_building import score_decks
 
-        Pools with < 23 embeddable cards fail to ``([], None)`` and are left out
-        of both batches; the rest are zero-padded to the pod's longest pool,
-        run through the picker once, decomposed into decks, and scored once.
-        """
-        prepared = _embeddable_pools(pools, self._locator)
-        built = self._pick_decks(prepared)
-        return _scored_results(self._scorer, self._locator, len(pools), built)
-
-    def _pick_decks(self, prepared: list[_PreparedPool]) -> list[_BuiltDeck]:
-        """The decks the picker chooses for ``prepared`` pools."""
-        from sealed.application.deck_assembly import assemble_full_deck
-        from sealed.domain.deck_picker import pick_walk
-
-        built: list[_BuiltDeck] = []
-        if not prepared:
-            return built
-        logits_cpu = self._picker_logits(prepared)
-        for row, (i, valid, embs) in enumerate(prepared):
-            chosen = pick_walk(logits_cpu[row, : len(embs)], embs, valid)
-            built.append((i, assemble_full_deck(chosen, self._locator)))
-        return built
-
-    def _picker_logits(self, prepared: list[_PreparedPool]):
-        """One picker forward over ``prepared`` pools zero-padded to the longest."""
-        import numpy as np
-
-        torch = self._torch
-        b = len(prepared)
-        max_n = max(len(embs) for _, _, embs in prepared)
-        dim = prepared[0][2][0].shape[0]
-        arr = np.zeros((b, max_n, dim), dtype=np.float32)
-        mask_np = np.zeros((b, max_n), dtype=bool)
-        for row, (_, _, embs) in enumerate(prepared):
-            arr[row, : len(embs)] = np.stack(embs)
-            mask_np[row, : len(embs)] = True
-        cards = torch.from_numpy(arr).to(self._device)
-        mask = torch.from_numpy(mask_np).to(self._device)
-        with torch.no_grad():
-            logits, _ = self._model(cards, mask)
-        return logits.cpu()  # single device->host sync for the pod
-
-
-class _SearchLabeler:
-    """Deck search + basics, then scorer (mirrors build-decks)."""
-
-    def __init__(self, scorer, locator) -> None:
-        self._scorer = scorer
-        self._locator = locator
-
-    def build_and_score(self, pool: list[str]) -> tuple[list[str], float | None]:
-        return self.build_and_score_many([pool])[0]
-
-    def build_and_score_many(
-        self, pools: list[list[str]],
-    ) -> list[tuple[list[str], float | None]]:
-        """Per-pool deck search (independent), then one batched scorer forward."""
-        from sealed.application.deck_assembly import (
-            assemble_full_deck,
-            load_pool_embeddings,
-        )
-        from sealed.domain.deck_search import (
-            NONLAND_DECK_SIZE,
-            DeckSearch,
-        )
-
-        built: list[_BuiltDeck] = []
-        for i, pool in enumerate(pools):
-            embeddings, valid = load_pool_embeddings(pool, self._locator)
-            if len(valid) < NONLAND_DECK_SIZE:
-                continue
-            chosen = DeckSearch(self._scorer, embeddings).build(valid)
-            built.append((i, assemble_full_deck(chosen, self._locator)))
-        return _scored_results(self._scorer, self._locator, len(pools), built)
+        decks = self._builder.build_many(pools)
+        built = [deck for deck in decks if deck is not None]
+        scores = iter(score_decks(self._scorer, built, self._cards))
+        return [([], None) if deck is None else (deck, float(next(scores))) for deck in decks]
 
 
 # --------------------------------------------------------------------------- #

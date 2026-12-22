@@ -2,18 +2,33 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
+import pytest
 import torch
 
-from draft.application.generate_draft_data import _label_pools, _PickerLabeler
+from draft.application.generate_draft_data import (
+    GenerateDraftDataConfig,
+    _label_pools,
+    build_labeler,
+)
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
-from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
+from tests.unit.sealed.checkpoint_files import (
+    TINY_SCORER,
+    save_picker_checkpoint,
+    save_scorer_checkpoint,
+    tiny_scorer,
+)
 
-_DIM = 64  # >= FEATURE_COUNT (32) and divisible by the head counts below
+_DIM = TINY_SCORER.d_model
 
 
-class _FakeLocator:
-    """Embeddings by name (IS_LAND=0 -> all nonland cards); no card text."""
+class _AnyCard:
+    """Converted cards that know every name: a random embedding (IS_LAND=0, so
+    a nonland card) and no card text."""
+
+    embeddings_dir = Path("cards")
 
     def __init__(self) -> None:
         self._tbl: dict[str, np.ndarray] = {}
@@ -29,26 +44,25 @@ class _FakeLocator:
         return None
 
 
-def _picker_labeler() -> _PickerLabeler:
+@pytest.fixture
+def lab(tmp_path):
+    """The labeler ``build_labeler`` makes over a tiny picker and scorer."""
     torch.manual_seed(0)
     np.random.seed(0)
-    scorer = DeckScorer(
-        ScorerConfig(d_model=_DIM, n_heads=4, n_seeds=4, d_ff=128, mlp_hidden=32, dropout=0.0),
-    ).eval()
-    picker = DeckPicker(
-        DeckPickerConfig(embedding_dim=_DIM, n_heads=8, n_layers=2, dropout=0.0),
-    ).eval()
-    lab = _PickerLabeler.__new__(_PickerLabeler)
-    lab._torch = torch
-    lab._model = picker
-    lab._scorer = scorer
-    lab._locator = _FakeLocator()
-    lab._device = torch.device("cpu")
-    return lab
+    save_scorer_checkpoint(tmp_path / "scorer.pt", tiny_scorer())
+    save_picker_checkpoint(
+        tmp_path / "picker.pt",
+        DeckPicker(DeckPickerConfig(embedding_dim=_DIM, n_heads=8, n_layers=2)),
+    )
+    config = GenerateDraftDataConfig(
+        output_path=tmp_path / "drafts.jsonl", n_drafts=1, agent_mix=[],
+        scorer_checkpoint=tmp_path / "scorer.pt", picker_checkpoint=tmp_path / "picker.pt",
+        cards_path=tmp_path, build_method="picker", worker_log_dir=tmp_path,
+    )
+    return build_labeler(config, locator=_AnyCard())
 
 
-def test_batched_picker_matches_per_pool() -> None:
-    lab = _picker_labeler()
+def test_batched_picker_matches_per_pool(lab) -> None:
     pools = [
         [f"p0_{i}" for i in range(45)],   # normal draft pool
         [f"p1_{i}" for i in range(30)],   # shorter
@@ -73,8 +87,7 @@ def _assert_same_score(single: float | None, batched: float | None) -> None:
     assert abs(single - batched) < 1e-4
 
 
-def test_too_small_pool_fails_in_batch() -> None:
-    lab = _picker_labeler()
+def test_too_small_pool_fails_in_batch(lab) -> None:
     results = lab.build_and_score_many([["a", "b"], [f"c{i}" for i in range(45)]])
     assert results[0] == ([], None)        # < 23 embeddable cards
     assert results[1][0] and results[1][1] is not None

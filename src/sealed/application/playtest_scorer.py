@@ -11,13 +11,9 @@ from pathlib import Path
 
 import torch
 
-from sealed.application.deck_assembly import (
-    assemble_full_deck,
-    load_pool_embeddings,
-)
-from sealed.application.deck_building import format_decks_for_display, score_decks
+from sealed.application.deck_building import Builder, format_decks_for_display, score_decks
 from sealed.domain.deck_scorer import DeckScorer
-from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch
+from sealed.domain.deck_search import NONLAND_DECK_SIZE
 from sealed.domain.playtest_results import PlaytestResults, aggregate_results
 from sealed.domain.round_robin_scheduling import row_major_pairings, split_evenly
 from sealed.infrastructure.card_files import ConvertedCards
@@ -67,7 +63,9 @@ class ScorerPlaytestUseCase:
 
             pools = self._generate_pools(config.pools, work_dir, config.set_code)
 
-            deck_pairs = build_deck_pairs(model, pools, locator, playtest_connector)
+            deck_pairs = build_deck_pairs(
+                Builder.searching(model, locator), pools, playtest_connector,
+            )
             self._dump_decks(work_dir, model, deck_pairs, locator)
             a_decks, b_decks = deck_pairs
 
@@ -136,9 +134,8 @@ class ScorerPlaytestUseCase:
 
 
 def build_deck_pairs(
-    model: DeckScorer,
+    builder: Builder,
     pools: list[list[str]],
-    locator: ConvertedCards,
     playtest_connector: PlaytestConnector,
 ) -> tuple[list[list[str]], list[list[str]]]:
     """Build a scorer deck (A) and a forge-best deck (B) for every usable pool.
@@ -147,7 +144,7 @@ def build_deck_pairs(
     i-th A-deck and the i-th B-deck always come from the same pool: a pool
     delta compares the two decks of one pool.
     """
-    usable = _usable_pools(pools, locator)
+    usable = [pool for pool in pools if builder.can_build(pool)]
     skipped = len(pools) - len(usable)
     if skipped:
         print(
@@ -156,37 +153,11 @@ def build_deck_pairs(
         )
 
     print(f"Building {len(usable)} scorer decks (A)...")
-    a_decks = _build_a_decks(model, usable, locator)
+    a_decks = [deck for deck in map(builder.build, usable) if deck is not None]
 
     print(f"Building {len(usable)} forge-best decks (B)...")
     b_decks = playtest_connector.build_forge_best_decks(usable)
     return a_decks, b_decks
-
-
-def _usable_pools(
-    pools: list[list[str]], locator: ConvertedCards,
-) -> list[list[str]]:
-    """The pools with at least ``NONLAND_DECK_SIZE`` embedded cards, in order."""
-    return [
-        pool for pool in pools
-        if len(load_pool_embeddings(pool, locator)[1]) >= NONLAND_DECK_SIZE
-    ]
-
-
-def _build_a_decks(
-    model: DeckScorer,
-    pools: list[list[str]],
-    locator: ConvertedCards,
-) -> list[list[str]]:
-    """Build one 40-card scorer deck per pool via deck search.
-
-    Every pool must be usable (``_usable_pools``)."""
-    a_decks = []
-    for pool_names in pools:
-        pool_embeddings, valid_names = load_pool_embeddings(pool_names, locator)
-        picked_cards = DeckSearch(model, pool_embeddings).build(valid_names)
-        a_decks.append(assemble_full_deck(picked_cards, locator))
-    return a_decks
 
 
 def write_round_robin_matches(
