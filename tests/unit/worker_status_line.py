@@ -1,11 +1,15 @@
 """Worker status lines as ``WorkerStatus`` prints them, for the tests that feed
-a supervisor or a log scan worker logs (``price_predictor.domain.worker_status``)."""
+a supervisor or a log scan worker logs.
+
+``stand_in_worker.py`` runs as a child process on this module, so it imports
+nothing of ours: the child needs no ``PYTHONPATH`` and starts in less time."""
 
 from __future__ import annotations
 
 import json
 
-from price_predictor.domain.worker_status import STATUS_PREFIX
+#: ``WorkerStatus.LINE``, which ``test_worker_status.py`` holds this to.
+STATUS_PREFIX = "Effect records: status: "
 
 #: ``PinnedForgePreferences.PINNED`` as the line spells it.
 PINNED_PREFERENCES = {

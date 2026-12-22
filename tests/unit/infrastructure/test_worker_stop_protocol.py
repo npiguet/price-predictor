@@ -202,12 +202,22 @@ class _Run:
     def run_until(self, reached: Callable[[], bool], *, seconds: float = 30.0) -> float:
         """``run()``, asked to shut down as soon as ``reached()``."""
         def stop_when_reached() -> None:
-            deadline = time.monotonic() + seconds
-            while not reached() and time.monotonic() < deadline:
-                time.sleep(0.02)
+            self.wait_until(reached, seconds=seconds)
             self.pool.request_shutdown()
 
         return self.run(after=0, action=stop_when_reached, seconds=seconds)
+
+    @staticmethod
+    def wait_until(reached: Callable[[], bool], *, seconds: float = 30.0) -> None:
+        """Block until ``reached()``, or for ``seconds``."""
+        deadline = time.monotonic() + seconds
+        while not reached() and time.monotonic() < deadline:
+            time.sleep(0.02)
+
+    def all_asked_to_stop(self) -> bool:
+        """Whether the pool has asked every slot's worker to stop."""
+        return all(self.logs.stop_path_for(slot).exists()
+                   for slot in range(self.pool._worker_count))
 
     def newest_has_played(self) -> bool:
         """Whether a pool of one's present worker is past its start: a match was
@@ -217,9 +227,7 @@ class _Run:
     def _fire_once_started(self, after: float, action, patience: float) -> None:
         """Wait (at most ``patience`` seconds) until every slot's log holds the
         startup line, then ``action`` ``after`` seconds later."""
-        deadline = time.monotonic() + patience
-        while not self._all_started() and time.monotonic() < deadline:
-            time.sleep(0.02)
+        self.wait_until(self._all_started, seconds=patience)
         time.sleep(after)
         action()
 
@@ -291,11 +299,11 @@ class TestAGracefulStop:
     def test_the_pool_returns_only_once_every_worker_has_ended(self, tmp_path, runs):
         """The job object kills the workers when the supervisor exits, so a
         stop still under way when ``run`` returned would be a kill."""
-        run = runs(tmp_path, settings=_settings(), game_seconds=1.5)
+        run = runs(tmp_path, settings=_settings(), game_seconds=0.6)
 
-        elapsed = run.run(after=0.5, once_started=True)
+        elapsed = run.run(after=0.1, once_started=True)
 
-        assert elapsed >= 1.4, "it returned before the game in progress ended"
+        assert elapsed >= 0.6, "it returned before the game in progress ended"
         assert all(proc.poll() is not None for proc in run.started)
         assert run.pool.stops.stopped == 2
         assert run.pool.survivors == []
@@ -325,26 +333,26 @@ class TestAGracefulStop:
 class TestTheTimeout:
     @pytest.mark.real_process_kill
     def test_a_worker_that_does_not_stop_is_killed_and_reported(self, tmp_path, runs, capsys):
-        run = runs(tmp_path, settings=_settings(timeout=0.5), behaviour="ignore", game_seconds=0.1)
+        run = runs(tmp_path, settings=_settings(timeout=0.2), behaviour="ignore", game_seconds=0.1)
 
-        elapsed = run.run(after=0.5, once_started=True)
+        elapsed = run.run(after=0.1, once_started=True)
 
         assert elapsed < 8
         assert all(proc.poll() not in (None, 0) for proc in run.started)
         stops = run.pool.stops
         assert (stops.stopped, stops.killed) == (0, 2)
         assert stop_line_of(run.log()) is None
-        assert "did not stop within 0.5s of the request; its game is cut" in capsys.readouterr().out
+        assert "did not stop within 0.2s of the request; its game is cut" in capsys.readouterr().out
 
     def test_a_second_interrupt_kills_at_once(self, tmp_path, runs):
         run = runs(tmp_path, settings=_settings(timeout=60), behaviour="ignore")
 
         def interrupt_twice():
             run.pool._handle_signal(signal.SIGINT, None)
-            time.sleep(0.5)
+            run.wait_until(run.all_asked_to_stop)
             run.pool._handle_signal(signal.SIGINT, None)
 
-        elapsed = run.run(after=0.3, action=interrupt_twice, once_started=True)
+        elapsed = run.run(after=0.1, action=interrupt_twice, once_started=True)
 
         assert elapsed < 10
         assert run.pool.interrupted
@@ -377,8 +385,8 @@ class TestTheRecycleOfTheLongestRunningWorker:
         recycle waits for: the pool kills its longest-running worker each
         status interval, cutting the game, and starts a fresh one. Each kill
         is counted once, as ``killed``."""
-        run = runs(tmp_path, settings=_settings(timeout=0.5), shape=PoolShape(status_interval=1),
-                   game_seconds=30)
+        run = runs(tmp_path, settings=_settings(timeout=0.2),
+                   shape=PoolShape(status_interval=0.3), game_seconds=30)
 
         run.run_until(lambda: len(run.started) >= 4)
 
@@ -399,10 +407,10 @@ class TestTheRecycleOfTheLongestRunningWorker:
     ):
         """Workers asked to finish their game are allowed to, however many
         status intervals that takes."""
-        run = runs(tmp_path, settings=_settings(timeout=60), shape=PoolShape(status_interval=1),
-                   game_seconds=2.5)
+        run = runs(tmp_path, settings=_settings(timeout=60),
+                   shape=PoolShape(status_interval=0.4), game_seconds=1.0)
 
-        run.run(after=0.5, once_started=True)
+        run.run(after=0.1, once_started=True)
 
         assert killed_process_trees == []
         stops = run.pool.stops
@@ -413,7 +421,7 @@ class TestRecycling:
     def test_a_worker_recycles_itself_at_a_game_end_and_is_restarted(
         self, tmp_path, runs, capsys, killed_process_trees,
     ):
-        run = runs(tmp_path, settings=_settings(recycle_seconds=0.6),
+        run = runs(tmp_path, settings=_settings(recycle_seconds=0.3),
                    shape=PoolShape(workers=1), game_seconds=0.1)
 
         # A worker still starting when the stop comes is killed.
@@ -422,7 +430,7 @@ class TestRecycling:
         assert killed_process_trees == []
         assert run.pool.stops.recycled >= 2
         assert len(run.started) > 2
-        assert "recycling after 0.6 s" in run.log()
+        assert "recycling after 0.3 s" in run.log()
         assert "recycled itself at a game end" in capsys.readouterr().out
 
     def test_a_worker_that_recycles_before_its_first_match_failed_to_start(
@@ -497,9 +505,9 @@ class TestCtrlC:
         """The console's Ctrl-C reaches the supervisor alone (the workers run
         in groups of their own): its handler asks each worker to stop, and
         each ends at its game's end, a stop, never a crash or a kill."""
-        run = runs(tmp_path, settings=_settings(timeout=60), game_seconds=1.0)
+        run = runs(tmp_path, settings=_settings(timeout=60), game_seconds=0.4)
 
-        elapsed = run.run(after=0.5, once_started=True,
+        elapsed = run.run(after=0.1, once_started=True,
                           action=lambda: run.pool._handle_signal(signal.SIGINT, None))
 
         assert elapsed < 10
@@ -519,10 +527,10 @@ class TestCtrlC:
 
         def stop_then_crash():
             run.pool.request_shutdown()
-            time.sleep(0.3)
+            run.wait_until(run.all_asked_to_stop)
             die.touch()
 
-        run.run(after=0.5, action=stop_then_crash, once_started=True)
+        run.run(after=0.1, action=stop_then_crash, once_started=True)
 
         stops = run.pool.stops
         assert (stops.ended_otherwise, stops.crashed, stops.killed) == (1, 0, 0)
@@ -578,7 +586,7 @@ def test_without_the_protocol_the_pool_kills_as_before(tmp_path, killed_process_
         return started[-1]
 
     pool = ForgeWorkerPool(worker_count=1, spawn_worker=spawn, output_path=progress)
-    timer = threading.Timer(0.5, pool.request_shutdown)
+    timer = threading.Timer(0.2, pool.request_shutdown)
     timer.start()
     try:
         pool.run()

@@ -25,6 +25,7 @@ from price_predictor.domain.worker_status import (
     render_fork_refusals,
     render_hook_failures,
 )
+from tests.unit import worker_status_line
 from tests.unit.forge_sources import connector_source
 from tests.unit.worker_status_line import (
     FORGE_COMMIT,
@@ -50,6 +51,7 @@ def _slot(*lines: str) -> SlotStatuses:
 def test_the_prefix_and_the_members_are_the_ones_the_connector_prints():
     source = connector_source("WorkerStatus.java")
     assert f'static final String LINE = "{STATUS_PREFIX}";' in source
+    assert worker_status_line.STATUS_PREFIX == STATUS_PREFIX, "the lines the tests feed"
     written = re.findall(r'\.(?:value|raw)\("([a-z_]+)"', source)
     document = status_document("a")
     assert set(document) | set(PINNED_PREFERENCES) | set(document["hooks"]) | {
