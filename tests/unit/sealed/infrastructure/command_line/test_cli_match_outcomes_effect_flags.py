@@ -79,11 +79,11 @@ def probe_line(keywords: str, budget: int) -> str:
 @pytest.fixture(autouse=True)
 def _conversion_checked(monkeypatch):
     monkeypatch.setattr(
-        "price_predictor.infrastructure.converted_provenance.collection_conversion",
+        "forge_runner.conversion_record.collection_conversion",
         lambda _trees: None,
     )
     monkeypatch.setattr(
-        "price_predictor.infrastructure.records_conversion.record_collection",
+        "forge_runner.conversion_record.record_collection",
         lambda *_: None,
     )
 

@@ -11,7 +11,7 @@ from effects.domain.provenance import ProvenanceKey, ProvenanceSidecar, SidecarL
 from effects.domain.split import HoldoutRule
 from effects.infrastructure.converted_trees import SourceTrees, process_sidecars
 from effects.infrastructure.sidecar_io import sidecar_path_for
-from price_predictor.domain.converted_provenance import ConversionRefused
+from forge_runner.conversion_record import ConversionRefused
 from tests.unit.conversion_fixtures import (
     DIGEST,
     FORGE_COMMIT,

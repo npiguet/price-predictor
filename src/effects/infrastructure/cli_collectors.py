@@ -273,8 +273,7 @@ def _check_conversion(command: str, config: Any) -> None:
     conversion, scripts on disk other than the ones it converted, or a
     records directory already recording another conversion or collection
     version, exits 1 naming both."""
-    from price_predictor.domain.converted_provenance import ConversionRefused
-    from price_predictor.infrastructure.records_conversion import record_collection
+    from forge_runner.conversion_record import ConversionRefused, record_collection
 
     try:
         record_collection(config.effect_records, config.source_trees.conversion())

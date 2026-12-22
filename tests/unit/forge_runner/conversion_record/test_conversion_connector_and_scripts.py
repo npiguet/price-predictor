@@ -10,17 +10,17 @@ from pathlib import Path
 
 import pytest
 
-from price_predictor.domain.converted_provenance import (
+from forge_runner.conversion_record._rules import (
     Conversion,
     ConversionRefused,
     require_same_conversion,
 )
-from price_predictor.infrastructure import cli_corpus
-from price_predictor.infrastructure.converted_provenance import (
+from forge_runner.conversion_record._trees import (
     collection_conversion,
     connector_digest,
     scripts_checkout,
 )
+from price_predictor.infrastructure import cli_corpus
 from tests.unit.conversion_fixtures import (
     FORGE_COMMIT,
     conversion_member,
@@ -28,7 +28,7 @@ from tests.unit.conversion_fixtures import (
     write_conversion,
     write_jar,
 )
-from tests.unit.infrastructure.test_converted_provenance import _head, _repository
+from tests.unit.forge_runner.conversion_record.test_trees import _head, _repository
 
 _KEY = "com/pricepredictor/connector/effects/ProvenanceKey.class"
 _NESTED = "com/pricepredictor/connector/effects/TraitScript$Root.class"

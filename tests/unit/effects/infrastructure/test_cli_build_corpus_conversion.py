@@ -17,8 +17,7 @@ from unittest.mock import patch
 import pytest
 
 from effects.infrastructure import cli
-from price_predictor.infrastructure.converted_provenance import read_conversion
-from price_predictor.infrastructure.records_conversion import record_collection
+from forge_runner.conversion_record import record_collection, trees_conversion
 from tests.unit.conversion_fixtures import (
     DIGEST,
     OTHER_COMMIT,
@@ -37,7 +36,7 @@ def _collected_against(records: Path, converted: Path, version: int = 1) -> None
     own recording."""
     records.mkdir(parents=True, exist_ok=True)
     (records / "run1.shard.jsonl.gz").write_bytes(b"")
-    conversion = replace(read_conversion(converted / "cardsfolder"), collection_version=version)
+    conversion = replace(trees_conversion([converted / "cardsfolder"]), collection_version=version)
     run_as_command(
         records, lambda: record_collection(records, conversion),
         "collect-coverage",

@@ -5,7 +5,7 @@ An effect record names its abilities by provenance keys that join against a
 converted tree's sidecars, so a collection names that tree, ``--cards-folder``,
 and refuses to start when the card scripts its workers read are not the ones
 the tree's conversion converted, or the connector JAR names no collection
-version (``price_predictor.infrastructure.converted_provenance``). A plain
+version (``forge_runner.conversion_record``). A plain
 ``match-outcomes`` run writes no keyed record, so it names no tree and
 nothing is checked.
 """
@@ -113,7 +113,6 @@ def check_conversion(args: argparse.Namespace, effect_records_dir: Path | None) 
     Nothing for a run collecting no effect records."""
     if effect_records_dir is None:
         return
-    from price_predictor.infrastructure.converted_provenance import collection_conversion
-    from price_predictor.infrastructure.records_conversion import record_collection
+    from forge_runner.conversion_record import collection_conversion, record_collection
 
     record_collection(effect_records_dir, collection_conversion([Path(args.cards_folder)]))

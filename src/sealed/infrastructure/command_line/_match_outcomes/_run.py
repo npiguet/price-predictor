@@ -85,7 +85,7 @@ def _supervise_match_outcomes(
     workers' engine was refused (the reason reaches ``run.json``) or when
     matches recorded nothing, else 0."""
     from forge_runner import jvm
-    from price_predictor.domain.converted_provenance import ConversionRefused
+    from forge_runner.conversion_record import ConversionRefused
     from price_predictor.domain.worker_status import WorkerEngineRefused
     from price_predictor.infrastructure import forge_worker_pool
     from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions

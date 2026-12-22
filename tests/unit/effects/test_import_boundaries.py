@@ -68,15 +68,13 @@ _ALLOWED: dict[str, set[str] | None] = {
     "price_predictor.infrastructure.worker_log_scan": {"WorkerLogReport"},
     # The sidecars and their digest, one definition for convert, build-corpus
     # and the collectors, and the conversion a collection reads from its tree
-    # and checks against the connector JAR.
-    "price_predictor.infrastructure.converted_provenance": {
-        "SIDECAR_SUFFIX", "sidecar_paths", "sidecar_digest", "collection_conversion",
-        "record_conversion", "trees_conversion",
+    # and checks against the connector JAR. A records directory holds one
+    # conversion: a collection into it and build-corpus over it refuse another.
+    "forge_runner.conversion_record": {
+        "SIDECAR_SUFFIX", "Conversion", "ConversionRefused", "collection_conversion",
+        "record_collection", "require_joinable", "sidecar_digest", "sidecar_paths",
+        "trees_conversion",
     },
-    # A records directory holds one conversion: a collection into it and
-    # build-corpus over it refuse another.
-    "price_predictor.infrastructure.records_conversion": {"record_collection", "require_joinable"},
-    "price_predictor.domain.converted_provenance": {"Conversion", "ConversionRefused"},
     "sealed.domain.deck": {"compute_basic_lands"},
     # The winnability labels a checkpoint is judged on, and the probes that judge it.
     "sealed.application.card_embedding_probes": None,

@@ -9,14 +9,14 @@ from pathlib import Path
 
 import pytest
 
-from price_predictor.domain.converted_provenance import ConversionRefused
-from price_predictor.infrastructure.converted_provenance import read_conversion
-from price_predictor.infrastructure.records_conversion import (
+from forge_runner.conversion_record._records import (
     recorded_collection_version,
     records_conversions,
     require_collectable,
     require_joinable,
 )
+from forge_runner.conversion_record._rules import ConversionRefused
+from forge_runner.conversion_record._trees import read_conversion
 from tests.unit.conversion_fixtures import (
     COLLECTION_VERSION,
     OTHER_COMMIT,

@@ -55,9 +55,8 @@ from effects.domain.fork_operation import ForkOperation
 from effects.domain.records import TurnActionSubkind
 from effects.infrastructure.record_codec import record_from_dict
 from effects.infrastructure.shard_io import ended_games, iter_shard_lines, iter_shards
-from price_predictor.infrastructure.converted_provenance import collection_conversion
+from forge_runner.conversion_record import collection_conversion, record_collection
 from price_predictor.infrastructure.forge_worker_pool import ForgeWorkerPool
-from price_predictor.infrastructure.records_conversion import record_collection
 from price_predictor.infrastructure.worker_stops import STOPPED_LINE, WorkerStopSettings
 from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions
 from sealed.infrastructure.collection_flags import collection_caps

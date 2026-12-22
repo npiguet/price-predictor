@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from price_predictor.infrastructure import cli, cli_corpus, converted_provenance
-from price_predictor.infrastructure.converted_provenance import script_digest, sidecar_digest
+from forge_runner.conversion_record import script_digest, sidecar_digest
+from price_predictor.infrastructure import cli, cli_corpus
 from run_files.run_manifest import dispatch, tag_subcommands
 from tests.unit.run_manifests import fix_commits
 
@@ -45,7 +45,9 @@ def jvm(monkeypatch) -> dict:
         lambda **kw: ["java", kw["main_class"], *kw["main_args"]],
     )
     monkeypatch.setattr(subprocess, "run", run)
-    monkeypatch.setattr(converted_provenance, "scripts_checkout", lambda *_paths: (COMMIT, True))
+    monkeypatch.setattr(
+        "forge_runner.conversion_record.scripts_checkout", lambda *_paths: (COMMIT, True),
+    )
     monkeypatch.setattr(cli_corpus, "_connector_digest", lambda: CONNECTOR)
     fix_commits(monkeypatch, forge="ccccccc", dirty=True)
     return behaviour

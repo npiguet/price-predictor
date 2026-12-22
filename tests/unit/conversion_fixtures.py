@@ -1,6 +1,6 @@
 """Converted trees with the ``run.json`` ``convert`` keeps, and connector JARs
 with the manifest the build writes, for the tests of the conversion a
-collection is tied to (``price_predictor.domain.converted_provenance``).
+collection is tied to (``forge_runner.conversion_record``).
 
 The run.json is hand-built: a real conversion needs the Forge runtime and a
 minute of JVM, and the member it carries is pinned by the convert's own
@@ -13,7 +13,7 @@ import json
 import zipfile
 from pathlib import Path
 
-from price_predictor.domain.converted_provenance import Conversion
+from forge_runner.conversion_record import Conversion
 
 FORGE_COMMIT = "a" * 40
 OTHER_COMMIT = "b" * 40
@@ -75,13 +75,13 @@ def stand_in_checkout(
     ``commit`` (None: no checkout) and holding scripts of digest ``scripts``:
     a real one needs git history and Forge's card tree, and its own
     behaviour is pinned with a real repository in
-    ``tests/unit/infrastructure/test_converted_provenance.py``."""
+    ``tests/unit/forge_runner/conversion_record/test_trees.py``."""
     monkeypatch.setattr(
-        "price_predictor.infrastructure.converted_provenance.forge_checkout",
+        "forge_runner.conversion_record._trees.forge_checkout",
         lambda _forge: (commit, dirty),
     )
     monkeypatch.setattr(
-        "price_predictor.infrastructure.converted_provenance.workers_script_digest",
+        "forge_runner.conversion_record._trees.workers_script_digest",
         lambda _forge: scripts,
     )
 

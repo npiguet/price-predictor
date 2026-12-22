@@ -137,11 +137,11 @@ def test_the_supervisor_starts_from_the_file_and_is_steered_by_it(tmp_path, monk
         ),
     )
     monkeypatch.setattr(
-        "price_predictor.infrastructure.converted_provenance.collection_conversion",
+        "forge_runner.conversion_record.collection_conversion",
         lambda _trees: None,
     )
     monkeypatch.setattr(
-        "price_predictor.infrastructure.records_conversion.record_collection", lambda *_: None,
+        "forge_runner.conversion_record.record_collection", lambda *_: None,
     )
     path = _write(tmp_path, _document({"704.5f": {"does_not_fire": 40},
                                        "118.12b": {"fires": 0}}))

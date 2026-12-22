@@ -244,11 +244,7 @@ def _converted(args: argparse.Namespace, convert: Callable[[], int]) -> int:
     trees without finishing (a failed script, a crash, Ctrl-C, scripts that
     changed while it ran: exit 1), nothing when it refused before touching
     them (two checkouts included)."""
-    from price_predictor.domain.converted_provenance import ConversionRefused
-    from price_predictor.infrastructure.converted_provenance import (
-        script_digest,
-        scripts_checkout,
-    )
+    from forge_runner.conversion_record import ConversionRefused, script_digest, scripts_checkout
 
     try:
         commit, dirty = scripts_checkout(Path(args.cards_path), Path(args.tokens_path))
@@ -273,7 +269,7 @@ def _recorded_whole(args: argparse.Namespace, read: dict) -> int:
     """Record the conversion of a ``ConvertMain`` that exited 0 from ``read``
     (the commit, dirty flag and script digest read before it started): 0,
     or 1 with ``null`` recorded when the scripts changed while it ran."""
-    from price_predictor.infrastructure.converted_provenance import script_digest
+    from forge_runner.conversion_record import script_digest
 
     after = script_digest(_source_roots(args))
     if after != read["script_digest"]:
@@ -290,17 +286,13 @@ def _recorded_whole(args: argparse.Namespace, read: dict) -> int:
 
 def _source_roots(args: argparse.Namespace) -> dict[str, Path]:
     """``tree -> folder`` of the scripts ``convert`` reads."""
-    from price_predictor.infrastructure.converted_provenance import CARD_TREE, TOKEN_TREE
+    from forge_runner.conversion_record import CARD_TREE, TOKEN_TREE
 
     return {CARD_TREE: Path(args.cards_path), TOKEN_TREE: Path(args.tokens_path)}
 
 
 def _conversion_record(args: argparse.Namespace, read: dict) -> dict:
-    from price_predictor.infrastructure.converted_provenance import (
-        CARD_TREE,
-        TOKEN_TREE,
-        sidecar_digest,
-    )
+    from forge_runner.conversion_record import CARD_TREE, TOKEN_TREE, sidecar_digest
 
     roots = {CARD_TREE: Path(args.output_path), TOKEN_TREE: Path(args.tokens_output_path)}
     return read | {
@@ -310,9 +302,8 @@ def _conversion_record(args: argparse.Namespace, read: dict) -> dict:
 
 def _connector_digest() -> str:
     """The connector JAR's key-code digest, empty when no JAR is built."""
+    from forge_runner.conversion_record import ConversionRefused, connector_digest
     from forge_runner.jvm import resolve_connector_jar
-    from price_predictor.domain.converted_provenance import ConversionRefused
-    from price_predictor.infrastructure.converted_provenance import connector_digest
 
     try:
         return connector_digest(resolve_connector_jar())
@@ -321,7 +312,7 @@ def _connector_digest() -> str:
 
 
 def _record_conversion(args: argparse.Namespace, record: dict | None) -> None:
-    from price_predictor.domain.converted_provenance import CONVERSION_MEMBER
+    from forge_runner.conversion_record import CONVERSION_MEMBER
     from run_files.run_manifest import annotate_run
 
     annotate_run(_converted_root(args), **{CONVERSION_MEMBER: record})

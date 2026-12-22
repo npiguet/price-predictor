@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from price_predictor.domain.converted_provenance import (
+from forge_runner.conversion_record._rules import (
     Conversion,
     ConversionRefused,
     latest_conversion,

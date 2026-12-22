@@ -1,6 +1,6 @@
 """The conversion record on disk: written by ``convert``, read by every
 collecting command (the rule in
-:mod:`price_predictor.domain.converted_provenance`).
+:mod:`forge_runner.conversion_record._rules`).
 
 ``convert`` keeps its record in the ``run.json`` of its run directory, the
 ``converted/`` directory holding both trees (or the card tree itself when the
@@ -32,7 +32,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from price_predictor.domain.converted_provenance import (
+from forge_runner.conversion_record._rules import (
     COLLECTION_VERSION_MEMBER,
     CONVERSION_MEMBER,
     REBUILD_CONNECTOR,

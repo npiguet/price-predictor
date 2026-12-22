@@ -17,7 +17,7 @@ from effects.infrastructure.cli_common import (
     exits_with,
     holdout_rule,
 )
-from price_predictor.domain.converted_provenance import ConversionRefused
+from forge_runner.conversion_record import ConversionRefused
 
 
 def _class_mix(text: str) -> dict[str, float]:

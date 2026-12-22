@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from price_predictor.domain.converted_provenance import (
+from forge_runner.conversion_record._rules import (
     CONVERSION_MEMBER,
     Conversion,
     ConversionRefused,
@@ -20,7 +20,7 @@ from price_predictor.domain.converted_provenance import (
     require_one_version,
     require_same_conversion,
 )
-from price_predictor.infrastructure.converted_provenance import read_document, record_conversion
+from forge_runner.conversion_record._trees import read_document, record_conversion
 from run_files.run_manifest import MANIFEST_NAME
 
 

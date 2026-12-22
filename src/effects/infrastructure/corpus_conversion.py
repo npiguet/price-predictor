@@ -1,6 +1,6 @@
 """``build-corpus`` joins its shards only against the conversion they were
 collected against: the records directory's recorded
-conversions (``price_predictor.infrastructure.records_conversion``) must be
+conversions (``forge_runner.conversion_record``) must be
 the card trees' own."""
 
 from __future__ import annotations
@@ -8,8 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from effects.infrastructure.shard_io import iter_shards
-from price_predictor.infrastructure.converted_provenance import trees_conversion
-from price_predictor.infrastructure.records_conversion import require_joinable
+from forge_runner.conversion_record import require_joinable, trees_conversion
 
 
 def require_collected_against(records_dir: Path, cards_folders: tuple[Path, ...]) -> None:

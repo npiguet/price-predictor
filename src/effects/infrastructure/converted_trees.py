@@ -22,14 +22,11 @@ from effects.infrastructure.card_sources import (
     load_converted_cards,
 )
 from effects.infrastructure.sidecar_io import SidecarCache, load_tree_texts, sidecar_roots
-from price_predictor.infrastructure.converted_provenance import (
-    collection_conversion,
-    sidecar_digest,
-)
+from forge_runner.conversion_record import collection_conversion, sidecar_digest
 
 if TYPE_CHECKING:
     from effects.domain.split import HeldOutCards, HoldoutRule
-    from price_predictor.domain.converted_provenance import Conversion
+    from forge_runner.conversion_record import Conversion
 
 
 @dataclass(frozen=True, slots=True)

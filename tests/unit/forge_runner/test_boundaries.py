@@ -10,6 +10,13 @@ from tests.unit.boundary_checks import ROOT, BoundedFolder, import_violations, r
 from tests.unit.torch_free import torch_verdicts
 
 _INTERFACES: dict[str, set[str]] = {
+    "conversion_record": {
+        "CARD_TREE", "CONVERSION_MEMBER", "SIDECAR_SUFFIX", "TOKEN_TREE", "Conversion",
+        "ConversionRefused", "collection_conversion", "collection_version",
+        "connector_digest", "is_full_commit", "record_collection", "record_conversion",
+        "recorded_collection_version", "require_joinable", "script_digest",
+        "scripts_checkout", "sidecar_digest", "sidecar_paths", "trees_conversion",
+    },
     "jvm": {
         "STAGED_MANIFEST", "ForgeWorkerTimeout", "JvmOptions", "OneShotRun",
         "bind_to_this_process", "build_forge_classpath", "build_jvm_command",
@@ -20,7 +27,7 @@ _INTERFACES: dict[str, set[str]] = {
 }
 
 #: The sibling entries each entry may import.
-_MAY_IMPORT: dict[str, set[str]] = {"jvm": set()}
+_MAY_IMPORT: dict[str, set[str]] = {"conversion_record": {"jvm"}, "jvm": set()}
 
 #: ``jvm`` is called as ``jvm.run_forge_worker(...)`` where a test replaces it.
 _WHOLE_MODULES = frozenset({"jvm"})
@@ -33,7 +40,10 @@ _KILL_GUARDS = {
 
 _FOLDER = BoundedFolder(
     "forge_runner", _INTERFACES, _WHOLE_MODULES,
-    may_reach_inside={"jvm": frozenset({*_KILL_GUARDS, "tests/unit/forge_on_disk.py"})},
+    may_reach_inside={
+        "conversion_record": frozenset({"tests/unit/conversion_fixtures.py"}),
+        "jvm": frozenset({*_KILL_GUARDS, "tests/unit/forge_on_disk.py"}),
+    },
 )
 
 

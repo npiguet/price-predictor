@@ -30,7 +30,7 @@ from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
-from price_predictor.domain.converted_provenance import collection_version, is_full_commit
+from forge_runner.conversion_record import collection_version, is_full_commit
 
 #: ``WorkerStatus.LINE``: how the status line starts; one JSON object follows.
 STATUS_PREFIX = "Effect records: status: "

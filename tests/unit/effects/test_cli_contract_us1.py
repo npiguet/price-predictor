@@ -180,7 +180,7 @@ class TestBuildCorpusDispatch:
 
     def test_shards_of_another_conversion_are_refused_with_the_reason(self, monkeypatch, caplog):
         from effects.infrastructure.cli import run_build_corpus
-        from price_predictor.domain.converted_provenance import ConversionRefused
+        from forge_runner.conversion_record import ConversionRefused
 
         def refuse(_records_dir, _cards_folders):
             raise ConversionRefused("the shards name another conversion")

@@ -24,6 +24,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from forge_runner.conversion_record import recorded_collection_version
 from price_predictor.domain.worker_failures import WorkerFailure, WorkerFailures
 from price_predictor.domain.worker_status import (
     EngineCheck,
@@ -36,7 +37,6 @@ from price_predictor.domain.worker_status import (
     hook_failure_document,
     judge_engine,
 )
-from price_predictor.infrastructure.records_conversion import recorded_collection_version
 
 if TYPE_CHECKING:
     from price_predictor.infrastructure.worker_log_files import WorkerLogFiles

@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from price_predictor.domain.converted_provenance import ConversionRefused
-from price_predictor.infrastructure.converted_provenance import (
+from forge_runner.conversion_record._rules import ConversionRefused
+from forge_runner.conversion_record._trees import (
     collection_conversion,
     connector_collection_version,
     connector_forge_commit,
@@ -240,7 +240,7 @@ class TestTheConnectorsCollectionVersion:
             [root / "cardsfolder"], jar=write_jar(tmp_path / "c.jar", version="4"))
         annotated: list[dict] = []
         monkeypatch.setattr(
-            "price_predictor.infrastructure.converted_provenance.annotate_run",
+            "forge_runner.conversion_record._trees.annotate_run",
             lambda _run, **fields: annotated.append(fields),
         )
 

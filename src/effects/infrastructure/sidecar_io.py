@@ -33,7 +33,7 @@ from effects.domain.provenance import (
     split_script_file,
 )
 from effects.domain.text_holdout import normalize_script_text
-from price_predictor.infrastructure.converted_provenance import SIDECAR_SUFFIX, sidecar_paths
+from forge_runner.conversion_record import SIDECAR_SUFFIX, sidecar_paths
 
 if TYPE_CHECKING:
     from effects.domain.ability_tokenizer import Surface
