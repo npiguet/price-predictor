@@ -20,6 +20,7 @@ _PREFIX = "sealed.domain"
 
 #: Each entry's interface. Widening one is a decision: it is made here.
 _INTERFACES: dict[str, set[str]] = {
+    "deck": {"BASIC_LAND_NAMES", "Deck", "GeneratedDeck", "SealedPool", "compute_basic_lands"},
     "deck_search": {
         "COLOR_PAIRS_STRATEGY", "NONLAND_DECK_SIZE", "DeckSearch", "DeckSearchSettings",
     },
@@ -31,7 +32,7 @@ _INTERFACES: dict[str, set[str]] = {
 
 #: The entries that load no torch: the corpus readers, the worker launch and the
 #: ``effects`` collectors import them alone.
-_TORCH_FREE: tuple[str, ...] = ("match",)
+_TORCH_FREE: tuple[str, ...] = ("deck", "match")
 
 _LAYER = BoundedFolder(_PREFIX, _INTERFACES, partial=True)
 
@@ -71,7 +72,7 @@ def test_only_two_modules_read_through_the_converted_card_parser():
         _LAYER.all_files(), lambda module: module.startswith("price_predictor.infrastructure"),
     )
     assert [line.partition(":")[0] for line in adapters] == [
-        "src/sealed/domain/deterministic_features.py", "src/sealed/domain/manabase.py",
+        "src/sealed/domain/deck/_manabase.py", "src/sealed/domain/deterministic_features.py",
     ]
     assert all(line.endswith(f" imports {_CONVERTED_CARD_PARSER}") for line in adapters)
 

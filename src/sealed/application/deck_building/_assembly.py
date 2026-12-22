@@ -7,7 +7,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from sealed.domain.manabase import compute_basic_lands
+from sealed.domain.deck import compute_basic_lands
 from sealed.infrastructure.card_files import ConvertedCards
 
 

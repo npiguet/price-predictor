@@ -86,7 +86,7 @@ _ALLOWED: dict[str, set[str] | None] = {
     # A directed rule's fork probability, one formula for collect-altered-cards and
     # sealed match-outcomes, which never imports effects.
     "price_predictor.domain.directed_fork_probabilities": {"directed_fork_probability"},
-    "sealed.domain.manabase": {"compute_basic_lands"},
+    "sealed.domain.deck": {"compute_basic_lands"},
     "sealed.infrastructure.card_files": {"ConvertedCards"},
     # The integer argument types the collectors' config flags share.
     "price_predictor.infrastructure.cli_helpers": {"positive_int", "non_negative_int"},

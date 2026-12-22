@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from price_predictor.domain.card_text import ConvertedCardText
-from sealed.domain.manabase import compute_basic_lands
+from sealed.domain.deck import compute_basic_lands
 
 
 def _ct(text: str) -> ConvertedCardText:

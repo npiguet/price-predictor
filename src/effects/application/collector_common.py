@@ -34,7 +34,7 @@ from price_predictor.infrastructure.worker_stops import (
     recycle_seconds,
     stop_timeout,
 )
-from sealed.domain.manabase import compute_basic_lands
+from sealed.domain.deck import compute_basic_lands
 
 logger = logging.getLogger(__name__)
 

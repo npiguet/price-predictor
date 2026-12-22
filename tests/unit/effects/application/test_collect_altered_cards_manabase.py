@@ -70,7 +70,7 @@ class TestAlteredCardManaCostIsParseable:
         ``convert_mana_cost`` rejoins them back to the exact literal
         ``ManaCost.parse`` special-cases, rather than the fix turning a land
         into a card with bogus, unparseable mana symbols."""
-        from sealed.domain.manabase import compute_basic_lands
+        from sealed.domain.deck import compute_basic_lands
 
         path = tmp_path / "plains_altered_card.txt"
         path.write_text(
