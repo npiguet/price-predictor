@@ -189,10 +189,10 @@ def _seed_special_tokens(vocab: dict[str, int]) -> None:
     seeded after ``cardname`` so its ID is stable across rebuilds and the
     pre-existing ``[PAD]=0`` / ``[UNK]=1`` slots are preserved.
     """
-    _add_token(vocab, "[PAD]")
-    _add_token(vocab, "[UNK]")
-    _add_token(vocab, "cardname")
-    _add_token(vocab, "[MASK]")
+    for token in (
+        MtgTokenizer.PAD, MtgTokenizer.UNK, MtgTokenizer.CARDNAME, MtgTokenizer.MASK,
+    ):
+        _add_token(vocab, token)
 
 
 def _seed_domain_terms(vocab: dict[str, int], keywords: tuple[str, ...]) -> None:

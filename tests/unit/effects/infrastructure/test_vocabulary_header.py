@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from cards.infrastructure.vocabulary_file import load_vocabulary
+from cards.infrastructure.vocabulary_file import load_tokenizer as load_shared_tokenizer
 from effects.application.build_vocab import BuildVocabConfig, run
 from effects.domain.ability_tokenizer import Surface
 from effects.domain.tokenizer_files import TokenizerFiles
@@ -65,4 +65,4 @@ class TestTheSharedLoaderDoesNotReadIt:
         loader: the two vocabularies cannot be read one for the other."""
         files = _build(corpus, tmp_path / "vocab.txt", Surface.PROSE)
         with pytest.raises(ValueError, match=r"\[PAD\]"):
-            load_vocabulary(files.vocab)
+            load_shared_tokenizer(files.vocab)

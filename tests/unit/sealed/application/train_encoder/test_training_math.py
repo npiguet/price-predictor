@@ -8,9 +8,10 @@ import pytest
 import torch
 
 from cards.domain.mana_cost import WUBRG
+from cards.domain.tokenizer import MtgTokenizer
 from sealed.application.train_encoder._evaluation import _LabelCorrAccumulator
 from sealed.application.train_encoder._losses import _per_batch_weighted_mse
-from sealed.application.train_encoder._mlm import MlmMaskSpec, _draw_mlm_mask
+from sealed.application.train_encoder._mlm import MlmMaskSpec, _draw_mlm_mask, _mask_spec
 from sealed.application.winnability_labels import LABEL_NAMES
 
 N_LABELS = len(LABEL_NAMES)
@@ -181,3 +182,12 @@ class TestDrawMlmMask:
         fraction = positions.float().mean().item()
         # Rough sanity check; CLT gives stddev ~ sqrt(0.15*0.85/1000) ≈ 0.011
         assert 0.10 < fraction < 0.20
+
+
+def test_the_mask_spec_overwrites_with_mask_and_spares_the_reserved_tokens():
+    words = ["[PAD]", "[UNK]", "cardname", "[MASK]", "flying"]
+    tokenizer = MtgTokenizer({word: i for i, word in enumerate(words)})
+
+    spec = _mask_spec(tokenizer, 0.15)
+
+    assert spec == MlmMaskSpec(0.15, mask_token_id=3, special_token_ids=(0, 1, 2, 3))

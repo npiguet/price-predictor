@@ -35,7 +35,7 @@ _INFRASTRUCTURE = BoundedFolder("cards.infrastructure", {
     "card_filenames": {"sanitize_card_name"},
     "converted_card_files": {"parse_converted_cards", "parse_converted_file"},
     "vocabulary_file": {
-        "load_tokenizer", "load_vocabulary", "save_vocabulary", "vocabulary_of",
+        "load_tokenizer", "save_vocabulary", "vocabulary_of",
     },
 })
 

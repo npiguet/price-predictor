@@ -10,14 +10,14 @@ from typing import TYPE_CHECKING
 import torch
 from torch.utils.data import DataLoader
 
-from cards.infrastructure.vocabulary_file import load_tokenizer, load_vocabulary
+from cards.infrastructure.vocabulary_file import load_tokenizer
 from sealed.application.train_encoder._batches import (
     _LengthBucketBatchSampler,
     _pad_collate,
     _tokenize_corpus,
     _WinnabilityDataset,
 )
-from sealed.application.train_encoder._mlm import MlmMaskSpec, _resolve_special_token_ids
+from sealed.application.train_encoder._mlm import _mask_spec
 from sealed.application.train_encoder._training_common import _log
 from sealed.application.train_encoder._training_loop import (
     _make_optimizer,
@@ -64,8 +64,6 @@ def _build_training_setup(
     table size, FR-022) falls out of the one-time tokenization.
     """
     tokenizer = load_tokenizer(config.vocab_path)
-    vocab = load_vocabulary(config.vocab_path)
-    mask_token_id, special_token_ids = _resolve_special_token_ids(vocab)
 
     tokenized_by_name, max_seq_len = _tokenize_corpus(labels, tokenizer, locator)
     _log(f"Tokenized {len(tokenized_by_name)} card(s); max_seq_len = {max_seq_len}")
@@ -110,11 +108,7 @@ def _build_training_setup(
 
     ctx = _TrainContext(
         mlm_weight=config.mlm_weight,
-        mlm_mask=MlmMaskSpec(
-            mask_prob=config.mlm_mask_prob,
-            mask_token_id=mask_token_id,
-            special_token_ids=special_token_ids,
-        ),
+        mlm_mask=_mask_spec(tokenizer, config.mlm_mask_prob),
         device=device,
     )
     return _TrainingSetup(

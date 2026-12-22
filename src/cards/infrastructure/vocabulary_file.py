@@ -6,7 +6,7 @@ from pathlib import Path
 
 from cards.domain.tokenizer import MtgTokenizer
 
-__all__ = ["load_tokenizer", "load_vocabulary", "save_vocabulary", "vocabulary_of"]
+__all__ = ["load_tokenizer", "save_vocabulary", "vocabulary_of"]
 
 
 def save_vocabulary(vocab: dict[str, int], path: Path) -> None:
@@ -20,19 +20,6 @@ def save_vocabulary(vocab: dict[str, int], path: Path) -> None:
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
-def load_vocabulary(vocab_path: Path) -> dict[str, int]:
-    """Load a vocab.txt file into a ``{token: id}`` dict.
-
-    Validates that ``[PAD]`` is at line 0 and ``[UNK]`` is at line 1.
-    Returns the dict so callers (e.g. the sealed train-encoder) can
-    resolve the IDs of reserved tokens such as ``[MASK]`` without
-    constructing a tokenizer.
-    """
-    if not vocab_path.exists():
-        raise FileNotFoundError(f"Vocabulary file not found: {vocab_path}")
-    return vocabulary_of(vocab_path.read_text(encoding="utf-8").splitlines())
-
-
 def _require_token(lines: list[str], index: int, token: str, absent: str) -> None:
     """Raise unless ``lines[index]`` is ``token``; ``absent`` names a missing line."""
     if len(lines) <= index or lines[index] != token:
@@ -44,7 +31,7 @@ def _require_token(lines: list[str], index: int, token: str, absent: str) -> Non
 
 def vocabulary_of(lines: list[str]) -> dict[str, int]:
     """``{token: id}`` of a vocabulary's token lines, ``[PAD]`` and ``[UNK]``
-    checked at lines 0 and 1: what :func:`load_vocabulary` reads, for a reader
+    checked at lines 0 and 1: what :func:`load_tokenizer` reads, for a reader
     whose file holds more than the tokens."""
     _require_token(lines, 0, MtgTokenizer.PAD, "empty file")
     _require_token(lines, 1, MtgTokenizer.UNK, "missing")
@@ -53,5 +40,8 @@ def vocabulary_of(lines: list[str]) -> dict[str, int]:
 
 
 def load_tokenizer(vocab_path: Path) -> MtgTokenizer:
-    """Load an MtgTokenizer from a vocab.txt file."""
-    return MtgTokenizer(load_vocabulary(vocab_path))
+    """Load an MtgTokenizer from a vocab.txt file: FileNotFoundError without
+    one, ValueError unless ``[PAD]`` is at line 0 and ``[UNK]`` at line 1."""
+    if not vocab_path.exists():
+        raise FileNotFoundError(f"Vocabulary file not found: {vocab_path}")
+    return MtgTokenizer(vocabulary_of(vocab_path.read_text(encoding="utf-8").splitlines()))

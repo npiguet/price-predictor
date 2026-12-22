@@ -31,6 +31,10 @@ class MtgTokenizer:
 
     PAD = "[PAD]"
     UNK = "[UNK]"
+    #: Reserved for a masked-language-model objective; no text tokenizes to it.
+    MASK = "[MASK]"
+    #: What a ``name:`` line's card name is replaced with.
+    CARDNAME = "cardname"
     PAD_ID = 0
     UNK_ID = 1
 
@@ -51,6 +55,10 @@ class MtgTokenizer:
     def vocab_size(self) -> int:
         """Total number of tokens in vocabulary."""
         return len(self._vocab)
+
+    def id_of(self, token: str) -> int | None:
+        """The token's ID, None when the vocabulary does not hold it."""
+        return self._vocab.get(token)
 
     def tokenize_to_ids(self, text: str) -> list[int]:
         """Normalize + tokenize text and map to token IDs (no truncation,
@@ -95,7 +103,7 @@ class MtgTokenizer:
         """
         # 0. Strip card names from name: lines — they're arbitrary proper nouns
         #    that almost always produce UNK tokens with no mechanical signal.
-        text = _NAME_LINE_RE.sub("name: cardname", text)
+        text = _NAME_LINE_RE.sub(f"name: {self.CARDNAME}", text)
 
         # 0b. If no mana cost line exists, insert one with "none" so the model
         #     can distinguish "no mana cost" (lands) from "{0}" (Black Lotus).

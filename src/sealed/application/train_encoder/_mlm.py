@@ -10,12 +10,11 @@ from typing import Iterable
 
 import torch
 
-_MASK_TOKEN: str = "[MASK]"
-_PAD_TOKEN: str = "[PAD]"
-_UNK_TOKEN: str = "[UNK]"
-_CARDNAME_TOKEN: str = "cardname"
-_MASKED_SPECIAL_TOKENS: tuple[str, ...] = (
-    _PAD_TOKEN, _UNK_TOKEN, _CARDNAME_TOKEN, _MASK_TOKEN,
+from cards.domain.tokenizer import MtgTokenizer
+
+#: Tokens the draw never masks.
+_NEVER_MASKED: tuple[str, ...] = (
+    MtgTokenizer.PAD, MtgTokenizer.UNK, MtgTokenizer.CARDNAME, MtgTokenizer.MASK,
 )
 
 
@@ -62,12 +61,12 @@ def _draw_mlm_mask(
     return masked_ids, mask_positions
 
 
-def _resolve_special_token_ids(
-    vocab: dict[str, int],
-) -> tuple[int, tuple[int, ...]]:
-    """Return ``(mask_id, special_ids)`` for the MLM mask draw."""
-    mask_id = vocab[_MASK_TOKEN]
-    special_ids = tuple(
-        vocab[t] for t in _MASKED_SPECIAL_TOKENS if t in vocab
+def _mask_spec(tokenizer: MtgTokenizer, mask_prob: float) -> MlmMaskSpec:
+    """The draw over ``tokenizer``'s ids; its vocabulary holds ``[MASK]``, which
+    the pre-flight checks."""
+    ids = {token: tokenizer.id_of(token) for token in _NEVER_MASKED}
+    return MlmMaskSpec(
+        mask_prob=mask_prob,
+        mask_token_id=ids[MtgTokenizer.MASK],
+        special_token_ids=tuple(i for i in ids.values() if i is not None),
     )
-    return mask_id, special_ids

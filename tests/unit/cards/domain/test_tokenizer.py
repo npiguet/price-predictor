@@ -308,3 +308,9 @@ class TestMtgTokenizerDecode:
         result = tok.decode(ids)
         assert "flying" in result
         assert "vigilance" in result
+
+
+def test_id_of_is_the_vocabularys_id_and_none_outside_it():
+    tok = MtgTokenizer({"[PAD]": 0, "[UNK]": 1, "[MASK]": 2})
+    assert tok.id_of(MtgTokenizer.MASK) == 2
+    assert tok.id_of("flying") is None

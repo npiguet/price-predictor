@@ -21,13 +21,13 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
-from cards.infrastructure.vocabulary_file import load_vocabulary
+from cards.domain.tokenizer import MtgTokenizer
+from cards.infrastructure.vocabulary_file import load_tokenizer
 from sealed.application.train_encoder._evaluation import (
     _eval_loss,
     _EvalMetrics,
     _format_label_corrs,
 )
-from sealed.application.train_encoder._mlm import _MASK_TOKEN
 from sealed.application.train_encoder._training_common import (
     D_MODEL,
     FF_DIM,
@@ -103,11 +103,10 @@ def _check_vocabulary(config: TrainEncoderConfig) -> None:
             "Run python -m sealed build-vocab first.",
             exit_code=2,
         )
-    vocab = load_vocabulary(config.vocab_path)
-    if _MASK_TOKEN not in vocab:
+    if load_tokenizer(config.vocab_path).id_of(MtgTokenizer.MASK) is None:
         raise PreFlightError(
             f"Vocabulary at {config.vocab_path} is missing the reserved "
-            f"{_MASK_TOKEN!r} token required by the MLM auxiliary loss "
+            f"{MtgTokenizer.MASK!r} token required by the MLM auxiliary loss "
             "(FR-009a). Re-run python -m sealed build-vocab to refresh.",
             exit_code=2,
         )
