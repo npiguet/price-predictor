@@ -1,10 +1,13 @@
-"""Unit tests for deck search and round-robin match writing."""
+"""Unit tests for the scorer playtest: its deck pairs, its round-robin match
+files, its pools and the checkpoint it loads."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
+import pytest
 
 from price_predictor.domain.entities import TransformerConfig
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
@@ -13,163 +16,43 @@ from sealed.application.playtest_scorer import (
     build_deck_pairs,
     write_round_robin_matches,
 )
-from sealed.domain.card_embedding_layout import total_dim
-from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.domain.deck_search import DeckSearch, DeckSearchSettings
-from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
-
-D_MODEL = total_dim(256)
-
-
-def _make_model():
-    model = DeckScorer(ScorerConfig(
-        n_layers=1, n_heads=4, n_seeds=4, d_ff=544, mlp_hidden=64,
-    ))
-    model.eval()
-    return model
-
-
-def _make_pool_embeddings(n_cards=60, n_lands=0):
-    """Create synthetic card embeddings for a pool.
-
-    The IS_LAND deterministic-feature flag is set explicitly: nonland cards get 0,
-    lands get 1. ``n_lands`` of the ``n_cards`` total are marked as lands.
-    """
-    from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND
-    is_land_offset = D_MODEL - FEATURE_COUNT + IS_LAND
-    names = [f"card_{i}" for i in range(n_cards)]
-    embeddings: dict[str, np.ndarray] = {}
-    for i, name in enumerate(names):
-        emb = np.random.randn(D_MODEL).astype(np.float32)
-        emb[is_land_offset] = 1.0 if i < n_lands else 0.0
-        embeddings[name] = emb
-    return names, embeddings
-
-
-class TestDeckSearch:
-    def test_returns_23_nonlands_when_pool_is_all_spells(self):
-        model = _make_model()
-        pool_names, pool_embeddings = _make_pool_embeddings(60, n_lands=0)
-        deck = DeckSearch(model, pool_embeddings).build(pool_names)
-        assert len(deck) == 23
-
-    def test_deck_cards_are_from_pool(self):
-        model = _make_model()
-        pool_names, pool_embeddings = _make_pool_embeddings(60, n_lands=0)
-        deck = DeckSearch(model, pool_embeddings).build(pool_names)
-        for card in deck:
-            assert card in pool_names
-
-    def test_stops_when_no_improvement(self):
-        """Deck search should converge (finite iterations)."""
-        model = _make_model()
-        pool_names, pool_embeddings = _make_pool_embeddings(40, n_lands=0)
-        deck = DeckSearch(model, pool_embeddings).build(pool_names)
-        assert len(deck) == 23
-
-    def test_pool_with_lands_can_yield_more_than_23_picks(self):
-        """When the pool has lands, deck search may pick some of them in
-        addition to 23 nonlands — total picks then exceed 23 by however many
-        lands the scorer included."""
-        model = _make_model()
-        pool_names, pool_embeddings = _make_pool_embeddings(60, n_lands=5)
-        deck = DeckSearch(model, pool_embeddings).build(pool_names)
-        # Strict invariant: at least 23 picks, no more than 23 + n_lands.
-        assert 23 <= len(deck) <= 23 + 5
-
-    def test_deck_holds_23_nonland_invariant(self):
-        """With a mixed pool, the picked deck always contains exactly 23
-        non-land cards, regardless of how many lands were added."""
-        from sealed.domain.card_embedding_layout import is_land_embedding
-        model = _make_model()
-        pool_names, pool_embeddings = _make_pool_embeddings(60, n_lands=5)
-        deck = DeckSearch(model, pool_embeddings).build(pool_names)
-        nonland_count = sum(
-            1 for name in deck if not is_land_embedding(pool_embeddings[name])
-        )
-        assert nonland_count == 23
-
-    def test_falls_back_when_too_few_spells(self):
-        """If the pool can't supply 23 nonland cards, the builder returns the whole
-        pool unchanged rather than crashing."""
-        model = _make_model()
-        # 30 cards, 25 of them lands → only 5 nonland cards, far short of 23.
-        pool_names, pool_embeddings = _make_pool_embeddings(30, n_lands=25)
-        deck = DeckSearch(model, pool_embeddings).build(pool_names)
-        assert sorted(deck) == sorted(pool_names)
-
-    def test_restarts_runs_search_multiple_times_and_keeps_best(self):
-        """With restarts > 1, the builder runs the search N times from
-        independent random inits and returns the best-scoring deck across
-        runs. We verify N runs by counting the random shuffle calls."""
-        from unittest.mock import patch
-        model = _make_model()
-        pool_names, pool_embeddings = _make_pool_embeddings(60, n_lands=0)
-
-        with patch("sealed.domain.deck_search.random.shuffle") as mock_shuffle:
-            DeckSearch(
-                model, pool_embeddings, DeckSearchSettings(restarts=4),
-            ).build(pool_names)
-        assert mock_shuffle.call_count == 4
-
-    def test_restarts_default_is_one(self):
-        """Backward-compat: default behavior is unchanged (single run)."""
-        from unittest.mock import patch
-        model = _make_model()
-        pool_names, pool_embeddings = _make_pool_embeddings(60, n_lands=0)
-
-        with patch("sealed.domain.deck_search.random.shuffle") as mock_shuffle:
-            DeckSearch(model, pool_embeddings).build(pool_names)
-        assert mock_shuffle.call_count == 1
+from sealed.domain.deck_scorer import DeckScorer
+from tests.unit.sealed.checkpoint_files import (
+    TINY_SCORER,
+    save_scorer_checkpoint,
+    tiny_scorer,
+)
 
 
 class TestWriteRoundRobinMatches:
-    def _make_deck(self, prefix: str, n: int = 5) -> list[str]:
-        return [f"{prefix}_card_{i}" for i in range(n)]
+    @staticmethod
+    def _written(decks: tuple[list[list[str]], list[list[str]]], workers: int, work_dir: Path):
+        """The match lines of each worker's file, for the A- and the B-``decks``."""
+        files = write_round_robin_matches(*decks, n_workers=workers, work_dir=work_dir)
+        return [
+            [line for line in file.read_text(encoding="utf-8").splitlines() if line.strip()]
+            for file in files
+        ]
+
+    @staticmethod
+    def _three_decks(side: str) -> list[list[str]]:
+        return [[f"{side}{deck}_card_{i}" for i in range(5)] for deck in range(3)]
 
     def test_generates_n_squared_lines(self, tmp_path):
         """3 A-decks × 3 B-decks = 9 total match lines."""
-        a_decks = [self._make_deck(f"a{i}") for i in range(3)]
-        b_decks = [self._make_deck(f"b{i}") for i in range(3)]
-        worker_files = write_round_robin_matches(
-            a_decks, b_decks, n_workers=1, work_dir=tmp_path,
-        )
-        total_lines = sum(
-            sum(1 for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip())
-            for f in worker_files
-        )
-        assert total_lines == 9
+        decks = self._three_decks("a"), self._three_decks("b")
+        (lines,) = self._written(decks, 1, tmp_path)
+        assert len(lines) == 9
 
     def test_row_major_order(self, tmp_path):
         """First line is A0 vs B0, second is A0 vs B1."""
-        a_decks = [["a0"], ["a1"]]
-        b_decks = [["b0"], ["b1"]]
-        worker_files = write_round_robin_matches(
-            a_decks, b_decks, n_workers=1, work_dir=tmp_path,
-        )
-        lines = [
-            ln for ln in worker_files[0].read_text(encoding="utf-8").splitlines() if ln.strip()
-        ]
-        assert lines[0] == "a0;b0"
-        assert lines[1] == "a0;b1"
-        assert lines[2] == "a1;b0"
-        assert lines[3] == "a1;b1"
+        decks = [["a0"], ["a1"]], [["b0"], ["b1"]]
+        assert self._written(decks, 1, tmp_path) == [["a0;b0", "a0;b1", "a1;b0", "a1;b1"]]
 
     def test_splits_into_per_worker_files(self, tmp_path):
         """9 matches across 2 workers are split ~evenly."""
-        a_decks = [self._make_deck(f"a{i}") for i in range(3)]
-        b_decks = [self._make_deck(f"b{i}") for i in range(3)]
-        worker_files = write_round_robin_matches(
-            a_decks, b_decks, n_workers=2, work_dir=tmp_path,
-        )
-        assert len(worker_files) == 2
-        counts = [
-            sum(1 for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip())
-            for f in worker_files
-        ]
-        assert sum(counts) == 9
-        assert counts[0] == 5
-        assert counts[1] == 4
+        decks = self._three_decks("a"), self._three_decks("b")
+        assert [len(lines) for lines in self._written(decks, 2, tmp_path)] == [5, 4]
 
 
 class _EmbeddedCardsLocator:
@@ -178,7 +61,7 @@ class _EmbeddedCardsLocator:
 
     def __init__(self, embedded: set[str]):
         self._embeddings = {
-            name: np.random.randn(D_MODEL).astype(np.float32) for name in embedded
+            name: np.random.randn(TINY_SCORER.d_model).astype(np.float32) for name in embedded
         }
 
     def embedding(self, name: str):
@@ -217,7 +100,7 @@ class TestBuildDeckPairs:
         connector = _PoolEchoConnector()
 
         a_decks, b_decks = build_deck_pairs(
-            _make_model(), pools, _EmbeddedCardsLocator(embedded), connector,
+            tiny_scorer().eval(), pools, _EmbeddedCardsLocator(embedded), connector,
         )
 
         assert connector.pools_sent == [pools[0], pools[2]]
@@ -239,23 +122,23 @@ class TestGeneratePools:
         )
         return 0
 
-    def test_no_set_asks_the_worker_for_one_random_set(self, tmp_path):
+    @pytest.fixture
+    def generate(self):
         with patch(
             "sealed.application.playtest_scorer.PlaytestConnector.generate_pools",
             side_effect=self._fake_generate,
         ) as generate:
-            pools = ScorerPlaytestUseCase()._generate_pools(2, tmp_path, None)
+            yield generate
+
+    def test_no_set_asks_the_worker_for_one_random_set(self, tmp_path, generate):
+        pools = ScorerPlaytestUseCase()._generate_pools(2, tmp_path, None)
         generate.assert_called_once_with(
             None, 2, tmp_path / "pools", one_random_set=True,
         )
         assert pools == [["a0", "b0"], ["a1", "b1"]]
 
-    def test_a_named_set_reaches_the_worker_as_given(self, tmp_path):
-        with patch(
-            "sealed.application.playtest_scorer.PlaytestConnector.generate_pools",
-            side_effect=self._fake_generate,
-        ) as generate:
-            ScorerPlaytestUseCase()._generate_pools(1, tmp_path, "RVR")
+    def test_a_named_set_reaches_the_worker_as_given(self, tmp_path, generate):
+        ScorerPlaytestUseCase()._generate_pools(1, tmp_path, "RVR")
         generate.assert_called_once_with(
             "RVR", 1, tmp_path / "pools", one_random_set=False,
         )
@@ -267,10 +150,6 @@ class TestPlaytestScorerToleratesPhaseBCheckpoints:
     path scores Phase A and Phase B checkpoints identically (SC-003)."""
 
     def test_load_phase_b_checkpoint(self, tmp_path):
-        scorer_cfg = ScorerConfig(
-            n_layers=1, n_heads=4, n_seeds=4, d_ff=544, mlp_hidden=64,
-        )
-        model = DeckScorer(scorer_cfg)
         encoder_cfg = TransformerConfig(
             d_model=16, n_layers=1, n_heads=2, ff_dim=32,
             max_seq_len=8, vocab_size=32, dropout=0.0,
@@ -278,10 +157,9 @@ class TestPlaytestScorerToleratesPhaseBCheckpoints:
         encoder = CardPriceTransformerModel(encoder_cfg)
         path = tmp_path / "phase_b.pt"
         save_scorer_checkpoint(
-            path, model, encoder, epoch=3, best_scorer_accuracy=0.7,
+            path, tiny_scorer(), encoder, epoch=3, best_scorer_accuracy=0.7,
             training_config={"lr": 1e-5, "card_encoder_lr": 1e-7},
         )
         loaded_model = ScorerPlaytestUseCase()._load_model(path)
         assert isinstance(loaded_model, DeckScorer)
-        assert loaded_model.config.n_layers == 1
-        assert loaded_model.config.n_heads == 4
+        assert loaded_model.config == TINY_SCORER

@@ -1,8 +1,10 @@
-"""Unit tests for DeckSearch: its restarts' starting decks and its simulated annealing."""
+"""Unit tests for DeckSearch: the decks it builds, its
+restarts' starting decks and its simulated annealing."""
 
 from __future__ import annotations
 
 import random
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -12,6 +14,7 @@ from sealed.domain.card_embedding_layout import (
     COLOR_FLAGS,
     FEATURE_COUNT,
     IS_LAND,
+    is_land_embedding,
 )
 from sealed.domain.deck_search import (
     COLOR_PAIRS,
@@ -39,6 +42,86 @@ def _land_embedding() -> np.ndarray:
     emb = np.zeros(D_MODEL, dtype=np.float32)
     emb[_IS_LAND_OFFSET] = 1.0
     return emb
+
+
+def _random_pool(n_cards: int = 30, n_lands: int = 0) -> dict[str, np.ndarray]:
+    """``n_cards`` cards of random embeddings, the first ``n_lands`` of them lands."""
+    rng = np.random.default_rng(0)
+    pool = {}
+    for i in range(n_cards):
+        pool[f"card_{i}"] = rng.standard_normal(D_MODEL).astype(np.float32)
+        pool[f"card_{i}"][_IS_LAND_OFFSET] = 1.0 if i < n_lands else 0.0
+    return pool
+
+
+def _build(
+    pool: dict[str, np.ndarray], settings: DeckSearchSettings = DeckSearchSettings(),
+) -> list[str]:
+    """The deck a tiny scorer's search builds from ``pool``."""
+    return DeckSearch(tiny_scorer().eval(), pool, settings).build(list(pool))
+
+
+class TestDeckSearch:
+    def test_returns_23_nonlands_when_pool_is_all_spells(self):
+        assert len(_build(_random_pool())) == 23
+
+    def test_deck_cards_are_from_pool(self):
+        pool = _random_pool()
+        for card in _build(pool):
+            assert card in pool
+
+    def test_stops_when_no_improvement(self):
+        """A greedy search ends well before its 200 iterations: at the best
+        deck, where it scores the moves once more and none improves."""
+        model = _SumScorer()
+        pool = _random_pool()
+
+        deck = DeckSearch(model, pool).build(list(pool))
+
+        assert set(deck) == _highest_cards(pool)
+        assert model.batches_scored < 20
+
+    def test_pool_with_lands_can_yield_more_than_23_picks(self):
+        """When the pool has lands, deck search may pick some of them in
+        addition to 23 nonlands — total picks then exceed 23 by however many
+        lands the scorer included."""
+        # Strict invariant: at least 23 picks, no more than 23 + n_lands.
+        assert 23 <= len(_build(_random_pool(35, n_lands=5))) <= 23 + 5
+
+    def test_deck_holds_23_nonland_invariant(self):
+        """With a mixed pool, the picked deck always contains exactly 23
+        non-land cards, regardless of how many lands were added."""
+        pool = _random_pool(35, n_lands=5)
+        nonlands = [name for name in _build(pool) if not is_land_embedding(pool[name])]
+        assert len(nonlands) == 23
+
+    def test_falls_back_when_too_few_spells(self):
+        """If the pool can't supply 23 nonland cards, the builder returns the whole
+        pool unchanged rather than crashing."""
+        # 30 cards, 25 of them lands → only 5 nonland cards, far short of 23.
+        pool = _random_pool(30, n_lands=25)
+        assert sorted(_build(pool)) == sorted(pool)
+
+    @pytest.mark.parametrize(("settings", "runs"), [
+        (DeckSearchSettings(restarts=4), 4), (DeckSearchSettings(), 1),
+    ])
+    def test_the_search_runs_once_per_restart(self, settings, runs):
+        """Each run starts from its own shuffle of the pool; one by default."""
+        with patch("sealed.domain.deck_search.random.shuffle") as mock_shuffle:
+            _build(_random_pool(), settings)
+        assert mock_shuffle.call_count == runs
+
+    def test_the_best_restart_s_deck_is_returned(self):
+        pool = _random_pool()
+        model = _SumScorer()
+        random.seed(0)
+        search = _Search(model, pool, DeckSearchSettings(restarts=4, max_iterations=0))
+
+        deck = search.build(list(pool))
+
+        scores = [state.best_score for state in search.states]
+        assert len(set(scores)) == 4 and scores[0] < max(scores)
+        assert _score(model, pool, deck) == pytest.approx(max(scores), abs=1e-4)
 
 
 def _make_builder(
@@ -238,6 +321,11 @@ class _Search(DeckSearch):
         return self.states
 
 
+def _highest_cards(pool: dict[str, np.ndarray]) -> set[str]:
+    """The best deck of ``pool`` by :class:`_SumScorer`."""
+    return set(sorted(pool, key=lambda name: pool[name][0])[-NONLAND_DECK_SIZE:])
+
+
 def _score(model: torch.nn.Module, embeddings: dict[str, np.ndarray], deck: list[str]) -> float:
     cards = torch.from_numpy(np.stack([embeddings[name] for name in deck]))[None]
     with torch.no_grad():
@@ -257,12 +345,7 @@ class TestSimulatedAnnealing:
     def pool(self) -> dict[str, np.ndarray]:
         random.seed(0)
         torch.manual_seed(0)
-        rng = np.random.default_rng(0)
-        embeddings = {}
-        for i in range(26):
-            embeddings[f"card_{i}"] = rng.standard_normal(D_MODEL).astype(np.float32)
-            embeddings[f"card_{i}"][_IS_LAND_OFFSET] = 0.0
-        return embeddings
+        return _random_pool(26)
 
     def test_the_deck_is_legal_and_no_worse_than_the_starting_one(self, pool):
         model = tiny_scorer().eval()
@@ -293,6 +376,6 @@ class TestSimulatedAnnealing:
 
         deck = DeckSearch(model, pool, _ANNEALING).build(list(pool))
 
-        assert set(deck) == set(sorted(pool, key=lambda name: pool[name][0])[-NONLAND_DECK_SIZE:])
+        assert set(deck) == _highest_cards(pool)
         # Greedy from 0.8 * 0.85 ** 42 < 1e-3 on, a few swaps from the best deck.
         assert 42 <= model.batches_scored < 60
