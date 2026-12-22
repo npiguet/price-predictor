@@ -38,7 +38,7 @@ from price_predictor.infrastructure.cli_run_manifest import (
     labelled_paths,
     tag_subcommands,
 )
-from sealed.infrastructure.resume import ResumableFlags
+from sealed.infrastructure.trainer_resume import ResumableFlags
 
 
 def build_parser() -> argparse.ArgumentParser:

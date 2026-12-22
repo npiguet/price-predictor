@@ -15,7 +15,7 @@ no torch.
 - ``forge_workers``: the match, pool and playtest worker JVMs.
 - ``collection_flags``: the effect-record collection flags ``match-outcomes``
   shares with the ``effects`` collectors.
-- ``resume``: the value a resumable trainer flag takes, and what a trainer
+- ``trainer_resume``: the value a resumable trainer flag takes, and what a trainer
   records of its config for a resumed run to read back.
 - ``command_line``: ``python -m sealed``, the composition root.
 

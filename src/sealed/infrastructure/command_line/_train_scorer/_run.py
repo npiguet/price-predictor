@@ -17,7 +17,7 @@ from sealed.infrastructure.command_line._train_scorer._phases import (
     validate_exclusive_flags,
     validate_phase,
 )
-from sealed.infrastructure.resume import Resumed, ResumeRefused
+from sealed.infrastructure.trainer_resume import Resumed, ResumeRefused
 
 
 def add_parser(subparsers) -> None:

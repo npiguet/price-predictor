@@ -13,7 +13,7 @@ from draft.infrastructure.cli_common import (
     _load_agent_checkpoint,
     _resolve_resumable,
 )
-from sealed.infrastructure.resume import ResumableFlags, Resumed
+from sealed.infrastructure.trainer_resume import ResumableFlags, Resumed
 
 # Architecture flags forbidden alongside --resume / --checkpoint (SC-006); they
 # register with default=None so "was it supplied?" is detectable.

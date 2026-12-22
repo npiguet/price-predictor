@@ -66,7 +66,7 @@ infrastructure/               files, checkpoints, JVMs and the command line
   scorer_examples.py          a match outcome as the tensors the scorer trains on
   forge_workers/       (pkg)  the Forge JVMs: match workers, pool generation, forge-best decks, the playtest's round robin [generate-pools]
   collection_flags/    (pkg)  the collection flags match-outcomes shares with the effects collectors
-  resume.py                   what a resumable trainer flag takes, and what a trainer records for a resumed run
+  trainer_resume.py           what a resumable trainer flag takes, and what a trainer records for a resumed run
   command_line/        (pkg)  the parser and runner of every subcommand
 ```
 

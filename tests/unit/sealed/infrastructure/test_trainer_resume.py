@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from sealed.infrastructure.resume import ResumableFlags, ResumeRefused, recorded_config
+from sealed.infrastructure.trainer_resume import ResumableFlags, ResumeRefused, recorded_config
 
 
 @dataclass

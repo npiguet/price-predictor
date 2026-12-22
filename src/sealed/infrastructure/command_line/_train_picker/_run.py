@@ -12,7 +12,7 @@ from sealed.infrastructure.command_line._train_picker._checks import (
     first_refusal,
 )
 from sealed.infrastructure.command_line._train_picker._flags import RESUMABLE_FLAGS, add_flags
-from sealed.infrastructure.resume import ResumeRefused
+from sealed.infrastructure.trainer_resume import ResumeRefused
 
 
 def add_parser(subparsers) -> None:

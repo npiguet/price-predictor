@@ -12,7 +12,7 @@ import torch.optim
 
 from price_predictor.infrastructure.torch_checkpoint import save_checkpoint
 from sealed.infrastructure.checkpoints._kinds import kind_of
-from sealed.infrastructure.resume import recorded_config
+from sealed.infrastructure.trainer_resume import recorded_config
 
 
 def _recorded(config: Any, model: nn.Module) -> dict[str, Any]:

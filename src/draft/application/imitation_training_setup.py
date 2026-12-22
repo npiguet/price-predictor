@@ -26,7 +26,7 @@ from draft.application.imitation_training_loop import CheckpointTargets, Learner
 from draft.infrastructure.draft_agent_store import DraftAgentStore
 from draft.infrastructure.draft_record_io import read_records
 from sealed.infrastructure.card_files import ConvertedCards
-from sealed.infrastructure.resume import recorded_config
+from sealed.infrastructure.trainer_resume import recorded_config
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent import TrainDraftAgentConfig

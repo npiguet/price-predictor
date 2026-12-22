@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from sealed.infrastructure.command_line._paths import _add_card_embeddings_path
-from sealed.infrastructure.resume import ResumableFlags
+from sealed.infrastructure.trainer_resume import ResumableFlags
 
 #: The flags that size the scorer: a run starting from a checkpoint takes them
 #: from it and refuses them on the command line.

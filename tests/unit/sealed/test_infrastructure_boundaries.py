@@ -37,10 +37,10 @@ _INTERFACES: dict[str, set[str]] = {
     "forge_workers": {
         "PlaytestConnector", "WorkerDecks", "WorkerLaunch", "dropped_events_report",
     },
-    "resume": {"ResumableFlags", "ResumeRefused", "Resumed", "recorded_config"},
     "scorer_examples": {
         "EmbeddingTable", "TrainingBatch", "build_training_examples", "example_loader",
     },
+    "trainer_resume": {"ResumableFlags", "ResumeRefused", "Resumed", "recorded_config"},
 }
 
 #: The sibling packages each package may import. ``command_line`` is the
@@ -48,18 +48,18 @@ _INTERFACES: dict[str, set[str]] = {
 #: every other package imports ``sealed.domain`` and ``price_predictor`` only.
 _MAY_IMPORT: dict[str, set[str]] = {
     "card_files": set(),
-    "checkpoints": {"resume"},
+    "checkpoints": {"trainer_resume"},
     "collection_flags": set(),
     "command_line": set(_INTERFACES) - {"command_line"},
     "corpus_files": set(),
     "forge_workers": set(),
-    "resume": set(),
     "scorer_examples": {"card_files", "corpus_files"},
+    "trainer_resume": set(),
 }
 
 #: The packages that load no torch: a process that only reads a corpus file,
 #: parses the collection flags or starts a worker imports them alone.
-_TORCH_FREE = ("card_files", "collection_flags", "corpus_files", "forge_workers", "resume")
+_TORCH_FREE = ("card_files", "collection_flags", "corpus_files", "forge_workers", "trainer_resume")
 
 _LAYER = BoundedFolder(_PREFIX, _INTERFACES)
 

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from sealed.infrastructure.command_line._paths import _add_card_embeddings_path
-from sealed.infrastructure.resume import ResumableFlags
+from sealed.infrastructure.trainer_resume import ResumableFlags
 
 
 def add_flags(parser: argparse.ArgumentParser) -> None:

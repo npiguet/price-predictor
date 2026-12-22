@@ -23,8 +23,8 @@ and extend `Where` (or add a row); a pattern seen often is worth checking first 
 | 4 | Owner keeps its defaults | Several callers compute the same `x or y` fallback | 1 | card_files: embeddings beside the cards |
 | 5 | Writer object owns the format and resume | The package returns a formatted line; callers own open mode, newline, resume | 1 | corpus_files: generated decks |
 | 6 | One format, one writer, one reader | Another package writes the same file format by hand | 1 | corpus_files: effects coverage decks |
-| 7 | One-call resolver for a repeated call sequence | Several callers repeat the same 4–5 calls in the same order | 1 | resume |
-| 8 | Writer beside its reader | The code writing a record lives in another layer than the code reading it | 1 | resume: training_config |
+| 7 | One-call resolver for a repeated call sequence | Several callers repeat the same 4–5 calls in the same order | 1 | trainer_resume |
+| 8 | Writer beside its reader | The code writing a record lives in another layer than the code reading it | 1 | trainer_resume: training_config |
 | 9 | Run-files object owns names and save order | Callers name checkpoint files and decide what is saved first | 3 | checkpoints: scorer, picker; the scorer's file names (`84e94528a`) |
 | 10 | Shared helper with the variance left outside | The same algorithm is copied across packages with small differences | 2 | card_files: embedding table; draft: missing-cards sample |
 | 11 | Flag group: register + validate into a value object | Callers add flags one by one and run several `*_error(args)` checks | 1 | collection_flags |
@@ -35,9 +35,9 @@ and extend `Where` (or add a row); a pattern seen often is worth checking first 
 | 16 | Give the method instead of the attribute | A caller reads `obj._private` | 1 | card_files: `_cards_path` |
 | 17 | One general-purpose entry instead of twins | One exported name per kind (scorer, picker) for the same shape | 1 | checkpoints (`cb66be430`, `84e94528a`) |
 | 18 | Un-export what callers neither build nor read | An exported type callers only name in a hint, or fill once as an argument bag | 2 | checkpoints: `*Snapshot`; forge_workers: `WorkerRecords`, `WorkerStopProtocol` |
-| 19 | Fix at construction what is fixed for the lifetime | Every call passes the same model, optimizer, directory | 2 | checkpoints: snapshots per save; resume: `load` per call |
+| 19 | Fix at construction what is fixed for the lifetime | Every call passes the same model, optimizer, directory | 2 | checkpoints: snapshots per save; trainer_resume: `load` per call |
 | 20 | Stateless class with one method → a function or a method of its argument | Callers build an object only to call one method on it | 2 | forge_workers: `MatchWorkerConnector`; checkpoints: `SealedEncoderStore` |
-| 21 | Derive a list written twice | Two lists in each caller that must agree (one a subset of the other) | 1 | resume: resumable paths and manifest inputs |
+| 21 | Derive a list written twice | Two lists in each caller that must agree (one a subset of the other) | 1 | trainer_resume: resumable paths and manifest inputs |
 
 Anti-patterns, rejected in review: at the end.
 
@@ -111,7 +111,7 @@ Anti-patterns, rejected in review: at the end.
 - **Fix:** one object, one call: `ResumableFlags(names, *, paths, required_paths,
   required_entries).resolve(args, config_cls, load) -> Resumed`, raising one `ResumeRefused`
   naming the flag or entry. The refusal order is inside.
-- **Example:** `sealed.infrastructure.resume`, `aa8619be6`.
+- **Example:** `sealed.infrastructure.trainer_resume`, `aa8619be6`.
 - **Watch out:** callers that import their config class lazily cannot pass it to a module-level
   constructor: put it in the call, or (pattern 19) fix a heavy-to-import dependency at
   construction as a lazy callable (`load=_load_checkpoint`, a three-line function importing
@@ -121,7 +121,7 @@ Anti-patterns, rejected in review: at the end.
 
 - **Symptom:** the record format's reader is in one package, its writer (`_build_training_config`)
   copied in each application module.
-- **Fix:** move the writer next to the reader (`recorded_config(config)` in `resume`), so one
+- **Fix:** move the writer next to the reader (`recorded_config(config)` in `trainer_resume`), so one
   module owns the format.
 - **Example:** `aa8619be6` (three copies gone).
 

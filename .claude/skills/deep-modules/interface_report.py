@@ -5,7 +5,7 @@ Usage (from the repo root; any interpreter, stdlib only):
     python .claude/skills/deep-modules/interface_report.py src/sealed/infrastructure
     python .claude/skills/deep-modules/interface_report.py src/sealed/infrastructure --by-caller
     python .claude/skills/deep-modules/interface_report.py src/sealed/infrastructure --no-tests
-    python .claude/skills/deep-modules/interface_report.py src/sealed/infrastructure/resume.py
+    python .claude/skills/deep-modules/interface_report.py src/sealed/domain/deck_scorer.py
     python .claude/skills/deep-modules/interface_report.py <package> --members
 
 The target is a package folder or a single module file.

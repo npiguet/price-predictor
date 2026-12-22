@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from sealed.infrastructure.resume import ResumableFlags, Resumed, ResumeRefused
+from sealed.infrastructure.trainer_resume import ResumableFlags, Resumed, ResumeRefused
 
 
 def _add_card_embeddings_path(parser: argparse.ArgumentParser, *, resumable: bool = False) -> None:

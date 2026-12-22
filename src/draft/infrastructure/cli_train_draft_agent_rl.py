@@ -13,7 +13,7 @@ from draft.infrastructure.cli_common import (
     _load_agent_checkpoint,
     _resolve_resumable,
 )
-from sealed.infrastructure.resume import ResumableFlags, Resumed
+from sealed.infrastructure.trainer_resume import ResumableFlags, Resumed
 
 # RL trainer resumable scalar flags (resolved CLI > resumed training_config >
 # dataclass default). learner_agents / critic_corpus / paths handled specially.
