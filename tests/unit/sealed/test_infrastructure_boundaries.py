@@ -37,7 +37,7 @@ _INTERFACES: dict[str, set[str]] = {
     "forge_workers": {
         "PlaytestConnector", "WorkerDecks", "WorkerLaunch", "dropped_events_report",
     },
-    "scorer_examples": {
+    "scorer_training_examples": {
         "EmbeddingTable", "TrainingBatch", "build_training_examples", "example_loader",
     },
     "trainer_resume": {"ResumableFlags", "ResumeRefused", "Resumed", "recorded_config"},
@@ -53,7 +53,7 @@ _MAY_IMPORT: dict[str, set[str]] = {
     "command_line": set(_INTERFACES) - {"command_line"},
     "corpus_files": set(),
     "forge_workers": set(),
-    "scorer_examples": {"card_files", "corpus_files"},
+    "scorer_training_examples": {"card_files", "corpus_files"},
     "trainer_resume": set(),
 }
 

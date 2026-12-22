@@ -30,7 +30,7 @@ from sealed.application.train_scorer._resume import (
 from sealed.application.train_scorer._training_context import _TrainingContext
 from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import RunCheckpoints
-from sealed.infrastructure.scorer_examples import EmbeddingTable
+from sealed.infrastructure.scorer_training_examples import EmbeddingTable
 
 if TYPE_CHECKING:
     from sealed.application.train_scorer._run import TrainScorerConfig

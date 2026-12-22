@@ -106,7 +106,7 @@ class TestPhaseBTraining:
         once per unique card; gradients still accumulate from every reference."""
         from sealed.application.train_scorer._phase_b import _phase_b_inject_encoder
         from sealed.application.train_scorer._training_context import _TrainingContext
-        from sealed.infrastructure.scorer_examples import (
+        from sealed.infrastructure.scorer_training_examples import (
             EmbeddingTable,
             TrainingBatch,
         )

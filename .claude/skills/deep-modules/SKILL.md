@@ -74,7 +74,7 @@ sentence saying what the functionality is for in the game or the pipeline, then 
 module's `CLAUDE.md` keeps a tree with one line per package.
 
 **Module or package:** a unit whose implementation fits one file of ≲ 300 LoC stays a module
-(`scorer_examples.py`) with private `_helpers`; it becomes a package only when what it hides needs
+(`scorer_training_examples.py`) with private `_helpers`; it becomes a package only when what it hides needs
 several files.
 
 **Entry points are the exception to the kind rule.** The command-line modules (`cli.py`, `cli_*.py`)

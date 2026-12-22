@@ -1,4 +1,4 @@
-"""``scorer_examples``: match outcomes built into training examples over one
+"""``scorer_training_examples``: match outcomes built into training examples over one
 embedding table, and batched by ``example_loader``."""
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from sealed.domain.card_embedding_layout import total_dim
 from sealed.domain.deck import Deck
 from sealed.domain.match import MatchOutcome
 from sealed.infrastructure.card_files import ConvertedCards
-from sealed.infrastructure.scorer_examples import (
+from sealed.infrastructure.scorer_training_examples import (
     EmbeddingTable,
     build_training_examples,
     example_loader,

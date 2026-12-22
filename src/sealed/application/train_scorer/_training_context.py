@@ -14,7 +14,7 @@ from price_predictor.domain.tokenizer import MtgTokenizer
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import RunCheckpoints
-from sealed.infrastructure.scorer_examples import EmbeddingTable
+from sealed.infrastructure.scorer_training_examples import EmbeddingTable
 
 
 @dataclass

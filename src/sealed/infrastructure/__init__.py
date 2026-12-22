@@ -11,7 +11,7 @@ no torch.
   match-outcomes and cards-played files.
 - ``checkpoints``: the ``.pt`` files of the sealed encoder, the deck scorer and
   the deck picker.
-- ``scorer_examples``: a match outcome as tensors the scorer trains on.
+- ``scorer_training_examples``: a match outcome as tensors the scorer trains on.
 - ``forge_workers``: the match, pool and playtest worker JVMs.
 - ``collection_flags``: the effect-record collection flags ``match-outcomes``
   shares with the ``effects`` collectors.

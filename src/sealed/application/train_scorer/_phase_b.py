@@ -11,7 +11,7 @@ import torch
 
 from sealed.application.train_scorer._log import _log
 from sealed.application.train_scorer._training_context import ReferenceBatch, _TrainingContext
-from sealed.infrastructure.scorer_examples import TrainingBatch
+from sealed.infrastructure.scorer_training_examples import TrainingBatch
 
 
 @dataclass(frozen=True)

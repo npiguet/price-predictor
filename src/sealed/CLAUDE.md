@@ -63,7 +63,7 @@ infrastructure/               files, checkpoints, JVMs and the command line
   card_files/          (pkg)  where a converted card and its embedding are on disk
   corpus_files/        (pkg)  the line formats of the pools, generated-decks, match-outcomes and cards-played files
   checkpoints/         (pkg)  the .pt files of the sealed encoder, the deck scorer and the deck picker
-  scorer_examples.py          a match outcome as the tensors the scorer trains on
+  scorer_training_examples.py a match outcome as the tensors the scorer trains on
   forge_workers/       (pkg)  the Forge JVMs: match workers, pool generation, forge-best decks, the playtest's round robin [generate-pools]
   collection_flags/    (pkg)  the collection flags match-outcomes shares with the effects collectors
   trainer_resume.py           what a resumable trainer flag takes, and what a trainer records for a resumed run

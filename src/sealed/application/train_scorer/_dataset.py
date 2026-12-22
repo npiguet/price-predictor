@@ -15,7 +15,7 @@ from sealed.application.train_scorer._log import _log
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.corpus_files import iter_match_outcomes
-from sealed.infrastructure.scorer_examples import (
+from sealed.infrastructure.scorer_training_examples import (
     EmbeddingTable,
     build_training_examples,
     example_loader,
@@ -24,7 +24,7 @@ from sealed.infrastructure.scorer_examples import (
 if TYPE_CHECKING:
     from sealed.application.train_scorer._run import TrainScorerConfig
 
-#: Training examples as ``scorer_examples`` builds them: opaque here, split
+#: Training examples as ``scorer_training_examples`` builds them: opaque here, split
 #: and handed back to its loader and its feature statistics.
 Examples = list[Any]
 
