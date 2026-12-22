@@ -28,11 +28,8 @@ from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
 from price_predictor.infrastructure.worker_log_scan import WorkerLogReport
 from price_predictor.infrastructure.worker_stops import WorkerStops, WorkerStopSettings
 from sealed.infrastructure.forge_workers import (
-    MatchWorkerConnector,
     WorkerDecks,
     WorkerLaunch,
-    WorkerRecords,
-    WorkerStopProtocol,
     dropped_events_report,
 )
 
@@ -102,7 +99,6 @@ class CollectorSupervisor:
         self._caps = run.caps
         self._altered_card_scripts = run.altered_card_scripts
         self._allow_degraded = run.allow_degraded
-        self._connector = MatchWorkerConnector()
         self._pool: ForgeWorkerPool | None = None
         self._interrupted = False
         # A real log destination, or the JVM's latched emitter-failure reports
@@ -175,28 +171,21 @@ class CollectorSupervisor:
         """Spawn one records-only worker playing both sides from ``decks_file``:
         with no output file the JVM builds neither sealed writer, so a coverage
         run cannot reach the sealed corpus."""
-        log_file = self._worker_logs.get(worker_id)
-        process = self._connector.start(
-            launch=WorkerLaunch(
-                None,
-                run_id=self._run_id,
-                best_of=COVERAGE_BEST_OF,
-                decks=WorkerDecks(side_a=decks_file, side_b=decks_file, decks_only=True),
-                records=WorkerRecords(
-                    directory=self._effect_records,
-                    worker_index=worker_id,
-                    collection_caps=self._caps,
-                    altered_card_scripts=self._altered_card_scripts,
-                    allow_degraded=self._allow_degraded,
-                ),
-                stop=WorkerStopProtocol(
-                    stop_file=self._graceful.stop_file_for(worker_id),
-                    recycle_seconds=self._stop.recycle_seconds,
-                ),
-                progress_file=self.progress_path,
-            ),
-            log_file=log_file,
+        launch = WorkerLaunch(
+            None,
+            run_id=self._run_id,
+            best_of=COVERAGE_BEST_OF,
+            decks=WorkerDecks(side_a=decks_file, side_b=decks_file, decks_only=True),
+            progress_file=self.progress_path,
+            records_dir=self._effect_records,
+            worker_index=worker_id,
+            collection_caps=self._caps,
+            altered_card_scripts=self._altered_card_scripts,
+            allow_degraded=self._allow_degraded,
+            stop_file=self._graceful.stop_file_for(worker_id),
+            recycle_seconds=self._stop.recycle_seconds,
         )
+        process = launch.start(log_file=self._worker_logs.get(worker_id))
         logger.info("Coverage worker %d started (PID %d)", worker_id, process.pid)
         return process
 

@@ -29,11 +29,8 @@ from effects.infrastructure.shard_io import read_records
 from price_predictor.infrastructure.jvm_processes import kill_process_tree
 from sealed.domain.collection_caps import CollectionCaps
 from sealed.infrastructure.forge_workers import (
-    MatchWorkerConnector,
     WorkerDecks,
     WorkerLaunch,
-    WorkerRecords,
-    WorkerStopProtocol,
 )
 from tests.integration.conftest import POLL_SECONDS, require_jar, stop_file_for, stop_worker
 
@@ -76,21 +73,19 @@ def _write_steered_decks(tmp_path: Path, altered_card: str) -> Path:
 def _start_steered_worker(
     decks_file: Path, records_dir: Path, altered_cards_dir: Path, progress_file: Path,
 ) -> subprocess.Popen:
-    return MatchWorkerConnector().start(launch=WorkerLaunch(
+    return WorkerLaunch(
         None,
         run_id=str(uuid.uuid4()),
         best_of=1,
         decks=WorkerDecks(side_a=decks_file, side_b=decks_file, decks_only=True),
-        records=WorkerRecords(
-            directory=records_dir,
-            worker_index=0,
-            # An altered-card run aims at no rule of its own: the decks' rules replace it.
-            collection_caps=CollectionCaps(aimed_at=()),
-            altered_card_scripts=altered_cards_dir,
-        ),
-        stop=WorkerStopProtocol(stop_file=stop_file_for(records_dir)),
         progress_file=progress_file,
-    ))
+        records_dir=records_dir,
+        worker_index=0,
+        # An altered-card run aims at no rule of its own: the decks' rules replace it.
+        collection_caps=CollectionCaps(aimed_at=()),
+        altered_card_scripts=altered_cards_dir,
+        stop_file=stop_file_for(records_dir),
+    ).start()
 
 
 def _wait_for_a_finished_game(process: subprocess.Popen, progress_file: Path) -> None:

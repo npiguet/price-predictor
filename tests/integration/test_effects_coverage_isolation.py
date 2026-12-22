@@ -22,11 +22,8 @@ from effects.infrastructure.deck_file import write_deck_file
 from effects.infrastructure.shard_io import read_records
 from price_predictor.infrastructure.jvm_processes import kill_process_tree
 from sealed.infrastructure.forge_workers import (
-    MatchWorkerConnector,
     WorkerDecks,
     WorkerLaunch,
-    WorkerRecords,
-    WorkerStopProtocol,
 )
 from tests.integration.conftest import POLL_SECONDS, require_jar, run_worker, stop_worker
 
@@ -97,15 +94,16 @@ def _start_workers(
     )
     run_id = str(uuid.uuid4())
     return [
-        MatchWorkerConnector().start(launch=WorkerLaunch(
+        WorkerLaunch(
             None,
             run_id=run_id,
             best_of=1,
             decks=WorkerDecks(side_a=decks_file, side_b=decks_file, decks_only=True),
-            records=WorkerRecords(directory=records_dir, worker_index=worker_index),
-            stop=WorkerStopProtocol(stop_file=stop_files[worker_index]),
             progress_file=progress_file,
-        ))
+            records_dir=records_dir,
+            worker_index=worker_index,
+            stop_file=stop_files[worker_index],
+        ).start()
         for worker_index in range(_WORKER_COUNT)
     ]
 

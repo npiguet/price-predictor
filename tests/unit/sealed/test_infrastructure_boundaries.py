@@ -43,8 +43,7 @@ _INTERFACES: dict[str, set[str]] = {
         "read_generated_decks", "read_pools",
     },
     "forge_workers": {
-        "MatchWorkerConnector", "PlaytestConnector", "WorkerDecks", "WorkerLaunch",
-        "WorkerRecords", "WorkerStopProtocol", "dropped_events_report",
+        "PlaytestConnector", "WorkerDecks", "WorkerLaunch", "dropped_events_report",
     },
     "resume": {
         "ResumableFlags", "ResumeRefused", "Resumed", "recorded_config", "resumed_input_paths",

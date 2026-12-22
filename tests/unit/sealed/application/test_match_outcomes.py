@@ -5,20 +5,11 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
-from unittest.mock import MagicMock
 
 from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions
 from sealed.infrastructure.forge_workers import WorkerDecks
 from tests.unit.sealed.conftest import FakeProcess
 from tests.unit.worker_status_line import status_line
-
-
-def _install_fake_connector(supervisor: MatchOutcomeSupervisor) -> MagicMock:
-    """Give ``supervisor`` a connector whose workers start and exit at once."""
-    fake_connector = MagicMock()
-    fake_connector.start.return_value = FakeProcess(pid=1000, returncode=0)
-    supervisor._connector = fake_connector
-    return fake_connector
 
 
 def _run_workers_that_shut_down_on_start(tmp_path, worker_count: int = 1) -> list[int]:
@@ -181,9 +172,9 @@ class TestSupervisorStatusReporting:
 
 class TestSupervisorSideDecks:
     """``MatchRunOptions.decks`` (the side-A and side-B decks files and the
-    side-B weight) is forwarded to MatchWorkerConnector.start()."""
+    side-B weight) reaches the launch each worker is started from."""
 
-    def test_side_paths_forwarded_to_connector(self, tmp_path):
+    def test_side_paths_forwarded_to_the_launch(self, tmp_path, worker_starts):
         output_file = tmp_path / "match-outcomes.txt"
         side_a = tmp_path / "side-a.txt"
         side_b = tmp_path / "side-b.txt"
@@ -195,11 +186,9 @@ class TestSupervisorSideDecks:
             ),
         )
 
-        fake_connector = _install_fake_connector(supervisor)
-
         proc = supervisor._start_worker(0)
 
-        decks = fake_connector.start.call_args.kwargs["launch"].decks
+        decks = worker_starts.launches[-1].decks
         assert decks.side_a == side_a
         assert decks.side_b == side_b
         assert decks.side_b_weight == 6
@@ -215,21 +204,19 @@ class TestSupervisorRunId:
         assert len(supervisor.run_id) == 36
         assert supervisor.run_id.count("-") == 4
 
-    def test_run_id_stable_across_worker_restarts(self, tmp_path):
+    def test_run_id_stable_across_worker_restarts(self, tmp_path, worker_starts):
         output_file = tmp_path / "match-outcomes.txt"
         supervisor = MatchOutcomeSupervisor(worker_count=1, output_path=output_file, best_of=3)
-
-        fake_connector = _install_fake_connector(supervisor)
 
         supervisor._start_worker(0)
         supervisor._start_worker(1)
         supervisor._start_worker(2)
 
-        run_ids = [call.kwargs["launch"].run_id for call in fake_connector.start.call_args_list]
+        run_ids = [launch.run_id for launch in worker_starts.launches]
         assert len(set(run_ids)) == 1, "run_id must be identical across worker starts"
         assert run_ids[0] == supervisor.run_id
 
-    def test_a_respawned_slot_is_started_with_the_same_arguments(self, tmp_path):
+    def test_a_respawned_slot_is_started_with_the_same_arguments(self, tmp_path, worker_starts):
         """Nothing the supervisor passes distinguishes two lifetimes of one slot.
 
         The pool recycles the longest-running worker every status interval and
@@ -247,15 +234,14 @@ class TestSupervisorRunId:
             ),
         )
 
-        fake_connector = _install_fake_connector(supervisor)
-
         supervisor._start_worker(0)
         supervisor._start_worker(0)  # the same slot, a new JVM
 
-        first, second = fake_connector.start.call_args_list
-        assert first.kwargs == second.kwargs
-        assert first.args == second.args
-        assert first.kwargs["launch"].records.worker_index == 0
+        first, second = worker_starts.launches
+        assert first == second
+        assert first.worker_index == 0
+        first_log, second_log = worker_starts.log_files
+        assert first_log is second_log
 
     def test_run_ids_differ_between_supervisor_instances(self, tmp_path):
         out1 = tmp_path / "out1.txt"
@@ -271,17 +257,15 @@ class TestSupervisorWorkerLogs:
     DEVNULL -- a plain collection run keeps discarding everything, per
     the deliberate I/O-avoidance note on ``_start_worker`` itself."""
 
-    def test_no_log_file_without_effect_records_dir(self, tmp_path):
+    def test_no_log_file_without_effect_records_dir(self, tmp_path, worker_starts):
         output_file = tmp_path / "match-outcomes.txt"
         supervisor = MatchOutcomeSupervisor(worker_count=1, output_path=output_file, best_of=3)
 
-        fake_connector = _install_fake_connector(supervisor)
-
         supervisor._start_worker(0)
 
-        assert fake_connector.start.call_args.kwargs.get("log_file") is None
+        assert worker_starts.log_files == [None]
 
-    def test_a_real_log_file_when_effect_records_dir_is_set(self, tmp_path):
+    def test_a_real_log_file_when_effect_records_dir_is_set(self, tmp_path, worker_starts):
         records = tmp_path / "records"
         output_file = tmp_path / "match-outcomes.txt"
         supervisor = MatchOutcomeSupervisor(
@@ -291,17 +275,15 @@ class TestSupervisorWorkerLogs:
             ),
         )
 
-        fake_connector = _install_fake_connector(supervisor)
-
         supervisor._start_worker(0)
 
-        log_file = fake_connector.start.call_args.kwargs.get("log_file")
+        log_file = worker_starts.log_files[-1]
         assert log_file is not None
         assert log_file.closed is False
         assert (records / "logs" / f"{supervisor.run_id}.0.log").exists()
         assert not list(records.glob("*.log")), "never beside the shards"
 
-    def test_a_respawned_slot_reuses_the_same_log_file(self, tmp_path):
+    def test_a_respawned_slot_reuses_the_same_log_file(self, tmp_path, worker_starts):
         records = tmp_path / "records"
         output_file = tmp_path / "match-outcomes.txt"
         supervisor = MatchOutcomeSupervisor(
@@ -311,13 +293,11 @@ class TestSupervisorWorkerLogs:
             ),
         )
 
-        fake_connector = _install_fake_connector(supervisor)
-
         supervisor._start_worker(0)
         supervisor._start_worker(0)  # same slot, a new JVM
 
-        first, second = fake_connector.start.call_args_list
-        assert first.kwargs["log_file"] is second.kwargs["log_file"]
+        first, second = worker_starts.log_files
+        assert first is second
 
     def test_run_closes_the_worker_logs_when_the_pool_finishes(self, tmp_path):
         records = tmp_path / "records"
@@ -344,17 +324,15 @@ class TestSupervisorWorkerLogs:
 class TestSupervisorBestOf:
     """Supervisor stores best_of and forwards it to every worker start."""
 
-    def test_best_of_forwarded_to_connector(self, tmp_path):
+    def test_best_of_forwarded_to_the_launch(self, tmp_path, worker_starts):
         output_file = tmp_path / "match-outcomes.txt"
         supervisor = MatchOutcomeSupervisor(
             worker_count=1, output_path=output_file, best_of=17,
         )
 
-        fake_connector = _install_fake_connector(supervisor)
-
         supervisor._start_worker(0)
 
-        assert fake_connector.start.call_args.kwargs["launch"].best_of == 17
+        assert worker_starts.launches[-1].best_of == 17
 
 
 class TestSupervisorStatusLineFormat:
@@ -503,9 +481,9 @@ class TestTheRunReportsWhatItsWorkersLogged:
         assert entry["fork_refusals"] == {"directed dies": 3, "intervention no choices": 2}
         assert entry["worker_failures"] == {}
 
-    def test_with_effect_records_each_worker_gets_the_stop_protocol(self, tmp_path):
-        from unittest.mock import MagicMock
-
+    def test_with_effect_records_each_worker_gets_the_stop_protocol(
+        self, tmp_path, worker_starts,
+    ):
         from price_predictor.infrastructure.worker_stops import WorkerStopSettings
 
         supervisor = MatchOutcomeSupervisor(
@@ -515,31 +493,25 @@ class TestTheRunReportsWhatItsWorkersLogged:
                 worker_stop=WorkerStopSettings(timeout=30, recycle_seconds=900),
             ),
         )
-        supervisor._connector = MagicMock()
-        supervisor._connector.start.return_value = FakeProcess(pid=1000)
 
         supervisor._start_worker(1)
 
-        launch = supervisor._connector.start.call_args.kwargs["launch"]
+        launch = worker_starts.launches[-1]
         logs = tmp_path / "records" / "logs"
-        assert launch.stop.stop_file == logs / f"{supervisor.run_id}.1.stop"
-        assert launch.stop.recycle_seconds == 900
+        assert launch.stop_file == logs / f"{supervisor.run_id}.1.stop"
+        assert launch.recycle_seconds == 900
         assert launch.progress_file == logs / f"{supervisor.run_id}.progress.txt"
         assert supervisor._pool._graceful.settings.timeout == 30
 
-    def test_without_effect_records_the_pool_kills_as_before(self, tmp_path):
-        from unittest.mock import MagicMock
-
+    def test_without_effect_records_the_pool_kills_as_before(self, tmp_path, worker_starts):
         supervisor = MatchOutcomeSupervisor(
             worker_count=1, output_path=tmp_path / "out.txt", best_of=3,
         )
-        supervisor._connector = MagicMock()
-        supervisor._connector.start.return_value = FakeProcess(pid=1000)
 
         supervisor._start_worker(0)
 
-        launch = supervisor._connector.start.call_args.kwargs["launch"]
-        assert (launch.stop.stop_file, launch.stop.recycle_seconds, launch.progress_file) == (
+        launch = worker_starts.launches[-1]
+        assert (launch.stop_file, launch.recycle_seconds, launch.progress_file) == (
             None, None, None)
         assert supervisor._pool._graceful is None
 

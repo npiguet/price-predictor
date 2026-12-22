@@ -16,7 +16,7 @@ class WorkerLogFiles:
     reportEmitterFailure`` and its four siblings) -- lines that must reach an
     operator, because a Forge upgrade that silently breaks an emitter would
     otherwise look identical to a mechanic sealed play never uses.
-    ``MatchWorkerConnector.start`` already threads a ``log_file`` through to
+    ``WorkerLaunch.start`` already threads a ``log_file`` through to
     ``subprocess.Popen`` (mirroring how sealed's playtest
     workers are spawned); this class is what supplies one, since neither supervisor's
     ``spawn_worker`` callback otherwise carries state across

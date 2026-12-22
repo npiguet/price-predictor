@@ -14,6 +14,8 @@ from types import ModuleType
 import pytest
 
 from price_predictor.infrastructure import custom_card_staging, jvm_processes
+from sealed.infrastructure.forge_workers import WorkerLaunch
+from tests.unit.worker_starts import WorkerStarts
 
 #: The packages whose modules can hold a name for the process-tree kill.
 _OWN_PACKAGES = ("price_predictor", "sealed", "draft", "effects")
@@ -171,3 +173,18 @@ def _no_java_version_probe(monkeypatch):
     command-shape assertion was written against.
     """
     monkeypatch.setattr(jvm_processes, "java_feature_version", lambda: None)
+
+
+@pytest.fixture
+def worker_starts(monkeypatch) -> WorkerStarts:
+    """Replace ``WorkerLaunch.start`` for the test: no JVM is spawned, every
+    start answers with a fake process that has exited cleanly, and the
+    launches started are kept."""
+    from tests.unit.sealed.conftest import FakeProcess
+
+    starts = WorkerStarts(lambda _launch, _log_file: FakeProcess(pid=1000, returncode=0))
+    monkeypatch.setattr(
+        WorkerLaunch, "start",
+        lambda launch, *, log_file=None: starts.start(launch, log_file),
+    )
+    return starts

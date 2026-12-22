@@ -4,16 +4,15 @@ property set later is replaced by it)."""
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from price_predictor.infrastructure.worker_stops import (
     RECYCLE_SECONDS_PROPERTY,
     STOP_FILE_PROPERTY,
 )
-from sealed.infrastructure.forge_workers._launch import (
-    WorkerDecks,
-    WorkerLaunch,
-    WorkerRecords,
-    WorkerStopProtocol,
-)
+
+if TYPE_CHECKING:
+    from sealed.infrastructure.forge_workers._launch import WorkerDecks, WorkerLaunch
 
 
 def system_properties(launch: WorkerLaunch) -> dict[str, str]:
@@ -24,12 +23,13 @@ def system_properties(launch: WorkerLaunch) -> dict[str, str]:
     }
     if launch.output_file is not None:
         properties["output.file"] = str(launch.output_file)
-    _put_records(launch.records, properties)
+    _put_records(launch, properties)
     _put_pool_rules(launch.decks, properties)
     if launch.progress_file is not None:
         properties["sealed.progress.file"] = str(launch.progress_file)
-    _put_altered_cards(launch.records, properties)
-    _put_stop(launch.stop, properties)
+    if launch.altered_card_scripts is not None:
+        properties["effect.altered.card.scripts"] = str(launch.altered_card_scripts)
+    _put_stop(launch, properties)
     _put_sides(launch.decks, properties)
     return properties
 
@@ -51,27 +51,21 @@ def _put_sides(decks: WorkerDecks, properties: dict[str, str]) -> None:
         properties["side.b.decks.weight"] = str(decks.side_b_weight)
 
 
-def _put_records(records: WorkerRecords, properties: dict[str, str]) -> None:
+def _put_records(launch: WorkerLaunch, properties: dict[str, str]) -> None:
     """Add the records directory, the slot and the caps."""
-    if records.directory is None:
+    if launch.records_dir is None:
         return
-    properties["effect.records.dir"] = str(records.directory)
-    properties["effect.worker.index"] = str(records.worker_index)
-    if records.allow_degraded:
+    properties["effect.records.dir"] = str(launch.records_dir)
+    properties["effect.worker.index"] = str(launch.worker_index)
+    if launch.allow_degraded:
         properties["worker.allow.degraded"] = "true"
-    if records.collection_caps is not None:
-        properties.update(records.collection_caps.as_system_properties())
+    if launch.collection_caps is not None:
+        properties.update(launch.collection_caps.as_system_properties())
 
 
-def _put_altered_cards(records: WorkerRecords, properties: dict[str, str]) -> None:
-    """Add the altered-card scripts directory."""
-    if records.altered_card_scripts is not None:
-        properties["effect.altered.card.scripts"] = str(records.altered_card_scripts)
-
-
-def _put_stop(stop: WorkerStopProtocol, properties: dict[str, str]) -> None:
+def _put_stop(launch: WorkerLaunch, properties: dict[str, str]) -> None:
     """Add the stop file and the recycle age."""
-    if stop.stop_file is not None:
-        properties[STOP_FILE_PROPERTY] = str(stop.stop_file)
-    if stop.recycle_seconds is not None:
-        properties[RECYCLE_SECONDS_PROPERTY] = str(stop.recycle_seconds)
+    if launch.stop_file is not None:
+        properties[STOP_FILE_PROPERTY] = str(launch.stop_file)
+    if launch.recycle_seconds is not None:
+        properties[RECYCLE_SECONDS_PROPERTY] = str(launch.recycle_seconds)

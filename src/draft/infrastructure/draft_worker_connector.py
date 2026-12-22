@@ -1,7 +1,7 @@
 """DraftWorkerConnector: launches a Java DraftWorkerMain subprocess.
 
 Reuses the shared ``forge_classpath`` and ``jvm_processes`` helpers exactly as
-``MatchWorkerConnector`` / ``PlaytestConnector`` do. The worker streams one
+sealed's ``WorkerLaunch`` and ``PlaytestConnector`` do. The worker streams one
 ``<<DRAFT-EVENT-JSON>>`` line per completed draft on stdout (piped, text-mode,
 line-buffered), plus — for model-piloted drafters — ``<<DRAFT-PICK-REQUEST>>`` /
 ``<<DRAFT-ABANDONED>>`` lines answered over its stdin (the live-play

@@ -2,7 +2,7 @@
 
 Drives ``python -m sealed match-outcomes`` for a handful of matches by
 spawning the Java worker subprocess directly via
-``MatchWorkerConnector``. Verifies the file-format invariants from
+``WorkerLaunch.start``. Verifies the file-format invariants from
 ``contracts/files.md``:
 
 - ``cards-played.txt`` line count equals the sum of game counts
@@ -44,14 +44,11 @@ def _forge_available() -> bool:
 
 def _run_worker(output_file: Path, run_id: str, log_path: Path) -> None:
     """Start the worker and wait for ~2 matches (Bo3), capped at 3 minutes; then stop it."""
-    from sealed.infrastructure.forge_workers import MatchWorkerConnector, WorkerLaunch
+    from sealed.infrastructure.forge_workers import WorkerLaunch
 
-    connector = MatchWorkerConnector()
     with log_path.open("wb") as log:
-        process = connector.start(
-            launch=WorkerLaunch(output_file=output_file, run_id=run_id, best_of=3),
-            log_file=log,
-        )
+        launch = WorkerLaunch(output_file=output_file, run_id=run_id, best_of=3)
+        process = launch.start(log_file=log)
         # Wait for ~2 matches (Bo3) — Forge takes a while; cap at 3 minutes.
         deadline = time.time() + 180
         target_match_lines = 2

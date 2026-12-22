@@ -24,10 +24,7 @@ from effects.domain.state_snapshot import LineRef
 from effects.infrastructure.shard_io import read_records
 from price_predictor.infrastructure.jvm_processes import kill_process_tree
 from sealed.infrastructure.forge_workers import (
-    MatchWorkerConnector,
     WorkerLaunch,
-    WorkerRecords,
-    WorkerStopProtocol,
 )
 from tests.integration.conftest import require_jar, stop_file_for, stop_worker
 
@@ -54,13 +51,14 @@ def _enough(records: list, wants: str | None, until: Callable[[list], bool] | No
 
 
 def _start_worker(records_dir: Path, stop_file: Path):
-    return MatchWorkerConnector().start(launch=WorkerLaunch(
+    return WorkerLaunch(
         None,
         run_id=str(uuid.uuid4()),
         best_of=1,
-        records=WorkerRecords(directory=records_dir, worker_index=0),
-        stop=WorkerStopProtocol(stop_file=stop_file),
-    ))
+        records_dir=records_dir,
+        worker_index=0,
+        stop_file=stop_file,
+    ).start()
 
 
 def _require_patched(

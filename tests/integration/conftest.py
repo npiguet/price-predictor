@@ -18,10 +18,7 @@ from effects.infrastructure.shard_io import read_records
 from price_predictor.infrastructure.forge_classpath import resolve_connector_jar
 from price_predictor.infrastructure.jvm_processes import kill_process_tree
 from sealed.infrastructure.forge_workers import (
-    MatchWorkerConnector,
     WorkerLaunch,
-    WorkerRecords,
-    WorkerStopProtocol,
 )
 
 #: A worker needs to initialize Forge, build two decks and play a game before
@@ -98,13 +95,14 @@ def run_worker(
     asked fails the test.
     """
     stop_file = stop_file_for(records_dir)
-    process = MatchWorkerConnector().start(launch=WorkerLaunch(
+    process = WorkerLaunch(
         output_file,
         run_id=str(uuid.uuid4()),
         best_of=1,
-        records=WorkerRecords(directory=records_dir, worker_index=0),
-        stop=WorkerStopProtocol(stop_file=stop_file),
-    ))
+        records_dir=records_dir,
+        worker_index=0,
+        stop_file=stop_file,
+    ).start()
     try:
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:

@@ -6,7 +6,6 @@ and nothing is judged."""
 from __future__ import annotations
 
 import json
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -27,16 +26,13 @@ PATCHED_WITH_GAP = status_line("a", hooks=hooks_document("patched", (GAP,)))
 
 
 def _supervisor(tmp_path, *, allow_degraded: bool = False) -> MatchOutcomeSupervisor:
-    supervisor = MatchOutcomeSupervisor(
+    return MatchOutcomeSupervisor(
         worker_count=1, output_path=tmp_path / "match-outcomes.txt", best_of=3,
         options=MatchRunOptions(
             effect_records_dir=tmp_path / "records",
             allow_degraded=allow_degraded,
         ),
     )
-    supervisor._connector = MagicMock()
-    supervisor._connector.start.return_value = FakeProcess(pid=1000)
-    return supervisor
 
 
 def _log(supervisor: MatchOutcomeSupervisor, line: str) -> None:

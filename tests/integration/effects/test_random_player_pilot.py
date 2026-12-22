@@ -48,11 +48,8 @@ from price_predictor.infrastructure.forge_classpath import resolve_connector_jar
 from price_predictor.infrastructure.jvm_processes import kill_process_tree
 from price_predictor.infrastructure.worker_stops import STOPPED_LINE
 from sealed.infrastructure.forge_workers import (
-    MatchWorkerConnector,
     WorkerDecks,
     WorkerLaunch,
-    WorkerRecords,
-    WorkerStopProtocol,
 )
 
 pytestmark = pytest.mark.integration
@@ -134,21 +131,17 @@ def _run_pilot(tmp_path: Path) -> tuple[Path, Path, Path, list, int, str]:
     stop_file = tmp_path / "worker.stop"
     log_path = tmp_path / "worker.log"
     with open(log_path, "wb") as log:
-        process = MatchWorkerConnector().start(
-            launch=WorkerLaunch(
-                outcomes,
-                run_id=str(uuid.uuid4()),
-                best_of=1,
-                decks=WorkerDecks(side_a=decks, side_b=decks, decks_only=True),
-                records=WorkerRecords(
-                    directory=records_dir, worker_index=0,
-                    collection_caps=caps,
-                ),
-                stop=WorkerStopProtocol(stop_file=stop_file),
-                progress_file=progress,
-            ),
-            log_file=log,
-        )
+        process = WorkerLaunch(
+            outcomes,
+            run_id=str(uuid.uuid4()),
+            best_of=1,
+            decks=WorkerDecks(side_a=decks, side_b=decks, decks_only=True),
+            progress_file=progress,
+            records_dir=records_dir,
+            worker_index=0,
+            collection_caps=caps,
+            stop_file=stop_file,
+        ).start(log_file=log)
         try:
             deadline = time.monotonic() + _COLLECTION_SECONDS
             while time.monotonic() < deadline:

@@ -28,10 +28,7 @@ from effects.domain.records import EffectRecord, Moment
 from effects.infrastructure.shard_io import read_records
 from price_predictor.infrastructure.jvm_processes import kill_process_tree
 from sealed.infrastructure.forge_workers import (
-    MatchWorkerConnector,
     WorkerLaunch,
-    WorkerRecords,
-    WorkerStopProtocol,
 )
 from tests.integration.conftest import require_jar
 
@@ -62,21 +59,19 @@ def _run(
     then stop the worker at its game's end; the records it wrote."""
     require_jar()
     stop_file = records_dir.parent / "worker.stop"
-    process = MatchWorkerConnector().start(launch=WorkerLaunch(
+    process = WorkerLaunch(
         None,
         run_id=str(uuid.uuid4()),
         best_of=1,
-        records=WorkerRecords(
-            directory=records_dir,
-            worker_index=0,
-            collection_caps=CollectionCaps(
-                interventions_per_game=interventions,
-                probes_per_game=4,
-                probe_keywords=probe_keywords,
-            ),
+        records_dir=records_dir,
+        worker_index=0,
+        collection_caps=CollectionCaps(
+            interventions_per_game=interventions,
+            probes_per_game=4,
+            probe_keywords=probe_keywords,
         ),
-        stop=WorkerStopProtocol(stop_file=stop_file),
-    ))
+        stop_file=stop_file,
+    ).start()
     try:
         deadline = time.monotonic() + _COLLECTION_SECONDS
         while time.monotonic() < deadline:

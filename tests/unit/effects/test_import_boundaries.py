@@ -103,11 +103,10 @@ _ALLOWED: dict[str, set[str] | None] = {
         "DEFAULT_ZONE_CANDIDATE_RATE", "DIRECTED_RULE_PROBABILITY_PREFIX",
         "CollectionCaps",
     },
-    # The match worker's connector and the launch its ``start`` takes, with its
-    # three parts; the dropped-event table the collectors print.
+    # The match worker's launch, which starts it, and its decks; the
+    # dropped-event table the collectors print.
     "sealed.infrastructure.forge_workers": {
-        "MatchWorkerConnector", "WorkerLaunch", "WorkerDecks", "WorkerRecords",
-        "WorkerStopProtocol", "dropped_events_report",
+        "WorkerLaunch", "WorkerDecks", "dropped_events_report",
     },
     "sealed.infrastructure.corpus_files": {"GeneratedDecksWriter"},
 }

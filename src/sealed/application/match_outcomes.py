@@ -7,6 +7,7 @@ import threading
 import uuid
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 from price_predictor.domain.worker_failures import WorkerFailure
 from price_predictor.domain.worker_status import (
@@ -23,11 +24,8 @@ from price_predictor.infrastructure.worker_stops import WorkerStopSettings
 from sealed.domain.collection_caps import CollectionCaps
 from sealed.domain.directed_fork_needs import DirectedForkNeeds
 from sealed.infrastructure.forge_workers import (
-    MatchWorkerConnector,
     WorkerDecks,
     WorkerLaunch,
-    WorkerRecords,
-    WorkerStopProtocol,
     dropped_events_report,
 )
 
@@ -110,7 +108,6 @@ class MatchOutcomeSupervisor:
             if collection_caps is not None else {}
         )
         self._run_id = str(uuid.uuid4())
-        self._connector = MatchWorkerConnector()
         # Only constructed when a shard directory is: a plain collection
         # run keeps _start_worker's original discard-everything behaviour, and
         # never needs anything else, because Forge only calls the five latched
@@ -351,7 +348,7 @@ class MatchOutcomeSupervisor:
             self._worker_logs.get(worker_id) if self._worker_logs is not None
             else None
         )
-        proc = self._connector.start(launch=self._launch(worker_id), log_file=log_file)
+        proc = self._launch(worker_id).start(log_file=log_file)
         print(f"Worker {worker_id} started (PID {proc.pid})")
         return proc
 
@@ -362,27 +359,25 @@ class MatchOutcomeSupervisor:
             run_id=self._run_id,
             best_of=self._best_of,
             decks=self._decks,
-            records=WorkerRecords(
-                directory=self._effect_records_dir,
-                # The slot, not the process: a respawn passes the same number, so
-                # this cannot be what makes a restarted worker's ids distinct.
-                worker_index=worker_id,
-                collection_caps=self._worker_caps(),
-                allow_degraded=self._allow_degraded,
-            ),
-            stop=self._stop_protocol(worker_id),
             progress_file=self._progress_path,
+            records_dir=self._effect_records_dir,
+            # The slot, not the process: a respawn passes the same number, so
+            # this cannot be what makes a restarted worker's ids distinct.
+            worker_index=worker_id,
+            collection_caps=self._worker_caps(),
+            allow_degraded=self._allow_degraded,
+            **self._stop_protocol(worker_id),
         )
 
-    def _stop_protocol(self, worker_id: int) -> WorkerStopProtocol:
-        """The stop file and recycle age of slot ``worker_id``'s worker; none
-        without the stop protocol."""
+    def _stop_protocol(self, worker_id: int) -> dict[str, Any]:
+        """The stop file and recycle age of slot ``worker_id``'s worker, as
+        ``WorkerLaunch`` names them; none without the stop protocol."""
         if self._worker_stop is None:
-            return WorkerStopProtocol()
-        return WorkerStopProtocol(
-            stop_file=self._worker_logs.stop_path_for(worker_id),
-            recycle_seconds=self._worker_stop.recycle_seconds,
-        )
+            return {}
+        return {
+            "stop_file": self._worker_logs.stop_path_for(worker_id),
+            "recycle_seconds": self._worker_stop.recycle_seconds,
+        }
 
     def _worker_caps(self) -> CollectionCaps | None:
         """The caps a worker spawned now starts with: the run's, each listed

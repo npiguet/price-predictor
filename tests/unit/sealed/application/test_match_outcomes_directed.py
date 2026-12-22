@@ -6,12 +6,10 @@ within the run stops taking the game's budget."""
 from __future__ import annotations
 
 import json
-from unittest.mock import MagicMock
 
 from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions
 from sealed.domain.collection_caps import CollectionCaps
 from sealed.domain.directed_fork_needs import DirectedForkNeeds, DirectedRuleNeed
-from tests.unit.sealed.conftest import FakeProcess
 from tests.unit.worker_status_line import directed_counts, status_line
 
 NEEDS = DirectedForkNeeds(count_per_polarity=100, rules={
@@ -39,8 +37,6 @@ def _supervisor(tmp_path) -> MatchOutcomeSupervisor:
         ),
     )
     supervisor.steer_directed_forks(NEEDS)
-    supervisor._connector = MagicMock()
-    supervisor._connector.start.return_value = FakeProcess(pid=1000)
     return supervisor
 
 
@@ -50,7 +46,9 @@ def _log_tally(supervisor: MatchOutcomeSupervisor) -> None:
     log.flush()
 
 
-def test_a_worker_spawned_after_a_scan_takes_the_recomputed_probabilities(tmp_path):
+def test_a_worker_spawned_after_a_scan_takes_the_recomputed_probabilities(
+    tmp_path, worker_starts,
+):
     supervisor = _supervisor(tmp_path)
 
     supervisor._start_worker(0)
@@ -58,21 +56,20 @@ def test_a_worker_spawned_after_a_scan_takes_the_recomputed_probabilities(tmp_pa
     supervisor._pool._on_status()  # the status line's log scan
     supervisor._start_worker(0)
 
-    first, second = (call.kwargs["launch"].records.collection_caps
-                     for call in supervisor._connector.start.call_args_list)
+    first, second = (launch.collection_caps for launch in worker_starts.launches)
     assert first.directed_rule_probabilities[RULE] == 1.0
     assert second.directed_rule_probabilities[RULE] == 0.0
     assert second.directed_fork_rules == ("118.12b", "704.5f")
 
 
-def test_without_a_scan_every_spawn_keeps_the_starting_probabilities(tmp_path):
+def test_without_a_scan_every_spawn_keeps_the_starting_probabilities(tmp_path, worker_starts):
     supervisor = _supervisor(tmp_path)
     _log_tally(supervisor)
 
     supervisor._start_worker(0)
 
-    launch = supervisor._connector.start.call_args.kwargs["launch"]
-    assert launch.records.collection_caps.directed_rule_probabilities[RULE] == 1.0
+    launch = worker_starts.launches[-1]
+    assert launch.collection_caps.directed_rule_probabilities[RULE] == 1.0
 
 
 def test_the_run_json_keeps_the_starting_and_the_final_probabilities(tmp_path):

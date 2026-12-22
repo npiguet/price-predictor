@@ -16,7 +16,6 @@ import pytest
 from effects.domain.collection_caps import CollectionCaps
 from effects.infrastructure.collector_connector import CollectorRun, CollectorSupervisor, RoundSpec
 from price_predictor.infrastructure.worker_stops import WorkerStopSettings
-from tests.unit.sealed.conftest import FakeProcess
 from tests.unit.worker_status_line import status_line
 
 #: The one deck every round here plays: a decks-only round refuses none.
@@ -36,35 +35,24 @@ def _supervisor(tmp_path, *, workers: int = 1, run_id: str = "run",
     ))
 
 
-def _rigged(supervisor: CollectorSupervisor) -> MagicMock:
-    """Replace the supervisor's connector with a MagicMock that hands back a
-    clean-exit FakeProcess, and install it."""
-    fake_connector = MagicMock()
-    fake_connector.start.return_value = FakeProcess(pid=1000, returncode=0)
-    supervisor._connector = fake_connector
-    return fake_connector
-
-
 class TestCollectorSupervisorWorkerLogs:
-    def test_start_worker_passes_a_real_open_log_file(self, tmp_path):
+    def test_start_worker_passes_a_real_open_log_file(self, tmp_path, worker_starts):
         supervisor = _supervisor(tmp_path)
-        fake_connector = _rigged(supervisor)
 
         supervisor.start_worker(0, tmp_path / "decks.txt")
 
-        log_file = fake_connector.start.call_args.kwargs["log_file"]
+        log_file = worker_starts.log_files[-1]
         assert log_file is not None
         assert log_file.closed is False
         supervisor.stop()
 
     def test_the_log_file_lives_under_the_run_s_logs_named_by_run_and_worker(
-        self, tmp_path,
+        self, tmp_path, worker_starts,
     ):
         """The artifact layout puts every worker log under the run
         directory's ``logs/``, never beside the shards."""
         records = tmp_path / "records"
         supervisor = _supervisor(records, run_id="run-xyz")
-        _rigged(supervisor)
 
         supervisor.start_worker(2, tmp_path / "decks.txt")
 
@@ -72,36 +60,33 @@ class TestCollectorSupervisorWorkerLogs:
         assert not list(records.glob("*.log"))
         supervisor.stop()
 
-    def test_a_respawned_slot_reuses_the_same_log_file(self, tmp_path):
+    def test_a_respawned_slot_reuses_the_same_log_file(self, tmp_path, worker_starts):
         """Two lifetimes of one slot -- ForgeWorkerPool restarts many times
         per run -- must share one file so a reporter line from either
         lifetime survives to the end of the run."""
         supervisor = _supervisor(tmp_path)
-        fake_connector = _rigged(supervisor)
 
         supervisor.start_worker(0, tmp_path / "decks.txt")
         supervisor.start_worker(0, tmp_path / "decks.txt")  # same slot, a new JVM
 
-        first, second = fake_connector.start.call_args_list
-        assert first.kwargs["log_file"] is second.kwargs["log_file"]
+        first, second = worker_starts.log_files
+        assert first is second
         supervisor.stop()
 
-    def test_different_worker_slots_get_different_log_files(self, tmp_path):
+    def test_different_worker_slots_get_different_log_files(self, tmp_path, worker_starts):
         supervisor = _supervisor(tmp_path, workers=2)
-        fake_connector = _rigged(supervisor)
 
         supervisor.start_worker(0, tmp_path / "decks.txt")
         supervisor.start_worker(1, tmp_path / "decks.txt")
 
-        first, second = fake_connector.start.call_args_list
-        assert first.kwargs["log_file"] is not second.kwargs["log_file"]
+        first, second = worker_starts.log_files
+        assert first is not second
         supervisor.stop()
 
-    def test_stop_closes_the_worker_logs(self, tmp_path):
+    def test_stop_closes_the_worker_logs(self, tmp_path, worker_starts):
         supervisor = _supervisor(tmp_path)
-        fake_connector = _rigged(supervisor)
         supervisor.start_worker(0, tmp_path / "decks.txt")
-        log_file = fake_connector.start.call_args.kwargs["log_file"]
+        log_file = worker_starts.log_files[-1]
 
         supervisor.stop()
 
@@ -155,7 +140,7 @@ class TestPlayRound:
         assert second.read_text(encoding="utf-8") == ""
         assert first.read_text(encoding="utf-8") == "a survivor's match\n"
 
-    def test_the_decks_file_reaches_the_worker_on_both_sides(self, tmp_path):
+    def test_the_decks_file_reaches_the_worker_on_both_sides(self, tmp_path, worker_starts):
         """Through the spawn the round hands its pool, the round's own file."""
         supervisor = self._supervisor(tmp_path)
         decks = tmp_path / "decks.txt"
@@ -163,24 +148,23 @@ class TestPlayRound:
             "effects.infrastructure.collector_connector.ForgeWorkerPool"
         ) as pool:
             supervisor.play_round(_DECKS, decks, RoundSpec(label="coverage", matches=1))
-        with patch.object(supervisor, "_connector") as connector:
-            pool.call_args.kwargs["spawn_worker"](0)
+        pool.call_args.kwargs["spawn_worker"](0)
 
-        launch = connector.start.call_args.kwargs["launch"]
+        launch = worker_starts.launches[-1]
         assert launch.output_file is None, "records-only: no output file"
         assert launch.decks.side_a == decks
         assert launch.decks.side_b == decks
         assert launch.decks.decks_only is True
         assert launch.run_id == "run"
-        assert launch.records.worker_index == 0
+        assert launch.worker_index == 0
         assert launch.best_of == 1
-        assert launch.records.directory == tmp_path
-        assert launch.records.collection_caps == CollectionCaps()
-        assert launch.records.altered_card_scripts is None
+        assert launch.records_dir == tmp_path
+        assert launch.collection_caps == CollectionCaps()
+        assert launch.altered_card_scripts is None
         assert launch.progress_file == supervisor.progress_path
 
     def test_the_progress_file_reaches_the_worker_without_becoming_output_file(
-        self, tmp_path,
+        self, tmp_path, worker_starts,
     ):
         """Round-1 review, CRITICAL finding's prescribed fix: ``start_worker``
         must pass the progress file through as its own channel
@@ -200,10 +184,9 @@ class TestPlayRound:
         None) reintroduces a defect this round's review found.
         """
         supervisor = self._supervisor(tmp_path)
-        with patch.object(supervisor, "_connector") as connector:
-            supervisor.start_worker(0, tmp_path / "decks.txt")
+        supervisor.start_worker(0, tmp_path / "decks.txt")
 
-        launch = connector.start.call_args.kwargs["launch"]
+        launch = worker_starts.launches[-1]
         assert launch.output_file is None
         assert launch.progress_file == supervisor.progress_path
 
@@ -422,16 +405,15 @@ class TestTheRoundReportsItsWorkerLogs:
 class TestTheWorkersStopAtAGameEnd:
     """A round's end killed every worker mid-game."""
 
-    def test_each_worker_gets_its_stop_file_and_recycle_time(self, tmp_path):
+    def test_each_worker_gets_its_stop_file_and_recycle_time(self, tmp_path, worker_starts):
         supervisor = _supervisor(tmp_path / "records", run_id="r1",
                                  stop=WorkerStopSettings(recycle_seconds=900))
-        connector = _rigged(supervisor)
 
         supervisor.start_worker(2, tmp_path / "decks.txt")
 
-        launch = connector.start.call_args.kwargs["launch"]
-        assert launch.stop.stop_file == tmp_path / "records" / "logs" / "r1.2.stop"
-        assert launch.stop.recycle_seconds == 900
+        launch = worker_starts.launches[-1]
+        assert launch.stop_file == tmp_path / "records" / "logs" / "r1.2.stop"
+        assert launch.recycle_seconds == 900
         supervisor.stop()
 
     def test_the_round_s_pool_runs_the_protocol_on_the_same_files(self, tmp_path):
@@ -474,7 +456,7 @@ class TestTheWorkersStopAtAGameEnd:
         assert entry["cut_games"] == {"before_rounds": 4, "by_round": [1, 0], "total": 5}
         assert "Round 1: 1 cut game(s) (no game-end marker) left out of the counts" in caplog.text
 
-    def test_a_round_ends_once_every_worker_has_finished_its_game(self, tmp_path):
+    def test_a_round_ends_once_every_worker_has_finished_its_game(self, tmp_path, worker_starts):
         """Real child processes standing in for the Java worker: once the
         progress file reaches the budget each finishes its game and stops,
         so when ``play_round`` returns every worker has ended, every game the
@@ -491,8 +473,8 @@ class TestTheWorkersStopAtAGameEnd:
 
         def start(launch, log_file):
             properties = {
-                "worker.stop.file": launch.stop.stop_file,
-                "worker.recycle.seconds": launch.stop.recycle_seconds,
+                "worker.stop.file": launch.stop_file,
+                "worker.recycle.seconds": launch.recycle_seconds,
                 "sealed.progress.file": launch.progress_file,
                 "standin.game.seconds": 0.2,
             }
@@ -503,8 +485,7 @@ class TestTheWorkersStopAtAGameEnd:
             ))
             return started[-1]
 
-        supervisor._connector = MagicMock()
-        supervisor._connector.start.side_effect = start
+        worker_starts.spawn = start
         try:
             supervisor.play_round(
                 _DECKS, tmp_path / "decks.txt", RoundSpec(label="coverage", matches=4))
