@@ -32,11 +32,50 @@ None of these loads by itself. Read a topic file in full when its condition is m
 - `pick-decks` — the picker's inference counterpart to `build-decks` (§ Pools and decks).
 - `analyze-generated-decks` — composition statistics over generated-decks files.
 
+## Where things are
+
+`(pkg)` is a package with private `_modules`; the others are single modules. In brackets, the command an entry serves.
+
+```
+domain/                       the pipeline's concepts, with no file, flag or JVM in them
+  card_embedding_layout.py    what each slot of a card embedding holds
+  card_encoder/        (pkg)  turning a converted card into its card embedding: the sealed encoder model, the deterministic features
+  deck/                (pkg)  a sealed pool, a deck built from it, and the basic lands that complete it
+  deck_scorer.py              the deck scorer: the model that gives a deck its deck score
+  deck_search/         (pkg)  building a deck by search with the deck scorer
+  deck_picker.py              the deck picker: the model that ranks a pool's cards, and the pick walk that reads a deck off it
+  match/               (pkg)  what a match leaves behind: its outcome, its cards-played rows, a scorer playtest's win rates
+  collection_settings/ (pkg)  what a collection run asks of its workers: the effect-record caps, the directed-fork needs
+
+application/                  what the pipeline does
+  deck_building/       (pkg)  a builder (deck search or deck picker) turns pools into decks; scoring and listing decks [build-decks, pick-decks]
+  winnability_labels/  (pkg)  each card's winnability labels, counted from the cards-played corpus
+  train_encoder/       (pkg)  trains the sealed encoder on winnability labels [train-encoder]
+  train_scorer/        (pkg)  trains the deck scorer on the match-outcomes corpus, Phase A and Phase B [train-scorer]
+  train_picker/        (pkg)  trains the deck picker against the training scorer [train-picker]
+  match_outcomes.py           plays matches on a worker pool and appends the two corpora [match-outcomes]
+  playtest_scorer.py          the scorer's decks against the forge-best decks of fresh pools [playtest-scorer]
+  encode_cards.py             writes the card embedding of every converted card [encode-cards]
+  build_vocab.py              writes the sealed vocabulary [build-vocab]
+  analyze_generated_decks.py  composition statistics of generated decks [analyze-generated-decks]
+
+infrastructure/               files, checkpoints, JVMs and the command line
+  card_files/          (pkg)  where a converted card and its embedding are on disk
+  corpus_files/        (pkg)  the line formats of the pools, generated-decks, match-outcomes and cards-played files
+  checkpoints/         (pkg)  the .pt files of the sealed encoder, the deck scorer and the deck picker
+  scorer_examples.py          a match outcome as the tensors the scorer trains on
+  forge_workers/       (pkg)  the Forge JVMs: match workers, pool generation, forge-best decks, the playtest's round robin [generate-pools]
+  collection_flags/    (pkg)  the collection flags match-outcomes shares with the effects collectors
+  resume.py                   what a resumable trainer flag takes, and what a trainer records for a resumed run
+  command_line/        (pkg)  the parser and runner of every subcommand
+```
+
 ## Rules for any work in the package
 
 - `sealed` never imports `effects`. The two places they meet are plain data: the `--exclude-cards` name list that `python -m effects holdout-cards` writes, and the collection caps, whose values, defaults and property names are defined once in `domain/collection_settings/` (`CollectionCaps`) and whose flags are in `infrastructure/collection_flags/`, both imported by `effects`.
 - The composition engine in `application/analyze_generated_decks.py` is reused by `draft analyze-generated-decks`.
-- `infrastructure/` is a folder of packages, each hiding one piece of knowledge behind the names in its `__all__` (`infrastructure/__init__.py` lists them). Code outside a package imports those names from the package, never from a `_module` inside it; only the package's own test folder, `tests/unit/sealed/infrastructure/<package>/`, reaches its private modules. `tests/unit/sealed/test_infrastructure_boundaries.py` holds each interface, the directions the packages import each other in, and the packages that load no torch (`card_files`, `corpus_files`, `forge_workers`, `collection_flags`, `resume`). Widening an interface is a change to that test.
+- `domain/`, `application/` and `infrastructure/` are folders of entries, each a package or a single module whose `__all__` is its interface (each folder's `__init__.py` lists them). Code outside a package imports those names from the package, never from a `_module` inside it; only the package's own test folder, `tests/unit/sealed/<layer>/<package>/`, reaches its private modules. `tests/unit/sealed/test_domain_boundaries.py`, `test_application_boundaries.py` and `test_infrastructure_boundaries.py` hold each interface, the directions packages import each other in, and the entries that load no torch. Widening an interface is a change to that test.
+- A new command's code goes in the `application/` entry named like the command; what several commands share is named for the glossary's concept.
 - Every subcommand that writes files keeps a `run.json` run manifest in its run directory (`.claude/skills/artifact-layout/SKILL.md`), declared in `RUN_MANIFESTS` in `infrastructure/command_line/_main.py`: `match-outcomes` records in `--effect-records` when given, else in `--outcomes-dir`, `encode-cards` in its `--card-embeddings-path` directory, else in the `--cards-path` tree it writes beside, and `train-scorer` and `train-picker` in their `--checkpoint-dir` (on `--resume`, by default the directory the resumed run recorded, where it writes its checkpoints).
 - Paths follow the `artifact-layout` skill: every input and output path is a required flag, and no flag defaults to a location under `output/` or `models/`. A resumable trainer (`train-scorer`, `train-picker`) inherits the paths it needs from its `--resume` checkpoint, and refuses a fresh run without them (exit 2, naming the flags). `encode-cards` takes exactly one of `--encoder-checkpoint` and `--scorer-checkpoint`; `match-outcomes` takes `--outcomes-dir` or `--effect-records`.
 - The scorer's and the picker's input width is the width of stored card embeddings, never a flag (`docs/card-embeddings.md`).

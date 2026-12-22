@@ -102,7 +102,7 @@ class _Loader:
         self.max_packs = 0
         self.max_pack_size = 0
         # Each distinct card is loaded once; examples keep only int rows into
-        # the table (as picker_pools' PreparedPool does).
+        # the table (as the pools of sealed's ``train_picker`` do).
         self._table = CardEmbeddingTable(locator)
 
     @property

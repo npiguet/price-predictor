@@ -5,7 +5,8 @@ from __future__ import annotations
 
 
 class _CoefSchedule:
-    """Validation-driven coefficient decay (entropy / KL), copied from picker_training_loop.
+    """Validation-driven coefficient decay (entropy / KL), as ``train-picker``'s
+    entropy schedule does it.
 
     Held at ``initial`` until the validation metric improves for ``decay_after``
     consecutive evals, then multiplied by ``factor`` on each eval that fails to
