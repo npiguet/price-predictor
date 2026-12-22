@@ -1,5 +1,9 @@
-"""The commands of ``python -m price_predictor``: their parsers, handlers and run manifests."""
+"""The commands of ``python -m price_predictor``: their parsers, handlers and run manifests.
 
-from price_predictor.infrastructure.command_line._main import RUN_MANIFESTS, build_parser
+Hides every handler, the flags' default paths and which directory each command
+keeps its ``run.json`` in.
+"""
 
-__all__ = ["RUN_MANIFESTS", "build_parser"]
+from price_predictor.infrastructure.command_line._main import RUN_MANIFESTS, build_parser, main
+
+__all__ = ["RUN_MANIFESTS", "build_parser", "main"]

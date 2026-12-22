@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import pytest
+
 from cards.domain.printing_data import PrintingData
-from price_predictor.domain.card_name_resolver import CardNameResolver, ResolvedCard
+from price_predictor.domain.card_name_resolver import CardNameResolver
 
 
 def _pd(rarity: str = "rare") -> PrintingData:
@@ -11,41 +13,23 @@ def _pd(rarity: str = "rare") -> PrintingData:
 
 
 class TestResolve:
-    def test_resolves_exact_name(self) -> None:
+    @pytest.mark.parametrize(("asked", "canonical"), [
+        ("Lightning Bolt", "Lightning Bolt"),
+        ("lightning bolt", "Lightning Bolt"),
+        ("Fire", "Fire // Ice"),  # a split card, by its front face
+    ])
+    def test_a_name_resolves_to_its_card(self, asked: str, canonical: str) -> None:
         resolver = CardNameResolver(
-            price_map={"Lightning Bolt": 1.50},
-            printing_data_map={"Lightning Bolt": _pd("common")},
+            price_map={"Lightning Bolt": 1.50, "Fire // Ice": 0.75},
+            printing_data_map={"Lightning Bolt": _pd("common"), "Fire // Ice": _pd("rare")},
         )
 
-        result = resolver.resolve("Lightning Bolt")
+        result = resolver.resolve(asked)
 
-        assert isinstance(result, ResolvedCard)
-        assert result.canonical_name == "Lightning Bolt"
-        assert result.price_eur == 1.50
-        assert result.printing_data.rarity == "common"
-
-    def test_resolves_lowercase_name(self) -> None:
-        resolver = CardNameResolver(
-            price_map={"Lightning Bolt": 1.50},
-            printing_data_map={"Lightning Bolt": _pd()},
-        )
-
-        result = resolver.resolve("lightning bolt")
-
-        assert result is not None
-        assert result.canonical_name == "Lightning Bolt"
-
-    def test_resolves_split_card_front_face(self) -> None:
-        resolver = CardNameResolver(
-            price_map={"Fire // Ice": 0.75},
-            printing_data_map={"Fire // Ice": _pd()},
-        )
-
-        result = resolver.resolve("Fire")
-
-        assert result is not None
-        assert result.canonical_name == "Fire // Ice"
-        assert result.price_eur == 0.75
+        assert result.canonical_name == canonical
+        assert (result.price_eur, result.printing_data.rarity) == {
+            "Lightning Bolt": (1.50, "common"), "Fire // Ice": (0.75, "rare"),
+        }[canonical]
 
     def test_returns_none_when_unknown(self) -> None:
         resolver = CardNameResolver(price_map={"Lightning Bolt": 1.50})
@@ -59,7 +43,6 @@ class TestResolve:
 
         result = resolver.resolve("Lightning Bolt")
 
-        assert result is not None
         assert result.printing_data == PrintingData.defaults()
 
     def test_defaults_printing_data_when_printing_data_map_is_none(self) -> None:
@@ -67,7 +50,6 @@ class TestResolve:
 
         result = resolver.resolve("Lightning Bolt")
 
-        assert result is not None
         assert result.printing_data == PrintingData.defaults()
 
     def test_split_prefix_does_not_match_substring(self) -> None:

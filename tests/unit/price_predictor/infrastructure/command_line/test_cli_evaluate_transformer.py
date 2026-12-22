@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from unittest.mock import MagicMock, patch
 
-from price_predictor.infrastructure.command_line._main import build_parser
+from price_predictor.infrastructure.command_line import build_parser
 
 
 class TestEvaluateTransformerParser:
@@ -39,8 +39,6 @@ class TestEvaluateTransformerParser:
 class TestRunEvaluateTransformer:
     @patch("price_predictor.application.price_transformer.evaluate_transformer")
     def test_success_prints_json(self, mock_eval, capsys, tmp_path):
-        from price_predictor.infrastructure.command_line._main import run_evaluate_transformer
-
         mock_result = MagicMock()
         mock_result.model_version = "transformer"
         mock_result.mean_absolute_error_eur = 1.23
@@ -55,16 +53,10 @@ class TestRunEvaluateTransformer:
         vocab_path = tmp_path / "vocab.txt"
         vocab_path.write_text("[PAD]\n[UNK]\n", encoding="utf-8")
 
-        import argparse
-        args = argparse.Namespace(
-            model_path="./models/transformer/",
-            output_dir="./output",
-            prices_path="resources/AllPricesToday.json",
-            printings_path="resources/AllPrintings.json",
-            vocab_path=str(vocab_path),
-            random_seed=42,
+        args = build_parser().parse_args(
+            ["evaluate", "transformer", "--vocab-path", str(vocab_path)],
         )
-        exit_code = run_evaluate_transformer(args)
+        exit_code = args.func(args)
 
         assert exit_code == 0
         out = capsys.readouterr().out

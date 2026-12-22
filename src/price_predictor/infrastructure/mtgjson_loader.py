@@ -10,6 +10,8 @@ from typing import Any
 
 from cards.domain.printing_data import RECOGNIZED_FORMATS, PrintingData
 
+__all__ = ["build_printing_data_map"]
+
 logger = logging.getLogger(__name__)
 
 # Set codes for Alpha, Beta, and Unlimited — the three original core sets.

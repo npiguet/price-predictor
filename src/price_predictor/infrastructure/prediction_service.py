@@ -19,6 +19,8 @@ from price_predictor.application.sklearn_model import SklearnPriceModel
 from price_predictor.domain.card_name_resolver import CardNameResolver
 from price_predictor.domain.price_model import PriceEstimate
 
+__all__ = ["create_app"]
+
 logger = logging.getLogger(__name__)
 
 

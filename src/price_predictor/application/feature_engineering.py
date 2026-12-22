@@ -13,6 +13,8 @@ from cards.domain.card_taxonomy import CARD_TYPES, LAYOUTS, RARITIES, SUPERTYPES
 from cards.domain.converted_card import Card, is_variable_stat, parse_combat_stat
 from cards.domain.printing_data import RECOGNIZED_FORMATS
 
+__all__ = ["FeatureEngineering"]
+
 _TOP_KEYWORD_LIMIT = 30
 
 _MANA_FEATURE_WIDTH = 13

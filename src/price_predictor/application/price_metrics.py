@@ -6,6 +6,8 @@ import numpy as np
 
 from price_predictor.domain.price_model import EvaluationMetrics
 
+__all__ = ["compute_regression_metrics"]
+
 
 def compute_regression_metrics(
     actual_eur: np.ndarray,

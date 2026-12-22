@@ -11,7 +11,6 @@ from cards.domain.printing_data import PrintingData
 from price_predictor.application import priced_cards
 from price_predictor.application.priced_cards import (
     CardDataPaths,
-    ParsedCardDataset,
     TrainingSample,
     load_parsed_cards,
     load_training_samples,
@@ -121,7 +120,6 @@ class TestLoadParsedCards:
             joined(cards_dir, {"Test Card": 1.50}, {"Test Card": pd}),
         )
 
-        assert isinstance(dataset, ParsedCardDataset)
         assert len(dataset.cards) == 1
         assert dataset.cards[0].printing_data is pd
         assert dataset.prices == [1.50]

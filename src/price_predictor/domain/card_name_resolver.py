@@ -7,6 +7,8 @@ from dataclasses import dataclass
 
 from cards.domain.printing_data import PrintingData
 
+__all__ = ["CardNameResolver"]
+
 
 @dataclass(frozen=True)
 class ResolvedCard:

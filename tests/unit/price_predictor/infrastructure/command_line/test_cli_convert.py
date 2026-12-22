@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from forge_runner import jvm
-from price_predictor.infrastructure.command_line import _main as cli
+from price_predictor.infrastructure.command_line import build_parser
 
 PATHS = [
     "--cards-path", "forge/cardsfolder",
@@ -20,7 +20,7 @@ PATHS = [
 
 @pytest.fixture
 def launched(monkeypatch) -> dict:
-    """The JVM command ``run_convert`` builds, recorded instead of run."""
+    """The JVM command ``convert`` builds, recorded instead of run."""
     seen: dict = {}
 
     def build(**kwargs):
@@ -40,7 +40,8 @@ def launched(monkeypatch) -> dict:
 
 
 def _convert(argv: list[str]) -> int:
-    return cli.run_convert(cli.build_parser().parse_args(["convert", *argv]))
+    args = build_parser().parse_args(["convert", *argv])
+    return args.func(args)
 
 
 def test_convert_passes_every_path_and_returns_the_mains_exit(launched):

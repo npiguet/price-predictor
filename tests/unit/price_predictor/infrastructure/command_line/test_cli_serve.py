@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from price_predictor.infrastructure.command_line._main import build_parser, run_serve
+from price_predictor.infrastructure.command_line import build_parser
 
 
 class TestServeSubcommand:
@@ -49,7 +49,7 @@ class TestRunServe:
         parser = build_parser()
         args = parser.parse_args(["serve", "--model-path", "nonexistent/model.joblib"])
         with caplog.at_level("ERROR"):
-            exit_code = run_serve(args)
+            exit_code = args.func(args)
         assert exit_code == 2
         assert "not found" in caplog.text.lower()
 
@@ -71,7 +71,7 @@ class TestRunServe:
             "--host", "127.0.0.1",
             "--port", "9090",
         ])
-        exit_code = run_serve(args)
+        exit_code = args.func(args)
         assert exit_code == 0
         mock_run.assert_called_once()
         call_kwargs = mock_run.call_args

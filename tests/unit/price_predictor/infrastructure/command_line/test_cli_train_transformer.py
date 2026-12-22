@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from price_predictor.infrastructure.command_line._main import build_parser
+from price_predictor.infrastructure.command_line import build_parser
 
 
 class TestTrainTransformerParser:

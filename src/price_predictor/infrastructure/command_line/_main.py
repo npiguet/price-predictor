@@ -1,4 +1,4 @@
-"""The parser of ``python -m price_predictor`` and its run-manifest table.
+"""``python -m price_predictor``: its parser, its run-manifest table and the dispatch.
 
 Each command's flags and handler are in the module named after it beside this
 one; ``convert``, ``check-convert`` and ``vocabulary`` are in ``_corpus``.
@@ -7,49 +7,35 @@ one; ``convert``, ``check-convert`` and ``vocabulary`` are in ``_corpus``.
 from __future__ import annotations
 
 import argparse
+import logging
+import sys
+from collections.abc import Sequence
 
 from price_predictor.infrastructure.command_line._corpus import (
-    CHECK_REPORT_NAME,
     _check_report,
     _converted_root,
     add_corpus_commands,
-    run_check_convert,
-    run_convert,
-    run_vocabulary,
 )
-from price_predictor.infrastructure.command_line._evaluate import (
-    add_evaluate,
-    run_evaluate_sklearn,
-    run_evaluate_transformer,
-)
-from price_predictor.infrastructure.command_line._predict import (
-    add_predict,
-    run_predict_sklearn,
-    run_predict_transformer,
-)
-from price_predictor.infrastructure.command_line._serve import add_serve, run_serve
-from price_predictor.infrastructure.command_line._train import (
-    add_train,
-    run_train_sklearn,
-    run_train_transformer,
-)
-from run_files.run_manifest import READ_ONLY, ManifestTable, Writes
+from price_predictor.infrastructure.command_line._evaluate import add_evaluate
+from price_predictor.infrastructure.command_line._predict import add_predict
+from price_predictor.infrastructure.command_line._serve import add_serve
+from price_predictor.infrastructure.command_line._train import add_train
+from run_files.run_manifest import READ_ONLY, ManifestTable, Writes, dispatch, tag_subcommands
 
-__all__ = [
-    "CHECK_REPORT_NAME",
-    "RUN_MANIFESTS",
-    "build_parser",
-    "run_check_convert",
-    "run_convert",
-    "run_evaluate_sklearn",
-    "run_evaluate_transformer",
-    "run_predict_sklearn",
-    "run_predict_transformer",
-    "run_serve",
-    "run_train_sklearn",
-    "run_train_transformer",
-    "run_vocabulary",
-]
+
+def main(argv: Sequence[str] | None = None) -> int | None:
+    """Run the command ``argv`` names (the process's own by default), logging to
+    stderr; its exit code."""
+    logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(message)s")
+    parser = build_parser()
+    tag_subcommands(parser)
+    args = parser.parse_args(argv)
+
+    if not hasattr(args, "func"):
+        parser.print_help()
+        return 1
+
+    return dispatch(args, RUN_MANIFESTS, module="price_predictor", argv=argv)
 
 
 def build_parser() -> argparse.ArgumentParser:

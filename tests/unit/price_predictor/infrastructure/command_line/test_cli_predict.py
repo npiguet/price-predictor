@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from price_predictor.infrastructure.command_line._main import build_parser
+from price_predictor.infrastructure.command_line import build_parser
 
 
 class TestPredictParserStructure:
@@ -60,8 +60,6 @@ class TestThePredictorsNameTheirModel:
 
         from price_predictor.application import sklearn_model
         from price_predictor.domain.price_model import PriceEstimate
-        from price_predictor.infrastructure.command_line import _main as cli
-        from price_predictor.infrastructure.command_line import _predict as cli_predict
 
         seen = {}
 
@@ -70,13 +68,13 @@ class TestThePredictorsNameTheirModel:
             return SimpleNamespace(estimate=lambda _card: PriceEstimate(1.0, "v"))
 
         monkeypatch.setattr(sklearn_model.SklearnPriceModel, "load", load)
-        monkeypatch.setattr(cli_predict, "_resolve_optional_printing_data", lambda name: None)
+        monkeypatch.chdir(tmp_path)  # no MTGJSON dump under resources/
         model = tmp_path / "models" / "run" / "latest.joblib"
         args = build_parser().parse_args([
             "predict", "sklearn", "--card", "name: test\ntypes: creature",
             "--model-path", str(model),
         ])
-        assert cli.run_predict_sklearn(args) == 0
+        assert args.func(args) == 0
         assert seen["model_path"] == Path(model)
 
     def test_serve_names_its_optional_transformer(self) -> None:

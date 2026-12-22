@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
 
-from price_predictor.infrastructure.command_line import _corpus as cli_corpus
-from price_predictor.infrastructure.command_line import _main as cli
+from price_predictor.infrastructure.command_line import RUN_MANIFESTS, build_parser, main
 from run_files.run_manifest import READ_ONLY, subcommand_names
 from tests.unit.run_manifests import assert_well_formed, fix_commits
 
@@ -19,25 +17,18 @@ def fixed_commits(monkeypatch):
 
 
 def test_every_subcommand_is_declared():
-    assert sorted(cli.RUN_MANIFESTS) == sorted(subcommand_names(cli.build_parser()))
+    assert sorted(RUN_MANIFESTS) == sorted(subcommand_names(build_parser()))
 
 
-def test_vocabulary_writes_its_manifest(tmp_path: Path, monkeypatch):
-    from price_predictor import __main__ as entry
-
+def test_vocabulary_writes_its_manifest(tmp_path: Path):
     out, cards = tmp_path / "vocab-run", tmp_path / "cardsfolder"
 
-    def build_vocabulary(args):
-        Path(args.output_dir).mkdir(parents=True, exist_ok=True)
-        (Path(args.output_dir) / "vocab.txt").write_text("[PAD]\n", encoding="utf-8")
-        return 0
-
-    monkeypatch.setattr(cli_corpus, "run_vocabulary", build_vocabulary)
+    cards.mkdir()
+    (cards / "bolt.txt").write_text("name: Bolt\ntypes: instant\n", encoding="utf-8")
     argv = ["vocabulary", "--output-dir", str(out), "--cards-path", str(cards),
             "--printings-path", str(tmp_path / "AllPrintings.json")]
-    monkeypatch.setattr(sys, "argv", ["price_predictor", *argv])
 
-    assert entry.main() == 0
+    assert main(argv) == 0
 
     document = assert_well_formed(out, command="python -m price_predictor " + " ".join(argv))
     assert document["outcome"] == "exit 0"
@@ -48,45 +39,42 @@ def test_vocabulary_writes_its_manifest(tmp_path: Path, monkeypatch):
 
 
 def test_convert_records_in_the_directory_holding_both_trees():
-    args = cli.build_parser().parse_args([
+    args = build_parser().parse_args([
         "convert", "--output-path", "output/effects/gen3/converted/cardsfolder",
         "--tokens-output-path", "output/effects/gen3/converted/tokenscripts",
     ])
-    assert cli.RUN_MANIFESTS["convert"].run_dir(args) == Path(
+    assert RUN_MANIFESTS["convert"].run_dir(args) == Path(
         "output/effects/gen3/converted",
     )
 
 
 def test_predict_writes_none():
-    assert cli.RUN_MANIFESTS["predict sklearn"] is READ_ONLY
+    assert RUN_MANIFESTS["predict sklearn"] is READ_ONLY
 
 
 def test_check_convert_reports_into_the_converted_tree_by_default(tmp_path):
     converted, cards = tmp_path / "cardsfolder", tmp_path / "forge"
     converted.mkdir()
     cards.mkdir()
-    args = cli.build_parser().parse_args([
+    args = build_parser().parse_args([
         "check-convert", "--output-path", str(converted), "--cards-path", str(cards),
     ])
     assert args.report is None
-    spec = cli.RUN_MANIFESTS["check-convert"]
+    spec = RUN_MANIFESTS["check-convert"]
     assert spec.run_dir(args) == converted
-    assert cli.run_check_convert(args) == 0
+    assert args.func(args) == 0
     assert (converted / "check_report.txt").is_file()
 
 
-def test_report_names_the_report_file_and_its_run_directory(tmp_path, monkeypatch):
-    from price_predictor import __main__ as entry
-
+def test_report_names_the_report_file_and_its_run_directory(tmp_path):
     converted, cards = tmp_path / "cardsfolder", tmp_path / "forge"
     converted.mkdir()
     cards.mkdir()
     report = tmp_path / "reports" / "2026-11-20-convert-check" / "check_report.txt"
     argv = ["check-convert", "--output-path", str(converted), "--cards-path", str(cards),
             "--report", str(report)]
-    monkeypatch.setattr(sys, "argv", ["price_predictor", *argv])
 
-    assert entry.main() == 0
+    assert main(argv) == 0
 
     assert report.is_file()
     assert not (converted / "check_report.txt").exists()
