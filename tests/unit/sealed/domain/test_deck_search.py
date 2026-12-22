@@ -1,4 +1,4 @@
-"""Unit tests for DeckSearch restart-state initialization."""
+"""Unit tests for DeckSearch: its restarts' starting decks and its simulated annealing."""
 
 from __future__ import annotations
 
@@ -6,14 +6,13 @@ import random
 
 import numpy as np
 import pytest
+import torch
 
 from sealed.domain.card_embedding_layout import (
     COLOR_FLAGS,
     FEATURE_COUNT,
     IS_LAND,
-    total_dim,
 )
-from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.domain.deck_search import (
     COLOR_PAIRS,
     COLOR_PAIRS_STRATEGY,
@@ -22,8 +21,9 @@ from sealed.domain.deck_search import (
     DeckSearchSettings,
     card_colors,
 )
+from tests.unit.sealed.checkpoint_files import TINY_SCORER, tiny_scorer
 
-D_MODEL = total_dim(256)
+D_MODEL = TINY_SCORER.d_model
 _IS_LAND_OFFSET = D_MODEL - FEATURE_COUNT + IS_LAND
 _COLOR_FLAGS_OFFSET = D_MODEL - FEATURE_COUNT + COLOR_FLAGS.start
 
@@ -44,11 +44,8 @@ def _land_embedding() -> np.ndarray:
 def _make_builder(
     pool_embeddings: dict[str, np.ndarray], restarts: int | str,
 ) -> DeckSearch:
-    model = DeckScorer(ScorerConfig(
-        n_layers=1, n_heads=4, n_seeds=4, d_ff=544, mlp_hidden=64,
-    ))
-    model.eval()
-    return DeckSearch(model, pool_embeddings, DeckSearchSettings(restarts=restarts))
+    settings = DeckSearchSettings(restarts=restarts)
+    return DeckSearch(tiny_scorer().eval(), pool_embeddings, settings)
 
 
 class TestRestartsValidation:
@@ -213,3 +210,89 @@ class TestColorPairStates:
 
         assert len(states) == 1
         assert len(states[0].deck_nonlands) == NONLAND_DECK_SIZE
+
+
+class _SumScorer(torch.nn.Module):
+    """Scores a deck by the sum of its cards' first numbers, so its best deck
+    is known: the 23 cards with the highest."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.weight = torch.nn.Parameter(torch.ones(1))
+        self.batches_scored = 0
+
+    def normalize_features(self, cards: torch.Tensor) -> torch.Tensor:
+        return cards
+
+    def forward_prenormalized(self, cards: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        self.batches_scored += 1
+        return self.weight * (cards[..., 0] * mask).sum(dim=1, keepdim=True)
+
+
+class _Search(DeckSearch):
+    """A search that keeps its restarts' states, to read after ``build``."""
+
+    def _init_restart_states(self, pool_names, nonland_pool, land_pool):
+        self.states = super()._init_restart_states(pool_names, nonland_pool, land_pool)
+        self.starting_deck = [pool_names[i] for i in self.states[0].deck_nonlands]
+        return self.states
+
+
+def _score(model: torch.nn.Module, embeddings: dict[str, np.ndarray], deck: list[str]) -> float:
+    cards = torch.from_numpy(np.stack([embeddings[name] for name in deck]))[None]
+    with torch.no_grad():
+        return model.forward_prenormalized(
+            model.normalize_features(cards), torch.ones(1, len(deck), dtype=torch.bool),
+        ).item()
+
+
+#: ``build-decks``' default annealing.
+_ANNEALING = DeckSearchSettings(temperature=0.8, cooling=0.85)
+
+
+class TestSimulatedAnnealing:
+    """A pool of 26 nonland cards, so an iteration scores 23 x 3 moves."""
+
+    @pytest.fixture
+    def pool(self) -> dict[str, np.ndarray]:
+        random.seed(0)
+        torch.manual_seed(0)
+        rng = np.random.default_rng(0)
+        embeddings = {}
+        for i in range(26):
+            embeddings[f"card_{i}"] = rng.standard_normal(D_MODEL).astype(np.float32)
+            embeddings[f"card_{i}"][_IS_LAND_OFFSET] = 0.0
+        return embeddings
+
+    def test_the_deck_is_legal_and_no_worse_than_the_starting_one(self, pool):
+        model = tiny_scorer().eval()
+        search = _Search(model, pool, _ANNEALING)
+
+        deck = search.build(list(pool))
+
+        assert len(set(deck)) == len(deck) == NONLAND_DECK_SIZE
+        assert set(deck) <= set(pool)
+        assert _score(model, pool, deck) > _score(model, pool, search.starting_deck)
+
+    def test_the_best_deck_is_returned_when_the_last_one_is_worse(self, pool):
+        """At a temperature that never cools the search wanders to its end."""
+        model = _SumScorer()
+        search = _Search(
+            model, pool, DeckSearchSettings(temperature=5.0, cooling=1.0, max_iterations=30),
+        )
+
+        deck = search.build(list(pool))
+
+        (state,) = search.states
+        last_deck = [list(pool)[i] for i in state.deck_nonlands]
+        assert _score(model, pool, last_deck) < _score(model, pool, deck) - 0.1
+        assert _score(model, pool, deck) == pytest.approx(state.best_score, abs=1e-4)
+
+    def test_it_cools_to_greedy_and_stops_at_the_best_deck(self, pool):
+        model = _SumScorer()
+
+        deck = DeckSearch(model, pool, _ANNEALING).build(list(pool))
+
+        assert set(deck) == set(sorted(pool, key=lambda name: pool[name][0])[-NONLAND_DECK_SIZE:])
+        # Greedy from 0.8 * 0.85 ** 42 < 1e-3 on, a few swaps from the best deck.
+        assert 42 <= model.batches_scored < 60
