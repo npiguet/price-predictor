@@ -33,6 +33,7 @@ _ALLOWED: dict[str, set[str] | None] = {
     "price_predictor.infrastructure.tokenizer_store": None,
     "price_predictor.application.build_vocabulary": None,
     "price_predictor.application.ridge_probes": None,
+    "price_predictor.application.winnability_label_file": None,
     # The Forge JVM helpers and the worker pool, one module per concern.
     "price_predictor.infrastructure.forge_classpath": None,
     "price_predictor.infrastructure.custom_card_staging": None,

@@ -50,13 +50,13 @@ class WinnabilityLabelTable:
         return missing
 
     def shrunk(self, name: str) -> tuple[float | None, ...]:
-        """The card's shrunk labels in the order of ``LABEL_NAMES``, None where
+        """The card's shrunk labels in the order of ``LABELS``, None where
         the corpus holds no game the label is measured on."""
         return shrunk_values(self._labels[name])
 
     def weights(self, name: str) -> tuple[float, ...]:
         """How much each of the card's labels counts in training, in the order
-        of ``LABEL_NAMES``: from 0 with no observation toward 1 with many."""
+        of ``LABELS``: from 0 with no observation toward 1 with many."""
         return label_weights(self._labels[name].counters, self._shrinkage_k)
 
     def write_snapshot(self, path: Path) -> None:

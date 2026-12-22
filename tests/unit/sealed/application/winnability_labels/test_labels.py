@@ -165,14 +165,6 @@ class TestWriteSnapshot:
         # FR-013a's column list adds to 23.)
         assert len(first.split(";")) == 23
 
-    def test_header_is_every_column_the_label_reader_requires(self, tmp_path: Path):
-        from price_predictor.application.ridge_probes import LABEL_FILE_COLUMNS
-
-        path = tmp_path / "winnability-labels.txt"
-        write_snapshot([_label("X")], path)
-        first = path.read_text(encoding="utf-8").splitlines()[0]
-        assert first.split(";") == list(LABEL_FILE_COLUMNS)
-
     def test_row_has_23_fields(self, tmp_path: Path):
         labels = [_label("X")]
         path = tmp_path / "winnability-labels.txt"

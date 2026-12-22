@@ -5,29 +5,13 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
+from price_predictor.application.winnability_label_file import LABEL_FILE_COLUMNS
 from price_predictor.domain.value_objects import WUBRG
 from sealed.application.winnability_labels._labels import WinnabilityLabels
 
 
 def _format_cell(value: float | None) -> str:
     return "" if value is None else f"{value:.5f}"
-
-
-_WINNABILITY_LABELS_HEADER_FIELDS: tuple[str, ...] = (
-    "card_name",
-    "wins_when_played", "wins_when_in_deck",
-    "losses_when_played", "losses_when_in_deck",
-    "raw_play_score", "shrunk_play_score",
-    "raw_draw_score", "shrunk_draw_score",
-    "raw_played_rate", "shrunk_played_rate",
-    "raw_cast_lift", "shrunk_cast_lift",
-    "raw_color_lift_W", "shrunk_color_lift_W",
-    "raw_color_lift_U", "shrunk_color_lift_U",
-    "raw_color_lift_B", "shrunk_color_lift_B",
-    "raw_color_lift_R", "shrunk_color_lift_R",
-    "raw_color_lift_G", "shrunk_color_lift_G",
-)
-_WINNABILITY_LABELS_HEADER: str = ";".join(_WINNABILITY_LABELS_HEADER_FIELDS)
 
 
 def _sort_key(lbl: WinnabilityLabels) -> tuple[int, float, str]:
@@ -43,10 +27,10 @@ def _sort_key(lbl: WinnabilityLabels) -> tuple[int, float, str]:
 
 
 def write_snapshot(labels: Iterable[WinnabilityLabels], path: Path) -> None:
-    """Write the winnability-label snapshot in the FR-013a 23-column schema."""
+    """Write the winnability-label snapshot, one row per card (FR-013a)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     rows = sorted(labels, key=_sort_key)
-    lines = [_WINNABILITY_LABELS_HEADER]
+    lines = [";".join(LABEL_FILE_COLUMNS)]
     for lbl in rows:
         c = lbl.counters
         fields_out = [

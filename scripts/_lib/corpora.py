@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from itertools import islice
 from pathlib import Path
 
-from price_predictor.application.ridge_probes import load_labels
+from price_predictor.application.winnability_label_file import load_labels
 from sealed.domain.match import MatchOutcome, Side, match_winner
 from sealed.infrastructure.corpus_files import iter_match_outcomes
 

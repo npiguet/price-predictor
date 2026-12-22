@@ -131,7 +131,7 @@ class TestWinnabilityLabelsColumns:
 
     def test_a_file_under_other_column_names_is_refused_first(self, tmp_path):
         from effects.application.evaluation_context import load_context
-        from price_predictor.application.ridge_probes import LABEL_FILE_COLUMNS
+        from price_predictor.application.winnability_label_file import LABEL_FILE_COLUMNS
         from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
         from tests.unit.effects.configs import evaluation_config
 

@@ -29,7 +29,7 @@ from _domain.card_rules import MANA_PRODUCED  # noqa: E402
 from _lib.probe_run import add_out_dir_argument, run_probe  # noqa: E402
 from probe_vocabulary import KW_COL  # noqa: E402
 
-from price_predictor.application.ridge_probes import require_label_columns  # noqa: E402
+from price_predictor.application.winnability_label_file import require_label_columns  # noqa: E402
 from price_predictor.domain.card_text import ConvertedCardText  # noqa: E402
 from price_predictor.domain.value_objects import ManaCost, mana_cost_symbols  # noqa: E402
 

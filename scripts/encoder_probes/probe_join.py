@@ -18,14 +18,15 @@ from pathlib import Path
 import pandas as pd
 from probe_paths import EncoderPaths
 
-from price_predictor.application.ridge_probes import LABELS, label_effective_n, label_weight
-from price_predictor.application.ridge_probes import load_labels as _load_labels
+from price_predictor.application.ridge_probes import label_effective_n, label_weight
+from price_predictor.application.winnability_label_file import LABELS
+from price_predictor.application.winnability_label_file import load_labels as _load_labels
 
 # ── labels ──────────────────────────────────────────────────────────────
 
 
 def load_labels(path: Path) -> dict[str, dict]:
-    """``winnability-labels.txt`` → ``name -> {column: value}`` (``ridge_probes.load_labels``)."""
+    """``winnability-labels.txt`` → ``name -> {column: value}``."""
     return _load_labels(path)
 
 

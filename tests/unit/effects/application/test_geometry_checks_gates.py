@@ -14,7 +14,7 @@ from effects.application.geometry_checks import (
     gate_three_verdict,
 )
 from effects.domain.evaluation_report import CheckStatus
-from price_predictor.application.ridge_probes import LABEL_FILE_COLUMNS
+from price_predictor.application.winnability_label_file import LABEL_FILE_COLUMNS
 from tests.unit.effects.selection_builders import read_cache
 
 _HEADER = ";".join(LABEL_FILE_COLUMNS)

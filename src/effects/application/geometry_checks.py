@@ -370,7 +370,7 @@ def check_decodability(
     unreadable = _decodability_unreadable(cached, winnability_labels_path)
     if unreadable is not None:
         return unreadable
-    from price_predictor.application.ridge_probes import load_labels
+    from price_predictor.application.winnability_label_file import load_labels
 
     shared = sorted(cached.by_card)
     # Sidecars name cards in lowercase, the winnability-label file in Forge's case:

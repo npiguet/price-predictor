@@ -8,13 +8,6 @@ from dataclasses import dataclass
 from price_predictor.domain.value_objects import WUBRG
 from sealed.application.winnability_labels._counters import CardCounters
 
-#: The nine labels, in the order of the encoder's outputs and of the
-#: winnability-label file's columns.
-LABEL_NAMES: tuple[str, ...] = (
-    "play_score", "draw_score", "played_rate", "cast_lift",
-    *(f"color_lift_{color}" for color in WUBRG),
-)
-
 
 @dataclass(frozen=True)
 class WinnabilityLabels:
@@ -167,7 +160,7 @@ def winnability_labels(name: str, c: CardCounters, k: float) -> WinnabilityLabel
 
 
 def shrunk_values(labels: WinnabilityLabels) -> tuple[float | None, ...]:
-    """The shrunk labels in the order of ``LABEL_NAMES``."""
+    """The shrunk labels in the order of ``LABELS``."""
     return (
         labels.shrunk_play_score,
         labels.shrunk_draw_score,
@@ -178,7 +171,7 @@ def shrunk_values(labels: WinnabilityLabels) -> tuple[float | None, ...]:
 
 
 def label_weights(c: CardCounters, k: float) -> tuple[float, ...]:
-    """The FR-017a sample weight of each label, in the order of ``LABEL_NAMES``:
+    """The FR-017a sample weight of each label, in the order of ``LABELS``:
     ``n / (n + k)`` over the ``n`` games it is measured on, 0.0 without any
     (which is exactly what leaves the label's cell empty, FR-012)."""
     in_deck_total = c.wins_when_in_deck + c.losses_when_in_deck
