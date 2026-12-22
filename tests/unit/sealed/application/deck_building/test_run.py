@@ -110,6 +110,40 @@ class TestResume:
         assert _set_codes(output) == ["MH3", "BLB", "RVR"]
         assert "|par" not in output.read_text(encoding="utf-8")
 
+    def test_a_pool_that_gave_no_deck_is_not_counted_as_one(self, run, tmp_path, capsys):
+        """The second pool's deck is the file's first line: continuing after as
+        many pools as there are lines would build it again."""
+        pools = [_SMALL, *_THREE_POOLS]
+        run(pools[:2])
+        run(pools, resume=True)
+        assert _set_codes(tmp_path / "decks.txt") == ["MH3", "BLB", "RVR"]
+        assert "skipping pools 1..2." in capsys.readouterr().out
+
+    def test_a_finished_run_whose_last_pool_gave_no_deck_adds_none(self, run, tmp_path):
+        pools = [_THREE_POOLS[0], _SMALL]
+        run(pools)
+        assert run(pools, resume=True) == []
+        assert _set_codes(tmp_path / "decks.txt") == ["MH3"]
+
+    def test_two_pools_of_the_same_set_are_told_apart(self, run, tmp_path):
+        pools = [SealedPool("MH3", pool.cards) for pool in _THREE_POOLS]
+        run(pools[:2])
+        assert len(run(pools, resume=True)) == 1
+
+    def test_a_file_that_holds_a_deck_twice_is_refused(self, run, tmp_path):
+        output = tmp_path / "decks.txt"
+        run(_THREE_POOLS[:1])
+        twice = output.read_text(encoding="utf-8") * 2
+        output.write_text(twice, encoding="utf-8")
+        with pytest.raises(ValueError, match=r"--resume: line 2 of .*decks\.txt"):
+            run(_THREE_POOLS, resume=True)
+        assert output.read_text(encoding="utf-8") == twice
+
+    def test_a_file_built_from_other_pools_is_refused(self, run):
+        run(_THREE_POOLS[:1])
+        with pytest.raises(ValueError, match="--resume: line 1 of"):
+            run(_THREE_POOLS[1:], resume=True)
+
     def test_without_it_the_file_is_replaced(self, run, tmp_path):
         output = tmp_path / "decks.txt"
         output.write_text("old-label;FOO;old_card_1|old_card_2\n", encoding="utf-8")

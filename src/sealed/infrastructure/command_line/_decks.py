@@ -170,10 +170,11 @@ def _add_build_decks_run_flags(build_parser: argparse.ArgumentParser) -> None:
         "--resume",
         action="store_true",
         help=(
-            "Resume from a partial run. Counts complete lines already in "
-            "--output, skips that many pools from the front of --pools-path, "
-            "and appends remaining decks to the existing file. Without this "
-            "flag the output file is truncated."
+            "Resume from a partial run: continues after the pool of --pools-path "
+            "the last complete deck in --output was built from, and appends the "
+            "remaining decks. Refused when --output holds a deck built from no "
+            "such pool, or the same one twice. Without this flag the output file "
+            "is truncated."
         ),
     )
 
@@ -208,8 +209,10 @@ def _build_pick_decks_parser(subparsers) -> None:
     parser.add_argument(
         "--resume", action="store_true",
         help=(
-            "Append-and-skip resume: count complete lines already in --output, "
-            "skip that many pools, append the rest. Without it --output is truncated."
+            "Resume from a partial run: continues after the pool of --pools-path "
+            "the last complete deck in --output was built from, and appends the "
+            "remaining decks. Refused when --output holds a deck built from no "
+            "such pool, or the same one twice. Without it --output is truncated."
         ),
     )
 
