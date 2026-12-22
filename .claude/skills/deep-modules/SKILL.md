@@ -113,10 +113,17 @@ rule, a call sequence several callers repeat.
 
 Match each leak against the registry in [patterns.md](patterns.md) (built objects instead of
 payloads, typed values converted at the edge, slot objects, writer objects, one-call resolvers,
-shared helpers with the variance left outside, ...) and apply the fix shape. Such a redesign may
-add names (a loader returning built objects exports the object's type): judge it by what callers
-no longer know and by the outside files reaching in, not by the count alone. Its anti-patterns
+shared helpers with the variance left outside, ...) and apply the fix shape. Its anti-patterns
 list holds the redesigns that hide nothing.
+
+**Deeper means fewer, not more.** A deep module hides more AND exposes less; one without the other
+is not done. A redesign that pulls knowledge inside but adds names (count the exported names plus
+the public methods and attributes of exported classes) has found the right knowledge and the wrong
+shape: look for the general-purpose form that folds the new names back in before committing it.
+The usual causes are in [patterns.md](patterns.md) 17–19: one name per model kind where the kinds
+share a shape, types exported only for annotations or to bundle arguments, and per-call arguments
+that are really fixed for the object's lifetime. The interface after a redesign is no wider than
+before it; when it truly cannot be, say why in the plan and get the user's approval.
 
 After each pass, add to `patterns.md` every leak met that it does not list, or a new example of
 one it does, with the commit that fixed it.
@@ -221,6 +228,9 @@ Plant one violation per rule and watch the test fail before trusting it.
 | Hard to name / describe | The package's one-sentence description needs "and" or "misc" |
 | Interface = today's usage | `__all__` was produced by listing what callers import now |
 | Payload interface | Callers rebuild objects, sniff fields or repeat call sequences on what the package returns ([patterns.md](patterns.md)) |
+| Twin names | `load_scorer_checkpoint` / `load_picker_checkpoint`, `ScorerRunFiles` / `PickerRunFiles`: one name per kind for one shape |
+| Annotation-only export | An exported type that callers only name in a type hint, or fill as a bag of arguments |
+| Interface grew | The redesign hid knowledge but the exported surface got wider |
 
 ## Common mistakes
 

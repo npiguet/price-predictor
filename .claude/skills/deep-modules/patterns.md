@@ -28,6 +28,9 @@ hides it), **example** (package, commit), **watch out**.
 | 14 | Delete surface only tests use | Parameters, fields or methods with no production caller |
 | 15 | Drop pass-through re-exports | A package re-exports another package's name |
 | 16 | Give the method instead of the attribute | A caller reads `obj._private` |
+| 17 | One general-purpose entry instead of twins | One exported name per kind (scorer, picker) for the same shape |
+| 18 | Don't export what callers only annotate | An exported type used only in type hints or filled as an argument bag |
+| 19 | Fix at construction what is fixed for the lifetime | Every call passes the same model, optimizer, directory |
 
 Anti-patterns, rejected in review: at the end.
 
@@ -42,8 +45,10 @@ Anti-patterns, rejected in review: at the end.
   -> ScorerCheckpoint` for resuming, with the model already built, `.phase`, `.next_epoch` and
   `.restore(optimizer, device)`. The kind dispatch exists only inside the package.
 - **Example:** `sealed.infrastructure.checkpoints`, `ee194c1bf`.
-- **Watch out:** the name count goes up (6 → 12): judge by what callers no longer know. Payload
-  keys stay byte-identical and old checkpoints must load: characterise with real old files.
+- **Watch out:** done naively this doubles the interface (6 → 12 names in `ee194c1bf`: a loader, a
+  checkpoint type, a run-files type and a snapshot type per model kind). Hiding the knowledge is
+  half the job; fold the names back with patterns 17–19. Payload keys stay byte-identical and old
+  checkpoints must load: characterise with real old files.
 
 ## 2. Typed value object, converted at the edge
 
@@ -177,6 +182,37 @@ Anti-patterns, rejected in review: at the end.
   cannot see attribute access, so grep for `\._[a-z]` on the package's objects.
 - **Fix:** give the caller what it needed as a method or property, or move its work inside.
 
+## 17. One general-purpose entry instead of twins
+
+- **Symptom:** parallel names per kind with the same shape: `load_scorer_checkpoint` /
+  `load_picker_checkpoint`, `ScorerRunFiles` / `PickerRunFiles`, `ScorerSnapshot` /
+  `PickerSnapshot`.
+- **Fix:** one entry point that handles every kind, the kind told inside (from the payload, the
+  object passed, or one parameter): `resume_training(path)`, one `TrainingRun`. Keep separate
+  names only where callers need a different static type and nothing else would do (an inference
+  `load_scorer` returning `DeckScorer` is used by many callers).
+- **Watch out:** "somewhat general-purpose" (Ousterhout): fold kinds that share a shape, not
+  everything into one dispatcher.
+
+## 18. Don't export what callers only annotate
+
+- **Symptom:** an exported class that outside code never constructs, catches or checks with
+  `isinstance`: it appears only in a type hint (`-> ScorerCheckpoint`) or as a bundle of arguments
+  filled once (`ScorerSnapshot(...)`).
+- **Fix:** a returned object's type stays private (callers use its attributes); an argument bag is
+  replaced by pattern 19 or by keyword arguments. Export a type only when callers construct it,
+  catch it (an exception) or test for it.
+- **Watch out:** `interface_report.py --by-caller` shows where each name is used: read those lines.
+
+## 19. Fix at construction what is fixed for the lifetime
+
+- **Symptom:** every call passes the same objects: `save(snapshot)` where the snapshot carries the
+  same model, optimizer and directory each epoch.
+- **Fix:** take them once in the constructor (`TrainingRun(directory, model, optimizer,
+  training_config)`), and let each call pass only what changes (`.save(epoch, best, *,
+  new_best)`). The argument-bag type disappears, and the call stays under CodeScene's argument
+  limit.
+
 ## Anti-patterns (rejected)
 
 - **Moving a type to `domain` to cut the name count** when it holds paths, run ids or other
@@ -188,3 +224,5 @@ Anti-patterns, rejected in review: at the end.
 - **Moving training logic into infrastructure** to shrink an interface (the train/validation split
   stays in application).
 - **A one-consumer abstraction** (a full `ScorerDataset`).
+- **Hiding knowledge by adding names** without folding them back (the first `checkpoints`
+  redesign, 6 → 12 names): see patterns 17–19.
