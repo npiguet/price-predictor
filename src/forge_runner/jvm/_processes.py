@@ -69,15 +69,16 @@ def java_feature_version() -> int | None:
 
 @dataclasses.dataclass(frozen=True)
 class JvmOptions:
-    """A JVM's own options, which go before its classpath: its system
-    properties (each ``-Dkey=value``, in order) and its maximum heap
-    (``-Xmx``)."""
+    """How a Forge JVM is started: its system properties (each ``-Dkey=value``,
+    in order), its maximum heap (``-Xmx``) and whether its classpath ends with
+    forge-game's own dependencies, which ``ConvertMain`` needs."""
 
     system_properties: Mapping[str, str] | None = None
     xmx: str | None = None
+    include_dependency_glob: bool = False
 
     def flags(self) -> list[str]:
-        """The options as ``java`` arguments."""
+        """The options that go before the classpath, as ``java`` arguments."""
         flags = [f"-D{key}={value}" for key, value in (self.system_properties or {}).items()]
         if self.xmx:
             flags.append(f"-Xmx{self.xmx}")
@@ -87,19 +88,23 @@ class JvmOptions:
 def build_jvm_command(
     *,
     main_class: str,
-    classpath: str,
     options: JvmOptions | None = None,
     main_args: list[str] | None = None,
 ) -> list[str]:
-    """Construct a ``java`` subprocess command list. The first one a process
-    builds clears stale altered-card staging first (:func:`clear_stale_staging`):
-    every Forge JVM of every command is built here."""
+    """The ``java`` command that runs ``main_class`` on Forge and the connector.
+
+    The first one a process builds clears stale altered-card staging
+    (:func:`clear_stale_staging`): every Forge JVM of every command is built
+    here. Raises ``FileNotFoundError``, before anything is cleared, when the
+    connector JAR is not built."""
+    options = options or JvmOptions()
+    classpath = build_forge_classpath(include_dependency_glob=options.include_dependency_glob)
     clear_stale_staging()
     cmd: list[str] = ["java"]
     version = java_feature_version()
     if version is not None and version >= _FIRST_WARNING_JDK:
         cmd.append(UNSAFE_MEMORY_ACCESS_OPTION)
-    cmd.extend((options or JvmOptions()).flags())
+    cmd.extend(options.flags())
     cmd.extend(["-cp", classpath, main_class])
     if main_args:
         cmd.extend(main_args)
@@ -120,7 +125,7 @@ class OneShotRun:
 
     Attributes:
         xmx: the JVM's maximum heap; None leaves the JVM's default.
-        include_dependency_glob: passed to :func:`build_forge_classpath`.
+        include_dependency_glob: passed to :class:`JvmOptions`.
         timeout: seconds after which the JVM's tree is killed and
             :class:`ForgeWorkerTimeout` raised; None waits for ever.
     """
@@ -151,11 +156,10 @@ def run_forge_worker(
     timeout = run.timeout
     cmd = build_jvm_command(
         main_class=main_class,
-        classpath=build_forge_classpath(
-            include_dependency_glob=run.include_dependency_glob,
-        ),
         main_args=main_args,
-        options=JvmOptions(xmx=run.xmx),
+        options=JvmOptions(
+            xmx=run.xmx, include_dependency_glob=run.include_dependency_glob,
+        ),
     )
     capture = input_text is not None
     pipe = subprocess.PIPE if capture else None

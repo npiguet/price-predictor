@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
-from forge_runner.jvm import JvmOptions, build_forge_classpath, build_jvm_command
+from forge_runner.jvm import JvmOptions, build_jvm_command
 
 _MAIN_CLASS = "com.pricepredictor.connector.DraftWorkerMain"
 
@@ -97,7 +97,6 @@ class DraftWorkerConnector:
         """
         cmd = build_jvm_command(
             main_class=_MAIN_CLASS,
-            classpath=build_forge_classpath(),
             options=JvmOptions(system_properties=launch.system_properties(), xmx=launch.xmx),
         )
         stdin, stderr = launch.stdin_and_stderr()

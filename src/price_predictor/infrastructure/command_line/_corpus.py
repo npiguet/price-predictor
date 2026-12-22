@@ -196,31 +196,23 @@ def run_convert(args: argparse.Namespace) -> int:
     """
     import subprocess
 
-    from forge_runner.jvm import build_forge_classpath, build_jvm_command
+    from forge_runner.jvm import JvmOptions, build_jvm_command
 
     try:
-        # ConvertMain calls ForgeEnvironmentInitializer.initialize(), which
-        # uses GuiBase / GuiHeadless / FModel — all in forge-gui (and FModel
-        # pulls in forge-ai subsystems), so the full runtime is required.
-        classpath = build_forge_classpath(
-            include_full_runtime=True,
-            include_dependency_glob=True,
+        cmd = build_jvm_command(
+            main_class="com.pricepredictor.connector.ConvertMain",
+            options=JvmOptions(include_dependency_glob=True),
+            main_args=[
+                "--cards-path", args.cards_path,
+                "--output-path", args.output_path,
+                "--tokens-path", args.tokens_path,
+                "--tokens-output-path", args.tokens_output_path,
+                *(["--replace"] if args.replace else []),
+            ],
         )
     except FileNotFoundError as exc:
         logger.error("%s", exc)
         return 2
-
-    cmd = build_jvm_command(
-        main_class="com.pricepredictor.connector.ConvertMain",
-        classpath=classpath,
-        main_args=[
-            "--cards-path", args.cards_path,
-            "--output-path", args.output_path,
-            "--tokens-path", args.tokens_path,
-            "--tokens-output-path", args.tokens_output_path,
-            *(["--replace"] if args.replace else []),
-        ],
-    )
 
     try:
         code = _converted(args, lambda: subprocess.run(cmd, check=False).returncode)

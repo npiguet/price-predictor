@@ -621,7 +621,9 @@ class TestTheCapsReachTheJavaCommandLine:
     the config the CLI builds from it, the supervisor that config's caps go to, and the
     command line the real launcher builds for a worker."""
 
-    def test_every_flagged_cap_is_a_property_on_the_worker_s_command(self, tmp_path):
+    def test_every_flagged_cap_is_a_property_on_the_worker_s_command(
+        self, tmp_path, stub_classpath,
+    ):
         from effects.application.collect_coverage import CollectCoverageConfig
         from effects.infrastructure.cli import build_parser, collector_config
 
@@ -637,8 +639,7 @@ class TestTheCapsReachTheJavaCommandLine:
             worker_count=1, effect_records=config.effect_records, run_id="run",
             caps=config.caps, stop=_QUICK_STOP,
         ))
-        with patch("forge_runner.jvm.build_forge_classpath",
-                   return_value="cp"), patch("subprocess.Popen") as popen:
+        with patch("subprocess.Popen") as popen:
             popen.return_value = MagicMock()
             supervisor.start_worker(0, tmp_path / "decks.txt")
         supervisor.stop()

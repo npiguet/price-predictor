@@ -44,7 +44,6 @@ def _worker_command(matches_file: Path, best_of: int) -> list[str]:
     """The Java command of a playtest worker."""
     return jvm.build_jvm_command(
         main_class="com.pricepredictor.connector.PlaytestWorkerMain",
-        classpath=jvm.build_forge_classpath(),
         options=jvm.JvmOptions(
             system_properties={
                 "matches.file": str(matches_file),

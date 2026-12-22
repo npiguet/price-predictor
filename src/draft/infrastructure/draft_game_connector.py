@@ -15,7 +15,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from forge_runner.jvm import JvmOptions, build_forge_classpath, build_jvm_command
+from forge_runner.jvm import JvmOptions, build_jvm_command
 
 MAIN_CLASS = "com.pricepredictor.connector.DraftGameWorkerMain"
 WORKER_XMX = "1200m"  # matches the sealed playtest worker
@@ -45,7 +45,6 @@ class DraftGameConnector:
         """
         return build_jvm_command(
             main_class=MAIN_CLASS,
-            classpath=build_forge_classpath(),
             options=JvmOptions(
                 system_properties={
                     "pods.file": str(launch.pods_file),

@@ -167,6 +167,13 @@ def _no_java_version_probe(monkeypatch):
 
 
 @pytest.fixture
+def stub_classpath(monkeypatch) -> str:
+    """A command's Forge classpath, for a test on a machine without the connector JAR."""
+    monkeypatch.setattr(_processes, "build_forge_classpath", lambda **_kw: "fake-classpath")
+    return "fake-classpath"
+
+
+@pytest.fixture
 def worker_starts(monkeypatch) -> WorkerStarts:
     """Replace ``WorkerLaunch.start`` for the test: no JVM is spawned, every
     start answers with a fake process that has exited cleanly, and the

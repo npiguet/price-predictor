@@ -79,30 +79,20 @@ def check_worker_prerequisites(
             raise FileNotFoundError(f"{flag}: no such file {path}")
 
 
-def build_forge_classpath(
-    *,
-    include_full_runtime: bool = True,
-    include_dependency_glob: bool = False,
-) -> str:
-    """Build the classpath needed to run a forge-connector main class.
+def build_forge_classpath(*, include_dependency_glob: bool = False) -> str:
+    """The classpath a forge-connector main class runs on.
 
-    Args:
-        include_full_runtime: include forge-gui and forge-ai in addition to
-            forge-game and forge-core. Required by every entry point that
-            calls ``ForgeEnvironmentInitializer.initialize()`` (which uses
-            ``GuiBase`` / ``GuiHeadless`` / ``FModel``) — i.e. all of them,
-            including ``ConvertMain``.
-        include_dependency_glob: append ``forge-game/target/dependency/*``
-            (the maven-dependency-plugin output) — required by ``ConvertMain``.
+    It names every Forge module a main reaches through
+    ``ForgeEnvironmentInitializer.initialize()`` (``GuiBase``, ``GuiHeadless``
+    and ``FModel`` are in forge-gui, which pulls in forge-ai), which every main
+    calls. ``include_dependency_glob`` appends ``forge-game/target/dependency/*``,
+    the maven-dependency-plugin's output, which ``ConvertMain`` needs.
     """
-    parts: list[str] = [
+    parts = [
         str(resolve_connector_jar()),
-        str(forge_module_jar("forge-game")),
-        str(forge_module_jar("forge-core")),
+        *(str(forge_module_jar(module))
+          for module in ("forge-game", "forge-core", "forge-gui", "forge-ai")),
     ]
-    if include_full_runtime:
-        parts.append(str(forge_module_jar("forge-gui")))
-        parts.append(str(forge_module_jar("forge-ai")))
     if include_dependency_glob:
         parts.append(str(forge_dir() / "forge-game" / "target" / "dependency" / "*"))
     return os.pathsep.join(parts)

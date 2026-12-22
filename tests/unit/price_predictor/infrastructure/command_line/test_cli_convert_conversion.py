@@ -40,7 +40,6 @@ def jvm(monkeypatch) -> dict:
             raise behaviour["raise"]
         return subprocess.CompletedProcess(cmd, behaviour["code"])
 
-    monkeypatch.setattr("forge_runner.jvm.build_forge_classpath", lambda **_kw: "forge.jar")
     monkeypatch.setattr(
         "forge_runner.jvm.build_jvm_command",
         lambda **kw: ["java", kw["main_class"], *kw["main_args"]],

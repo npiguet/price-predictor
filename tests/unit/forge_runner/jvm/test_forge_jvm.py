@@ -67,15 +67,10 @@ class TestBuildForgeClasspath:
         assert any("forge-game" in p for p in parts)
         assert any("forge-core" in p for p in parts)
 
-    def test_full_runtime_includes_gui_and_ai(self, fake_jar):
-        cp = build_forge_classpath(include_full_runtime=True)
+    def test_includes_gui_and_ai(self, fake_jar):
+        cp = build_forge_classpath()
         assert "forge-gui" in cp
         assert "forge-ai" in cp
-
-    def test_excludes_gui_and_ai_when_disabled(self, fake_jar):
-        cp = build_forge_classpath(include_full_runtime=False)
-        assert "forge-gui" not in cp
-        assert "forge-ai" not in cp
 
     def test_dependency_glob_appended_when_requested(self, fake_jar):
         cp = build_forge_classpath(include_dependency_glob=True)
@@ -108,25 +103,25 @@ class TestRunForgeWorker:
         assert (os.path.join("dependency", "*") in classpath) is glob
 
 
+@pytest.mark.usefixtures("stub_classpath")
 class TestBuildJvmCommand:
-    def test_minimal_command_starts_with_java(self):
-        cmd = build_jvm_command(main_class="com.example.Main", classpath="cp")
+    def test_minimal_command_starts_with_java(self, stub_classpath):
+        cmd = build_jvm_command(main_class="com.example.Main")
         assert cmd[0] == "java"
         assert "-cp" in cmd
         cp_index = cmd.index("-cp")
-        assert cmd[cp_index + 1] == "cp"
+        assert cmd[cp_index + 1] == stub_classpath
         assert cmd[-1] == "com.example.Main"
 
     def test_xmx_flag_included(self):
         cmd = build_jvm_command(
-            main_class="com.example.Main", classpath="cp", options=JvmOptions(xmx="1200m")
+            main_class="com.example.Main", options=JvmOptions(xmx="1200m")
         )
         assert "-Xmx1200m" in cmd
 
     def test_system_properties_precede_classpath(self):
         cmd = build_jvm_command(
             main_class="com.example.Main",
-            classpath="cp",
             options=JvmOptions(system_properties={"foo": "bar", "best.of": "3"}),
         )
         assert "-Dfoo=bar" in cmd
@@ -138,13 +133,13 @@ class TestBuildJvmCommand:
     def test_main_args_appended_after_main_class(self):
         cmd = build_jvm_command(
             main_class="com.example.Main",
-            classpath="cp",
             main_args=["--set", "RVR", "--size", "10"],
         )
         main_index = cmd.index("com.example.Main")
         assert cmd[main_index + 1 :] == ["--set", "RVR", "--size", "10"]
 
 
+@pytest.mark.usefixtures("stub_classpath")
 class TestUnsafeMemoryAccessOption:
     """JDK 24+ warns on every worker's stderr about Guava's Unsafe calls; the
     option silences it, and JDK 17 would refuse to start with it."""
@@ -152,13 +147,13 @@ class TestUnsafeMemoryAccessOption:
     @pytest.mark.parametrize("version", [24, 25])
     def test_a_jdk_that_warns_gets_the_option_first(self, monkeypatch, version):
         monkeypatch.setattr(_processes, "java_feature_version", lambda: version)
-        cmd = build_jvm_command(main_class="com.example.Main", classpath="cp")
+        cmd = build_jvm_command(main_class="com.example.Main")
         assert cmd[:2] == ["java", UNSAFE_MEMORY_ACCESS_OPTION]
 
     @pytest.mark.parametrize("version", [17, 21, 23, None])
     def test_an_older_or_unidentified_jdk_gets_no_option(self, monkeypatch, version):
         monkeypatch.setattr(_processes, "java_feature_version", lambda: version)
-        cmd = build_jvm_command(main_class="com.example.Main", classpath="cp")
+        cmd = build_jvm_command(main_class="com.example.Main")
         assert UNSAFE_MEMORY_ACCESS_OPTION not in cmd
 
     @pytest.mark.parametrize(
@@ -544,7 +539,6 @@ class TestOneShotTimeout:
             started.append(real_popen(*args, **kwargs))
             return started[-1]
 
-        monkeypatch.setattr(_processes, "build_forge_classpath", lambda **_: "")
         monkeypatch.setattr(_processes, "build_jvm_command", lambda **_: list(SLEEPER))
         monkeypatch.setattr(_processes.subprocess, "Popen", popen)
         begun = time.monotonic()
@@ -561,6 +555,7 @@ class TestOneShotTimeout:
         assert issubclass(_processes.ForgeWorkerTimeout, TimeoutError)
 
 
+@pytest.mark.usefixtures("stub_classpath")
 class TestStaleStagingIsClearedAtTheFirstLaunch:
     """A hard-killed collect-altered-cards never unstages its scripts, and
     every later Forge start on the machine then loads them. The first JVM a
@@ -581,20 +576,30 @@ class TestStaleStagingIsClearedAtTheFirstLaunch:
         return custom
 
     def test_the_first_command_clears_and_says_so(self, staged, capsys):
-        build_jvm_command(main_class="Main", classpath="cp")
+        build_jvm_command(main_class="Main")
 
         assert not (staged / "bolt_altered_0a1b2c3d.txt").exists()
         assert (staged / "my_card.txt").exists(), "a card a person put there stays"
         assert "Removed 1 altered-card script(s)" in capsys.readouterr().out
 
+    def test_a_missing_connector_jar_raises_before_anything_is_cleared(
+        self, staged, monkeypatch, tmp_path,
+    ):
+        monkeypatch.setattr(_processes, "build_forge_classpath", build_forge_classpath)
+        monkeypatch.setattr(_classpath, "project_root", lambda: tmp_path)
+
+        with pytest.raises(FileNotFoundError, match="mvn install"):
+            build_jvm_command(main_class="Main")
+        assert (staged / "bolt_altered_0a1b2c3d.txt").exists()
+
     def test_it_is_checked_once_per_process(self, staged, capsys):
-        build_jvm_command(main_class="Main", classpath="cp")
+        build_jvm_command(main_class="Main")
         (staged / "late_altered_card.txt").write_text("Name:y", encoding="utf-8")
         (staged / _custom_cards.STAGED_MANIFEST).write_text(
             "late_altered_card.txt", encoding="utf-8",
         )
 
-        build_jvm_command(main_class="Main", classpath="cp")
+        build_jvm_command(main_class="Main")
 
         assert (staged / "late_altered_card.txt").exists(), (
             "a staging this run's own workers made is never taken from under them"
@@ -611,6 +616,7 @@ class TestStaleStagingIsClearedAtTheFirstLaunch:
         assert declared is not None and declared.group(1) == _custom_cards.STAGED_MANIFEST
 
 
+@pytest.mark.usefixtures("stub_classpath")
 class TestAStagingInUseIsLeftAlone:
     """A clean-up from any process's first JVM emptied the staging a
     collect-altered-cards still running elsewhere used, so its next recycled
@@ -642,7 +648,7 @@ class TestAStagingInUseIsLeftAlone:
         try:
             self._owned_by(staged, owner.pid, _custom_cards.process_start_time(owner.pid))
 
-            build_jvm_command(main_class="Main", classpath="cp")
+            build_jvm_command(main_class="Main")
 
             assert (staged / "bolt_altered_0a1b2c3d.txt").exists()
             assert f"PID {owner.pid}) still runs" in capsys.readouterr().out
@@ -654,7 +660,7 @@ class TestAStagingInUseIsLeftAlone:
         """This process's PID with another start time: the owner is gone."""
         self._owned_by(staged, os.getpid(), 12345)
 
-        build_jvm_command(main_class="Main", classpath="cp")
+        build_jvm_command(main_class="Main")
 
         assert not (staged / "bolt_altered_0a1b2c3d.txt").exists()
         assert not (staged / _custom_cards.STAGING_OWNER).exists()
@@ -667,7 +673,7 @@ class TestAStagingInUseIsLeftAlone:
     def test_an_unreadable_manifest_is_reported_and_the_command_goes_on(self, staged, capsys):
         (staged / _custom_cards.STAGED_MANIFEST).write_bytes(b"\xff\xfe\x00bad")
 
-        command = build_jvm_command(main_class="Main", classpath="cp")
+        command = build_jvm_command(main_class="Main")
 
         assert command[-1] == "Main"
         assert "Could not clear the altered-card scripts staged" in capsys.readouterr().out
@@ -679,7 +685,7 @@ class TestAStagingInUseIsLeftAlone:
             f"../outside.txt\n{outside}\nbolt_altered_0a1b2c3d.txt\n", encoding="utf-8",
         )
 
-        build_jvm_command(main_class="Main", classpath="cp")
+        build_jvm_command(main_class="Main")
 
         assert outside.exists()
         assert not (staged / "bolt_altered_0a1b2c3d.txt").exists()

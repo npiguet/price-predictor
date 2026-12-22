@@ -19,7 +19,7 @@ _INTERFACES: dict[str, set[str]] = {
     },
     "jvm": {
         "STAGED_MANIFEST", "ForgeWorkerTimeout", "JvmOptions", "OneShotRun",
-        "bind_to_this_process", "build_forge_classpath", "build_jvm_command",
+        "bind_to_this_process", "build_jvm_command",
         "check_worker_prerequisites", "claim_staging", "custom_cards_dir", "forge_dir",
         "forge_module_jar", "kill_process_tree", "project_root", "resolve_connector_jar",
         "run_forge_worker", "unstage_custom_cards",

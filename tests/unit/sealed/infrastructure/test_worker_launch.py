@@ -11,17 +11,6 @@ from sealed.infrastructure.forge_workers import WorkerDecks, WorkerLaunch
 RUN_ID = "a3f4b8c2-1234-4abc-9def-0123456789ab"
 BEST_OF = 3
 
-#: The Forge classpath a worker's command carries.
-CLASSPATH = "forge_runner.jvm.build_forge_classpath"
-
-
-@pytest.fixture
-def stub_classpath():
-    """Stub the Forge classpath the worker's command carries."""
-    with patch(CLASSPATH, return_value="fake-classpath"):
-        yield
-
-
 def _launch(tmp_path, **fields) -> WorkerLaunch:
     """A launch with an output file, ``fields`` replacing its defaults."""
     return WorkerLaunch(**{
@@ -56,7 +45,7 @@ def _started_properties(launch: WorkerLaunch) -> dict[str, str]:
     with patch(
         "forge_runner.jvm.build_jvm_command",
         return_value=["java"],
-    ) as build, patch(CLASSPATH, return_value="cp"), patch("subprocess.Popen"):
+    ) as build, patch("subprocess.Popen"):
         launch.start()
 
     return build.call_args.kwargs["options"].system_properties

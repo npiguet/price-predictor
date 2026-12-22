@@ -12,17 +12,17 @@ import pytest
 
 
 def _convert_environment_available() -> bool:
-    """Return True iff Java and the classpath ``convert`` itself builds exist.
+    """Return True iff Java and the connector JAR ``convert`` itself needs exist.
 
-    Asks the same builder ``run_convert`` uses rather than naming JAR versions,
+    Asks the resolver ``convert``'s command uses rather than naming JAR versions,
     which went stale with every Forge upgrade and silently skipped this test.
     """
     if shutil.which("java") is None:
         return False
-    from forge_runner.jvm import build_forge_classpath
+    from forge_runner.jvm import resolve_connector_jar
 
     try:
-        build_forge_classpath(include_full_runtime=True, include_dependency_glob=True)
+        resolve_connector_jar()
     except FileNotFoundError:
         return False
     return True

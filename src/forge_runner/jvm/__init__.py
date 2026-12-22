@@ -7,7 +7,6 @@ import jvm``, where a test replaces one of these functions.
 """
 
 from forge_runner.jvm._classpath import (
-    build_forge_classpath,
     check_worker_prerequisites,
     forge_dir,
     forge_module_jar,
@@ -36,7 +35,6 @@ __all__ = [
     "JvmOptions",
     "OneShotRun",
     "bind_to_this_process",
-    "build_forge_classpath",
     "build_jvm_command",
     "check_worker_prerequisites",
     "claim_staging",

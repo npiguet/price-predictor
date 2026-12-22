@@ -157,7 +157,6 @@ class WorkerLaunch:
         self._check()
         cmd = jvm.build_jvm_command(
             main_class="com.pricepredictor.connector.MatchWorkerMain",
-            classpath=jvm.build_forge_classpath(),
             options=jvm.JvmOptions(
                 system_properties=system_properties(self), xmx=WORKER_XMX,
             ),

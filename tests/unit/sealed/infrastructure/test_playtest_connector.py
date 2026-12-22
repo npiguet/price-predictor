@@ -15,16 +15,6 @@ from tests.unit.fake_process import FakeProcess
 RUN_FORGE_WORKER = "forge_runner.jvm.run_forge_worker"
 
 
-@pytest.fixture
-def stub_classpath():
-    """Stub the Forge classpath the workers' commands carry."""
-    with patch(
-        "forge_runner.jvm.build_forge_classpath",
-        return_value="fake-classpath",
-    ):
-        yield
-
-
 _TWO_DECKS_A_SIDE = ([["a0", "x"], ["a1"]], [["b0"], ["b1"]])
 
 

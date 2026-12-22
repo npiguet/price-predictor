@@ -46,10 +46,9 @@ class _FakeForge:
 
 
 @pytest.fixture
-def forge(monkeypatch) -> _FakeForge:
+def forge(monkeypatch, stub_classpath) -> _FakeForge:
     fake = _FakeForge()
     monkeypatch.setattr("forge_runner.jvm.run_forge_worker", fake.run)
-    monkeypatch.setattr("forge_runner.jvm.build_forge_classpath", lambda: "classpath")
     monkeypatch.setattr("subprocess.Popen", fake.start)
     return fake
 
