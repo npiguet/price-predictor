@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -108,13 +109,70 @@ def test_generate_pools_resolves_the_set_placeholder():
     )
 
 
-def test_a_resumed_trainer_records_where_its_checkpoint_lives():
+#: What a resumed scorer run finds recorded: it writes its checkpoints to ``run``.
+_RECORDED = {
+    "outcomes_path": "o.txt", "cards_path": "cards", "checkpoint_dir": "run",
+    "card_embeddings_path": None, "card_encoder_lr": 0.0, "validation_fraction": 0.1,
+}
+
+_TRAINERS = pytest.mark.parametrize("command", ["train-scorer", "train-picker"])
+
+
+def _resuming(monkeypatch, training_config: dict) -> None:
+    """Every ``--resume`` checkpoint read holds ``training_config``."""
+    monkeypatch.setattr(
+        "sealed.infrastructure.checkpoints.load_training_checkpoint",
+        lambda _path, _model_cls: SimpleNamespace(training_config=training_config, phase="A"),
+    )
+
+
+@_TRAINERS
+def test_a_resumed_trainer_records_in_the_directory_its_checkpoint_recorded(monkeypatch, command):
+    """Where the resumed run writes its checkpoints, wherever the checkpoint
+    it resumes from sits."""
+    _resuming(monkeypatch, _RECORDED)
+    args = build_parser().parse_args([command, "--resume", "moved/latest.pt"])
+
+    assert RUN_MANIFESTS[command].run_dir(args) == Path("run")
+
+
+@_TRAINERS
+def test_a_checkpoint_directory_given_on_resume_is_the_run_directory(monkeypatch, command):
+    _resuming(monkeypatch, _RECORDED)
     args = build_parser().parse_args(
-        ["train-scorer", "--resume", "models/sealed/gen1/scorer/2026-11-13-l6/latest.pt"],
+        [command, "--resume", "moved/latest.pt", "--checkpoint-dir", "given"])
+
+    assert RUN_MANIFESTS[command].run_dir(args) == Path("given")
+
+
+@_TRAINERS
+def test_a_resume_checkpoint_that_cannot_be_read_has_no_manifest(tmp_path, command):
+    """The trainer refuses the run, which writes nothing."""
+    args = build_parser().parse_args([command, "--resume", str(tmp_path / "absent.pt")])
+
+    assert RUN_MANIFESTS[command].run_dir(args) is None
+
+
+def test_a_resumed_scorer_s_manifest_sits_beside_the_checkpoints_it_writes(
+    tmp_path: Path, monkeypatch,
+):
+    from sealed.application.train_scorer import TrainScorerUseCase
+
+    run_dir = tmp_path / "run"
+    _resuming(monkeypatch, {**_RECORDED, "checkpoint_dir": str(run_dir)})
+    written: list[Path] = []
+    monkeypatch.setattr(
+        TrainScorerUseCase, "execute",
+        lambda _self, config: written.append(config.checkpoint_dir),
     )
-    assert RUN_MANIFESTS["train-scorer"].run_dir(args) == Path(
-        "models/sealed/gen1/scorer/2026-11-13-l6",
-    )
+
+    with pytest.raises(SystemExit) as exit_:
+        main(["train-scorer", "--resume", str(tmp_path / "moved" / "latest.pt")])
+
+    assert exit_.value.code == 0
+    assert written == [run_dir]
+    assert (run_dir / "run.json").is_file()
+    assert not (tmp_path / "moved").exists()
 
 
 def test_analysis_writes_none():

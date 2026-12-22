@@ -58,15 +58,6 @@ def build_parser() -> argparse.ArgumentParser:
 # ── run manifests ─────────────────────────────────────────────────────
 
 
-def _checkpoint_dir(args: argparse.Namespace) -> Path | None:
-    """A trainer's checkpoint directory: ``--checkpoint-dir``, else the one
-    ``--resume``'s checkpoint sits in (where the resumed run writes), else
-    None (the run is refused)."""
-    if args.checkpoint_dir is not None:
-        return Path(args.checkpoint_dir)
-    return Path(args.resume).parent if args.resume is not None else None
-
-
 def _train_scorer_inputs(args: argparse.Namespace) -> list[str | Path | None]:
     """What a scorer run reads: the flags given, and on ``--resume`` the paths its
     checkpoint recorded for those not given."""
@@ -96,7 +87,11 @@ RUN_MANIFESTS: ManifestTable = {
         "output", file=True,
         inputs=("pools_path", "checkpoint", "cards_path", "card_embeddings_path"),
     ),
-    "train-scorer": Writes(_checkpoint_dir, inputs=(_train_scorer_inputs,)),
+    # A trainer records where it writes its checkpoints: --checkpoint-dir, else
+    # on --resume the directory the resumed run recorded.
+    "train-scorer": Writes(
+        _train_scorer.RESUMABLE_FLAGS.checkpoint_dir, inputs=(_train_scorer_inputs,),
+    ),
     # Without --work-dir the playtest works in a temporary directory.
     "playtest-scorer": Writes(
         "work_dir", inputs=("checkpoint", "cards_path", "card_embeddings_path"),
@@ -111,7 +106,9 @@ RUN_MANIFESTS: ManifestTable = {
         "model_output", inputs=("cards_played_path", "cards_folder", "vocab_path"),
     ),
     "build-vocab": Writes("vocab_path", file=True, inputs=("cards_folder",)),
-    "train-picker": Writes(_checkpoint_dir, inputs=(_train_picker_inputs,)),
+    "train-picker": Writes(
+        _train_picker.RESUMABLE_FLAGS.checkpoint_dir, inputs=(_train_picker_inputs,),
+    ),
     "pick-decks": Writes(
         "output", file=True,
         inputs=("pools_path", "picker_checkpoint", "cards_path", "card_embeddings_path"),
