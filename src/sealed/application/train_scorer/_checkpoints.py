@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sealed.application.scorer_training_context import _TrainingContext
+from sealed.application.train_scorer._training_context import _TrainingContext
 
 
 @dataclass(frozen=True)

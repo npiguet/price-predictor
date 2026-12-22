@@ -55,17 +55,13 @@ def _train_scorer_config(args: argparse.Namespace, resolved: dict) -> TrainScore
 
 
 def _execute_train_scorer(config: TrainScorerConfig) -> int:
-    from sealed.application.train_scorer import TrainScorerUseCase
+    from sealed.application.train_scorer import train_scorer
 
     try:
-        use_case = TrainScorerUseCase()
-        use_case.execute(config)
+        train_scorer(config)
     except KeyboardInterrupt:
         print("\nInterrupted.", file=sys.stderr)
         return 130
-    except FileNotFoundError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 2
     except Exception as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

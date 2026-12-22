@@ -11,12 +11,12 @@ from typing import TYPE_CHECKING
 import torch
 
 from price_predictor.domain.tokenizer import MtgTokenizer
-from sealed.application.scorer_resume import ResumeState
+from sealed.application.train_scorer._resume import ResumeState
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.infrastructure.checkpoints import load_card_encoder
 
 if TYPE_CHECKING:
-    from sealed.application.train_scorer import TrainScorerConfig
+    from sealed.application.train_scorer._run import TrainScorerConfig
 
 
 def _check_encoder_width(

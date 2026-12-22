@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 import torch
 
-from sealed.application.scorer_pairwise_loss import _compute_margin_weights, _pairwise_bce
+from sealed.application.train_scorer._pairwise_loss import _compute_margin_weights, _pairwise_bce
 
 
 class TestBradleyTerryLoss:

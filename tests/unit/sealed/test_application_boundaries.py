@@ -28,6 +28,7 @@ _INTERFACES: dict[str, set[str]] = {
     "match_outcomes": {"MatchOutcomeSupervisor", "MatchRunOptions"},
     "playtest_scorer": {"ScorerPlaytestConfig", "run_scorer_playtest"},
     "train_encoder": {"PreFlightError", "TrainEncoderConfig", "train_encoder"},
+    "train_scorer": {"TrainScorerConfig", "train_scorer"},
     "winnability_labels": {"LABEL_NAMES", "WinnabilityLabelTable", "split_cards"},
 }
 

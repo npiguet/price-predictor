@@ -13,17 +13,17 @@ import torch
 
 from price_predictor.domain.entities import TransformerConfig
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
-from sealed.application.scorer_encoder_loading import _check_encoder_width
-from sealed.application.scorer_resume import (
+from sealed.application.train_scorer import TrainScorerConfig
+from sealed.application.train_scorer._encoder_loading import _check_encoder_width
+from sealed.application.train_scorer._resume import (
     _build_optimizer,
     _check_scorer_width,
     _resume_or_build_model,
 )
-from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCase
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
-from tests.unit.sealed.application.train_scorer_support import (
+from tests.unit.sealed.application.train_scorer.train_scorer_support import (
     ScorerCorpus,
     _config,
     _tiny_transformer_config,
@@ -146,14 +146,14 @@ def _resume_args(ckpt: Path, *, lr: float | None) -> Namespace:
 
 
 def _config_built_by_cli(ns: Namespace) -> TrainScorerConfig:
-    """The config ``train-scorer`` hands the use case, caught before training."""
+    """The config ``train-scorer`` would train with, caught before training."""
     captured: dict = {}
 
-    def fake_execute(self, cfg):  # noqa: ARG001
+    def fake_run(cfg):
         captured["config"] = cfg
         raise SystemExit(0)
 
-    with patch.object(TrainScorerUseCase, "execute", fake_execute):
+    with patch("sealed.application.train_scorer.train_scorer", fake_run):
         try:
             handler("train-scorer")(ns)
         except SystemExit:

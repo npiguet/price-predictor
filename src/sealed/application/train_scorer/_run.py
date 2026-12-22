@@ -1,11 +1,4 @@
-"""Training use case for the deck scorer model.
-
-The run's parts live in modules of their own: the dataset
-(``scorer_dataset``), what a run starts from (``scorer_resume``), the
-Phase B encoder (``scorer_encoder_loading``, ``scorer_phase_b``), the
-pairwise loss (``scorer_pairwise_loss``), one epoch
-(``scorer_training_loop``), the checkpoints (``scorer_checkpoints``) and the
-setup that gathers them (``scorer_training_setup``)."""
+"""A deck scorer's training run, from its config to its result."""
 
 from __future__ import annotations
 
@@ -13,16 +6,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from sealed.application.scorer_checkpoints import EpochAccuracy, _persist_checkpoint
-from sealed.application.scorer_log import _log
-from sealed.application.scorer_training_loop import (
+from sealed.application.train_scorer._checkpoints import EpochAccuracy, _persist_checkpoint
+from sealed.application.train_scorer._log import _log
+from sealed.application.train_scorer._training_loop import (
     TrainingMetrics,
     _PeakPatience,
     _print_epoch_report,
     _train_one_epoch,
     _validate_epoch,
 )
-from sealed.application.scorer_training_setup import _prepare
+from sealed.application.train_scorer._training_setup import _prepare
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.scorer_examples import EmbeddingTable
 
@@ -85,31 +78,30 @@ class TrainScorerResult:
     embedding_table: EmbeddingTable
 
 
-class TrainScorerUseCase:
-    """Train the deck scorer on the match-outcomes corpus."""
+def train_scorer(config: TrainScorerConfig) -> TrainScorerResult:
+    """Train the deck scorer on the match-outcomes corpus, writing its
+    checkpoints to ``config.checkpoint_dir``."""
+    ctx = _prepare(config)
 
-    def execute(self, config: TrainScorerConfig) -> TrainScorerResult:
-        ctx = _prepare(config)
+    metrics = TrainingMetrics()
+    best_scorer_accuracy = ctx.best_scorer_accuracy
+    patience = _PeakPatience(config.patience)
 
-        metrics = TrainingMetrics()
-        best_scorer_accuracy = ctx.best_scorer_accuracy
-        patience = _PeakPatience(config.patience)
+    _log(f"Starting training loop ({config.epochs} epochs)")
+    for epoch in range(ctx.start_epoch, ctx.start_epoch + config.epochs):
+        train_stats = _train_one_epoch(ctx)
+        metrics.training_losses.append(train_stats.loss)
 
-        _log(f"Starting training loop ({config.epochs} epochs)")
-        for epoch in range(ctx.start_epoch, ctx.start_epoch + config.epochs):
-            train_stats = _train_one_epoch(ctx)
-            metrics.training_losses.append(train_stats.loss)
-
-            validation = _validate_epoch(ctx, metrics)
-            _print_epoch_report(epoch, train_stats, validation, metrics)
-            new_best, best_scorer_accuracy = _persist_checkpoint(
-                ctx, EpochAccuracy(epoch, validation.accuracy, best_scorer_accuracy),
-            )
-            if patience.exhausted(new_best):
-                break
-
-        return TrainScorerResult(
-            model=ctx.model,
-            metrics=metrics,
-            embedding_table=ctx.embedding_table,
+        validation = _validate_epoch(ctx, metrics)
+        _print_epoch_report(epoch, train_stats, validation, metrics)
+        new_best, best_scorer_accuracy = _persist_checkpoint(
+            ctx, EpochAccuracy(epoch, validation.accuracy, best_scorer_accuracy),
         )
+        if patience.exhausted(new_best):
+            break
+
+    return TrainScorerResult(
+        model=ctx.model,
+        metrics=metrics,
+        embedding_table=ctx.embedding_table,
+    )

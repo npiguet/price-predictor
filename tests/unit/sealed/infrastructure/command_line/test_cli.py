@@ -262,10 +262,10 @@ class TestTrainScorerCliRejections:
     def test_resume_without_training_config_rejected_by_name(self, tmp_path, capsys):
         ckpt = tmp_path / "phase_a.pt"
         _write_phase_a_checkpoint_without(ckpt, "training_config")
-        with patch("sealed.application.train_scorer.TrainScorerUseCase") as mock_use_case:
+        with patch("sealed.application.train_scorer.train_scorer") as run:
             rc = run_train_scorer(_train_args(resume=str(ckpt)))
         assert rc == 2
-        mock_use_case.assert_not_called()
+        run.assert_not_called()
         assert "has no 'training_config' entry" in capsys.readouterr().err
 
     @pytest.mark.parametrize(("training_config", "missing"), [
@@ -427,7 +427,7 @@ class TestEncodeCardsMutualExclusivity:
     ):
         """The mutual-exclusivity check must NOT trigger when only
         --scorer-checkpoint is passed (default --encoder-checkpoint is None)."""
-        from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCase
+        from sealed.application.train_scorer import TrainScorerConfig, train_scorer
 
         # Need a Phase B checkpoint. Run a tiny Phase B to make one.
         ckpt_dir = phase_b_setup["cards_dir"].parent / "checkpoints_b"
@@ -439,7 +439,7 @@ class TestEncodeCardsMutualExclusivity:
             encoder_checkpoint=phase_b_setup["encoder_checkpoint"],
             card_encoder_lr=1e-5, lr=1e-5, epochs=1, patience=10, batch_size=4,
         )
-        TrainScorerUseCase().execute(config)
+        train_scorer(config)
         phase_b = best_checkpoint(ckpt_dir)
 
         rc = run_encode_cards(_encode_cards_args(

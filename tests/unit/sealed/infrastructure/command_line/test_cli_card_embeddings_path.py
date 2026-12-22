@@ -18,17 +18,19 @@ from sealed.infrastructure.command_line._main import RUN_MANIFESTS
 _CARDS = "output/sealed/gen1/converted/cardsfolder"
 _CACHE = "output/sealed/gen1/cache/2026-11-15-encoder"
 
+#: What each trainer's command runs.
+_RUNS = {
+    "train-scorer": "sealed.application.train_scorer.train_scorer",
+    "train-picker": "sealed.application.train_picker.TrainPickerUseCase.execute",
+}
 _TRAIN_SCORER = ["train-scorer", "--cards-path", _CARDS, "--outcomes-path", "o.txt",
                  "--checkpoint-dir", "run"]
-_TRAIN_SCORER_USE_CASE = "sealed.application.train_scorer.TrainScorerUseCase"
 
 
-def _config_of(monkeypatch, argv, use_case):
-    """The config the command hands its use case, which is not run."""
-    module, _, name = use_case.rpartition(".")
+def _config_of(monkeypatch, argv, run):
+    """The config the command hands ``run``, which does nothing."""
     seen = []
-    monkeypatch.setattr(f"{module}.{name}.execute",
-                        lambda _self, config: seen.append(config) or 0)
+    monkeypatch.setattr(run, lambda *args: seen.append(args[-1]))
     args = build_parser().parse_args(argv)
     assert args.func(args) == 0
     return seen[0]
@@ -36,7 +38,7 @@ def _config_of(monkeypatch, argv, use_case):
 
 @pytest.mark.parametrize("extra", [[], ["--card-embeddings-path", _CACHE]])
 def test_train_scorer_reads_the_embeddings_where_the_flag_says(monkeypatch, extra):
-    config = _config_of(monkeypatch, [*_TRAIN_SCORER, *extra], _TRAIN_SCORER_USE_CASE)
+    config = _config_of(monkeypatch, [*_TRAIN_SCORER, *extra], _RUNS["train-scorer"])
     assert config.cards_path == Path(_CARDS)
     assert config.card_embeddings_path == (Path(_CACHE) if extra else None)
 
@@ -92,7 +94,7 @@ def test_train_picker_reads_the_embeddings_where_the_flag_says(monkeypatch, tmp_
         ["train-picker", "--pools-path", "p.txt", "--scorer-checkpoint", str(scorer),
          "--cards-path", _CARDS, "--card-embeddings-path", _CACHE,
          "--checkpoint-dir", "run"],
-        "sealed.application.train_picker.TrainPickerUseCase",
+        _RUNS["train-picker"],
     )
     assert config.card_embeddings_path == Path(_CACHE)
 
@@ -102,16 +104,12 @@ _SPLIT = {"validation_fraction": 0.1}
 
 
 def _resumed_config(monkeypatch, command: str, checkpoint: SimpleNamespace):
-    """The config ``command`` hands its use case when resumed from ``checkpoint``."""
+    """The config ``command`` trains with when resumed from ``checkpoint``."""
     monkeypatch.setattr(
         "sealed.infrastructure.checkpoints.load_training_checkpoint",
         lambda _path, _model_cls: checkpoint,
     )
-    use_case = {
-        "train-scorer": "sealed.application.train_scorer.TrainScorerUseCase",
-        "train-picker": "sealed.application.train_picker.TrainPickerUseCase",
-    }[command]
-    return _config_of(monkeypatch, [command, "--resume", "run/latest.pt"], use_case)
+    return _config_of(monkeypatch, [command, "--resume", "run/latest.pt"], _RUNS[command])
 
 
 def test_a_resumed_scorer_run_keeps_the_embeddings_it_ran_on(monkeypatch):

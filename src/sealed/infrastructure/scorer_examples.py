@@ -5,7 +5,7 @@ shared ``EmbeddingTable`` loaded from the ``.npz`` card embeddings, the
 margin, which matches are dropped and why) and how examples are padded and
 masked into batches. A caller holds the examples ``build_training_examples``
 returns as an opaque list: it splits them into training and validation sets
-(``sealed.application.scorer_dataset``) and hands them back to
+(``sealed.application.train_scorer``) and hands them back to
 ``example_loader`` and ``EmbeddingTable.feature_stats``.
 """
 

@@ -249,9 +249,9 @@ class SealedEncoderModel(nn.Module):
         """Return the pooled card vector, keeping the autograd graph.
 
         Mirrors ``CardPriceTransformerModel._encode_and_pool`` so the sealed
-        encoder is a drop-in alternate encoder for the Phase B fine-tuning
-        path (``sealed.application.scorer_phase_b._encode_chunked``,
-        ``CardEncoder.encode_batch_pooled``), which need gradients flowing into
+        encoder is a drop-in alternate encoder where it is fine-tuned
+        (Phase B of ``train-scorer``, ``CardEncoder.encode_batch_pooled``),
+        which needs gradients flowing into
         the encoder parameters — unlike :meth:`encode`, which is
         ``@torch.no_grad()``.
 

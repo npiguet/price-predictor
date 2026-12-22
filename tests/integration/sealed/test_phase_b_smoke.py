@@ -19,7 +19,7 @@ from price_predictor.domain.entities import TransformerConfig
 from price_predictor.infrastructure.tokenizer_store import save_vocabulary
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
 from price_predictor.infrastructure.transformer_store import save_model
-from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCase
+from sealed.application.train_scorer import TrainScorerConfig, train_scorer
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.checkpoints import load_training_checkpoint
@@ -106,7 +106,7 @@ def _save_phase_a_checkpoint(fixture: _Fixture, phase_a_dir: Path) -> Path:
     encoder's card_dim (2*d_model + FEATURE_COUNT = 64). We hand-craft it
     rather than running the train loop since `TrainScorerConfig` doesn't
     expose `d_model` (the scorer's `d_model` is the card embedding dim, not a
-    CLI flag) — going through TrainScorerUseCase would default to 544.
+    CLI flag) — going through ``train_scorer`` would default to 544.
     """
     scorer_cfg = ScorerConfig(
         d_model=total_dim(_ENCODER_D_MODEL), n_layers=1, n_heads=2, n_seeds=2,
@@ -168,7 +168,7 @@ def test_phase_b_smoke(tmp_path):
 
     phase_b_dir = tmp_path / "scorer_b"
     config_b = _phase_b_config(fixture, phase_a_best, phase_b_dir)
-    result = TrainScorerUseCase().execute(config_b)
+    result = train_scorer(config_b)
     phase_b_best = best_checkpoint(phase_b_dir)
 
     # (a) Phase B checkpoint contains both the scorer and its encoder.

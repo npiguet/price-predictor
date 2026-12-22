@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 from sklearn.model_selection import train_test_split
 from torch.utils.data import DataLoader
 
-from sealed.application.scorer_log import _log
+from sealed.application.train_scorer._log import _log
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.corpus_files import iter_match_outcomes
@@ -22,7 +22,7 @@ from sealed.infrastructure.scorer_examples import (
 )
 
 if TYPE_CHECKING:
-    from sealed.application.train_scorer import TrainScorerConfig
+    from sealed.application.train_scorer._run import TrainScorerConfig
 
 #: Training examples as ``scorer_examples`` builds them: opaque here, split
 #: and handed back to its loader and its feature statistics.

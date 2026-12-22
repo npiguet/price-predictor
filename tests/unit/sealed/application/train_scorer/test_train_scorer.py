@@ -1,4 +1,4 @@
-"""Unit tests for the training use case: whole ``TrainScorerUseCase`` runs on
+"""Whole ``train_scorer`` runs on
 the synthetic corpus, and what they record, log and checkpoint."""
 
 from __future__ import annotations
@@ -11,13 +11,13 @@ import torch
 
 from sealed.application.train_scorer import (
     TrainScorerConfig,
-    TrainScorerResult,
-    TrainScorerUseCase,
+    train_scorer,
 )
+from sealed.application.train_scorer._run import TrainScorerResult
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.checkpoints import load_training_checkpoint
-from tests.unit.sealed.application.train_scorer_support import ScorerCorpus, _config
+from tests.unit.sealed.application.train_scorer.train_scorer_support import ScorerCorpus, _config
 from tests.unit.sealed.checkpoint_files import best_checkpoint
 
 
@@ -40,11 +40,11 @@ def three_epoch_run(tmp_path: Path, scorer_corpus: ScorerCorpus) -> TrainingRun:
     """Three epochs on the synthetic corpus, patience 10, into ``tmp_path/checkpoints``."""
     ckpt_dir = tmp_path / "checkpoints"
     config = _config(scorer_corpus, ckpt_dir, epochs=3, patience=10)
-    return TrainingRun(ckpt_dir, config, TrainScorerUseCase().execute(config))
+    return TrainingRun(ckpt_dir, config, train_scorer(config))
 
 
 def _train(config: TrainScorerConfig) -> TrainScorerResult:
-    return TrainScorerUseCase().execute(config)
+    return train_scorer(config)
 
 
 class TestNormalizationStats:
@@ -122,7 +122,7 @@ class TestEpochLoggingContract:
             encoder_checkpoint=phase_b_setup["encoder_checkpoint"],
             card_encoder_lr=1e-5, lr=1e-5, epochs=2, patience=10, batch_size=4,
         )
-        result = TrainScorerUseCase().execute(config)
+        result = train_scorer(config)
         # Drift recorded once per Phase B epoch.
         assert len(result.metrics.embedding_drifts) == 2
 
@@ -169,7 +169,7 @@ class TestDeterministicTrainValSplit:
     """Deterministic split locked in (FR-011a, research.md Decision §10)."""
 
     def test_same_seed_same_split(self, tmp_path, scorer_corpus):
-        from sealed.application.scorer_dataset import _load_dataset
+        from sealed.application.train_scorer._dataset import _load_dataset
         from sealed.infrastructure.card_files import ConvertedCards
 
         config1 = _config(scorer_corpus, tmp_path / "ckpts1", random_seed=42)

@@ -12,28 +12,28 @@ from typing import TYPE_CHECKING
 import torch
 
 from price_predictor.domain.tokenizer import MtgTokenizer
-from sealed.application.scorer_dataset import (
+from sealed.application.train_scorer._dataset import (
     _load_dataset,
     _make_loaders,
     _set_normalization_stats,
 )
-from sealed.application.scorer_encoder_loading import (
+from sealed.application.train_scorer._encoder_loading import (
     _build_phase_b_encoder,
     _check_encoder_width,
 )
-from sealed.application.scorer_log import _log
-from sealed.application.scorer_resume import (
+from sealed.application.train_scorer._log import _log
+from sealed.application.train_scorer._resume import (
     ResumeState,
     _build_optimizer,
     _resume_or_build_model,
 )
-from sealed.application.scorer_training_context import _TrainingContext
+from sealed.application.train_scorer._training_context import _TrainingContext
 from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import RunCheckpoints
 from sealed.infrastructure.scorer_examples import EmbeddingTable
 
 if TYPE_CHECKING:
-    from sealed.application.train_scorer import TrainScorerConfig
+    from sealed.application.train_scorer._run import TrainScorerConfig
 
 
 @dataclass(frozen=True)

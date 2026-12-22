@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import torch
 
-from sealed.application.scorer_checkpoints import EpochAccuracy, _persist_checkpoint
+from sealed.application.train_scorer._checkpoints import EpochAccuracy, _persist_checkpoint
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.checkpoints import RunCheckpoints, load_training_checkpoint
 from tests.unit.sealed.checkpoint_files import (

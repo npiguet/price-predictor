@@ -8,9 +8,9 @@ from pathlib import Path
 import torch
 
 from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
-from sealed.application.train_scorer import TrainScorerConfig
+from sealed.application.train_scorer import TrainScorerConfig, train_scorer
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from tests.unit.sealed.application.train_scorer_support import _tiny_transformer_config
+from tests.unit.sealed.application.train_scorer.train_scorer_support import _tiny_transformer_config
 from tests.unit.sealed.checkpoint_files import tiny_scorer
 
 
@@ -20,10 +20,6 @@ class TestPhaseBTraining:
     step 0, and writes a Phase B checkpoint."""
 
     def test_phase_b_completes_and_checkpoint_carries_encoder(self, phase_b_setup):
-        from sealed.application.train_scorer import (
-            TrainScorerConfig,
-            TrainScorerUseCase,
-        )
         from sealed.infrastructure.checkpoints import load_training_checkpoint
         from tests.unit.sealed.checkpoint_files import best_checkpoint
 
@@ -40,7 +36,7 @@ class TestPhaseBTraining:
             patience=10,
             batch_size=4,
         )
-        result = TrainScorerUseCase().execute(config)
+        result = train_scorer(config)
 
         assert len(result.metrics.training_losses) == 2
         # Drift recorded each Phase B epoch (FR-012); first value > 0.0
@@ -65,7 +61,6 @@ class TestPhaseBTraining:
         """The architecture flags are refused beside ``--scorer-checkpoint``, so
         the run's config holds their defaults; the scorer trained is the
         loaded one. A run resumed from the checkpoint writes the same files."""
-        from sealed.application.train_scorer import TrainScorerUseCase
         from sealed.infrastructure.checkpoints import load_training_checkpoint
         from tests.unit.sealed.checkpoint_files import best_checkpoint, save_scorer_checkpoint
 
@@ -81,7 +76,7 @@ class TestPhaseBTraining:
             card_encoder_lr=1e-5, lr=1e-5, epochs=1, batch_size=4,
         )
 
-        TrainScorerUseCase().execute(config)
+        train_scorer(config)
 
         best = best_checkpoint(run_dir)
         assert best.name == "best_phaseB_l1_h2_s2_ff32_mlp16_lr1e-05_cenclr1e-05.pt"
@@ -94,7 +89,7 @@ class TestPhaseBTraining:
                 "outcomes_path", "cards_path", "checkpoint_dir", "encoder_checkpoint",
             )},
         })
-        TrainScorerUseCase().execute(resumed)
+        train_scorer(resumed)
 
         assert best_checkpoint(run_dir) == best
         again = load_training_checkpoint(run_dir / "latest_phaseB.pt", DeckScorer)
@@ -105,8 +100,8 @@ class TestPhaseBTraining:
     ):
         """For a batch containing duplicates, the encoder is called
         once per unique card; gradients still accumulate from every reference."""
-        from sealed.application.scorer_phase_b import _phase_b_inject_encoder
-        from sealed.application.scorer_training_context import _TrainingContext
+        from sealed.application.train_scorer._phase_b import _phase_b_inject_encoder
+        from sealed.application.train_scorer._training_context import _TrainingContext
         from sealed.infrastructure.scorer_examples import (
             EmbeddingTable,
             TrainingBatch,
@@ -193,7 +188,7 @@ class TestEncoderChunking:
     equivalent to the non-chunked path and keeps gradient flow intact."""
 
     def test_chunked_matches_unchunked(self):
-        from sealed.application.scorer_phase_b import TokenizedCards, _encode_chunked
+        from sealed.application.train_scorer._phase_b import TokenizedCards, _encode_chunked
 
         encoder_cfg = _tiny_transformer_config()
         encoder = CardPriceTransformerModel(encoder_cfg)
@@ -212,7 +207,7 @@ class TestEncoderChunking:
         torch.testing.assert_close(full, chunked)
 
     def test_gradient_flows_through_chunked_path(self):
-        from sealed.application.scorer_phase_b import TokenizedCards, _encode_chunked
+        from sealed.application.train_scorer._phase_b import TokenizedCards, _encode_chunked
 
         encoder_cfg = _tiny_transformer_config()
         encoder = CardPriceTransformerModel(encoder_cfg)

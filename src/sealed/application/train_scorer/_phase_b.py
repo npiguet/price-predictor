@@ -9,8 +9,8 @@ from dataclasses import dataclass
 
 import torch
 
-from sealed.application.scorer_log import _log
-from sealed.application.scorer_training_context import ReferenceBatch, _TrainingContext
+from sealed.application.train_scorer._log import _log
+from sealed.application.train_scorer._training_context import ReferenceBatch, _TrainingContext
 from sealed.infrastructure.scorer_examples import TrainingBatch
 
 

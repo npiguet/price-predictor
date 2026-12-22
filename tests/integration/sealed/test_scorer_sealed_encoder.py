@@ -18,7 +18,7 @@ import pytest
 import torch
 
 from price_predictor.infrastructure.tokenizer_store import save_vocabulary
-from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCase
+from sealed.application.train_scorer import TrainScorerConfig, train_scorer
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
@@ -87,7 +87,7 @@ def test_train_scorer_with_attn_sealed_encoder(tmp_path: Path):
         epochs=1, batch_size=4, lr=1e-4, patience=5,
         n_layers=1, n_heads=2, n_seeds=2, d_ff=32, mlp_hidden=16, dropout=0.0,
     )
-    result_a = TrainScorerUseCase().execute(cfg_a)
+    result_a = train_scorer(cfg_a)
     assert result_a.model.config.d_model == _EXPECTED_EMB_DIM
     assert result_a.model.feature_offset == _ENCODER_D_MODEL
     phase_a_best = best_checkpoint(phase_a_dir)
@@ -99,7 +99,7 @@ def test_train_scorer_with_attn_sealed_encoder(tmp_path: Path):
         scorer_checkpoint=phase_a_best, encoder_checkpoint=encoder_ckpt,
         epochs=1, batch_size=4, lr=1e-5, card_encoder_lr=1e-4, patience=5,
     )
-    result_b = TrainScorerUseCase().execute(cfg_b)
+    result_b = train_scorer(cfg_b)
     assert len(result_b.metrics.embedding_drifts) == 1
     loaded = load_training_checkpoint(best_checkpoint(phase_b_dir), DeckScorer)
     assert loaded.phase == "B"

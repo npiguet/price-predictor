@@ -156,14 +156,12 @@ def test_a_resume_checkpoint_that_cannot_be_read_has_no_manifest(tmp_path, comma
 def test_a_resumed_scorer_s_manifest_sits_beside_the_checkpoints_it_writes(
     tmp_path: Path, monkeypatch,
 ):
-    from sealed.application.train_scorer import TrainScorerUseCase
-
     run_dir = tmp_path / "run"
     _resuming(monkeypatch, {**_RECORDED, "checkpoint_dir": str(run_dir)})
     written: list[Path] = []
     monkeypatch.setattr(
-        TrainScorerUseCase, "execute",
-        lambda _self, config: written.append(config.checkpoint_dir),
+        "sealed.application.train_scorer.train_scorer",
+        lambda config: written.append(config.checkpoint_dir),
     )
 
     with pytest.raises(SystemExit) as exit_:

@@ -15,7 +15,7 @@ from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.checkpoints import TrainingCheckpoint, load_training_checkpoint
 
 if TYPE_CHECKING:
-    from sealed.application.train_scorer import TrainScorerConfig
+    from sealed.application.train_scorer._run import TrainScorerConfig
 
 
 @dataclass

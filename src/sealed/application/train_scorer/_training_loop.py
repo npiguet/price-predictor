@@ -9,16 +9,16 @@ import torch
 from torch.utils.data import DataLoader
 
 from price_predictor.infrastructure.torch_training import clip_per_group
-from sealed.application.scorer_log import _log
-from sealed.application.scorer_pairwise_loss import (
+from sealed.application.train_scorer._log import _log
+from sealed.application.train_scorer._pairwise_loss import (
     PairScoring,
     _BatchStats,
     _compute_margin_weights,
     _pairwise_bce,
     _score_batch,
 )
-from sealed.application.scorer_phase_b import _embedding_drift, _phase_b_inject_encoder
-from sealed.application.scorer_training_context import _TrainingContext
+from sealed.application.train_scorer._phase_b import _embedding_drift, _phase_b_inject_encoder
+from sealed.application.train_scorer._training_context import _TrainingContext
 from sealed.domain.deck_scorer import DeckScorer
 
 
