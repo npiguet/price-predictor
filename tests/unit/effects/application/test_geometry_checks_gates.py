@@ -14,10 +14,8 @@ from effects.application.geometry_checks import (
     gate_three_verdict,
 )
 from effects.domain.evaluation_report import CheckStatus
-from price_predictor.application.winnability_label_file import LABEL_FILE_COLUMNS
 from tests.unit.effects.selection_builders import read_cache
-
-_HEADER = ";".join(LABEL_FILE_COLUMNS)
+from tests.unit.sealed.application.winnability_labels.winnability_label_rows import HEADER
 
 
 def _label_row(name: str, value: float = 0.5) -> str:
@@ -41,7 +39,7 @@ class TestDecodability:
     def test_it_skips_when_too_few_cards_overlap(self, cache, tmp_path):
         cards, abilities = cache
         winnability_labels = tmp_path / "winnability-labels.txt"
-        winnability_labels.write_text(_HEADER + "\n", encoding="utf-8")
+        winnability_labels.write_text(HEADER + "\n", encoding="utf-8")
         result = check_decodability(
             read_cache(abilities, cards, surface="script"), winnability_labels,
         )
@@ -52,7 +50,7 @@ class TestDecodability:
         """The threshold is on labelled cards, so that is the count to print."""
         winnability_labels = tmp_path / "winnability-labels.txt"
         winnability_labels.write_text(
-            _HEADER + "\n" + "".join(_label_row(f"Storm Crow {i}") + "\n" for i in range(3)),
+            HEADER + "\n" + "".join(_label_row(f"Storm Crow {i}") + "\n" for i in range(3)),
             encoding="utf-8",
         )
         by_card = {f"storm crow {i}": np.ones(4) for i in range(60)}
@@ -65,7 +63,7 @@ class TestDecodability:
         canonical case. A case-sensitive join labels no card at all, and every
         probe reads nan."""
         rng = np.random.default_rng(3)
-        by_card, rows = {}, [_HEADER]
+        by_card, rows = {}, [HEADER]
         for i in range(80):
             score = float(rng.uniform(0.2, 0.8))
             by_card[f"storm crow {i}"] = np.array([score, *rng.normal(size=3)])

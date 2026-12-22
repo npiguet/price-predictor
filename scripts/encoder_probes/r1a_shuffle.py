@@ -120,7 +120,7 @@ def run(args: argparse.Namespace) -> None:
 
         # 2. how far the *prediction* moved through the unshuffled probe
         pred = pl.predict_labels(emb, fidelity)
-        for label_name in pl.LABELS:
+        for label_name in pl.LABEL_NAMES:
             d = (pred[label_name] - base_pred[label_name]).to_numpy()
             pred_rows.append({
                 "condition": condition, "seed": seed, "label": label_name,
@@ -132,9 +132,9 @@ def run(args: argparse.Namespace) -> None:
             })
 
         # 3. refit honest probes on the degraded embeddings
-        config = pl.ProbeConfig(mode="honest", weighted=True, labels=pl.LABELS)
+        config = pl.ProbeConfig(mode="honest", weighted=True, labels=pl.LABEL_NAMES)
         ps = pl.fit_probes(join, emb, config=config)
-        for label_name in pl.LABELS:
+        for label_name in pl.LABEL_NAMES:
             m = ps.probes[label_name].metrics
             rows.append({
                 "condition": condition, "seed": seed, "label": label_name,

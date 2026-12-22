@@ -49,7 +49,8 @@ domain/                       the pipeline's concepts, with no file, flag or JVM
 
 application/                  what the pipeline does
   deck_building/       (pkg)  a builder (deck search or deck picker) turns pools into decks; scoring and listing decks [build-decks, pick-decks]
-  winnability_labels/  (pkg)  each card's winnability labels, counted from the cards-played corpus
+  winnability_labels/  (pkg)  each card's winnability labels, counted from the cards-played corpus, and the winnability-label file
+  card_embedding_probes.py    how much of each winnability label is linearly readable from a card embedding [effects evaluate-effect-model, probe scripts]
   train_encoder/       (pkg)  trains the sealed encoder on winnability labels [train-encoder]
   train_scorer/        (pkg)  trains the deck scorer on the match-outcomes corpus, Phase A and Phase B [train-scorer]
   train_picker/        (pkg)  trains the deck picker against the training scorer [train-picker]
@@ -100,7 +101,7 @@ Append-only data contracts spanning the Java writers and the Python readers — 
 
 **Generated decks** (`build-decks --output`, `pick-decks --output`): one finished 40-card deck per line, `LABEL;SET_CODE;Card1|Card2|...|Card40`. Concatenating several generated-decks files with different labels into one self-play corpus is supported. A steered altered-card round's deck, written by the `effects` collectors, adds a fourth column, the rule the deck is aimed at: `LABEL;SET_CODE;Card1|...|Card40;RULE`; a card name never holds `;`. `GeneratedDecksWriter` and `read_generated_decks` (`sealed.infrastructure.corpus_files`) write and read the line in Python, `GeneratedDecksIndex` reads it in the connector.
 
-**Winnability-label file** (`train-encoder --winnability-labels-output`): a Python-only snapshot for inspection, with a header row. A cell whose slice denominator is zero is written as the empty string in both its raw and shrunk columns, which distinguishes "no signal" from "neutral signal". Cards never seen in a deck are excluded. Its readers outside `sealed` (`effects evaluate-effect-model --winnability-labels`, the probe scripts) go through `price_predictor.application.winnability_label_file.load_labels`, which refuses a file whose header lacks any column of `LABEL_FILE_COLUMNS` (exit 2). The writer takes its header from the same tuple.
+**Winnability-label file** (`train-encoder --winnability-labels-output`): a Python-only snapshot for inspection, with a header row. A cell whose slice denominator is zero is written as the empty string in both its raw and shrunk columns, which distinguishes "no signal" from "neutral signal". Cards never seen in a deck are excluded. Its readers outside `sealed` (`effects evaluate-effect-model --winnability-labels`, the probe scripts) go through `application/winnability_labels.load_labels`, which refuses a file whose header lacks any column of `LABEL_FILE_COLUMNS` (exit 2). The writer takes its header from the same tuple.
 
 ## Model artifacts
 

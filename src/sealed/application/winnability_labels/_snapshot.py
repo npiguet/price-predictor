@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
-from price_predictor.application.winnability_label_file import LABEL_FILE_COLUMNS
 from price_predictor.domain.value_objects import WUBRG
+from sealed.application.winnability_labels._label_file import LABEL_FILE_COLUMNS
 from sealed.application.winnability_labels._labels import WinnabilityLabels
 
 

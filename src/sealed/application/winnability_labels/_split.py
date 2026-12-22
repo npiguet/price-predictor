@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from price_predictor.application.winnability_label_file import LABELS
+from sealed.application.winnability_labels._label_file import LABEL_NAMES
 
 _VALIDATION_FRACTION: float = 0.2
 _SEED: int = 42
@@ -21,7 +21,7 @@ _SEED: int = 42
 #: ``played_rate`` is not among them: it is never empty, so with it no card
 #: would reach the catch-all stratum.
 _STRATIFIED_ON = tuple(
-    i for i, name in enumerate(LABELS) if name != "played_rate")
+    i for i, name in enumerate(LABEL_NAMES) if name != "played_rate")
 
 
 def _stratification_value(shrunk: Sequence[float | None]) -> float | None:
@@ -112,7 +112,7 @@ def split_cards(
     is held out, the same ones at every call.
 
     ``shrunk`` maps each card to its shrunk labels, in the order of
-    ``LABELS``. The split is stratified by ``play_score`` quartile, by the
+    ``LABEL_NAMES``. The split is stratified by ``play_score`` quartile, by the
     first other signed label for a card with no ``play_score``; the cards with
     none are a stratum of their own.
     """

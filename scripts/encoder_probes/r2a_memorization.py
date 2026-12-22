@@ -35,7 +35,7 @@ from _lib.probe_run import run_probe  # noqa: E402
 from probe_lib import r_squared as wr2  # noqa: E402
 
 # The labels R2a decomposes: every label but the five colour lifts.
-NON_COLOUR_LABELS = tuple(h for h in pl.LABELS if not h.startswith("color_lift"))
+NON_COLOUR_LABELS = tuple(h for h in pl.LABEL_NAMES if not h.startswith("color_lift"))
 SEED = 2024
 N_DECILES = 10
 MIN_DECILE_CARDS = 30   # labelled cards a decile cell's statistics are computed over

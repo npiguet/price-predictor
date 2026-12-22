@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import pytest
 
-from price_predictor.application.winnability_label_file import (
+from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
+from sealed.application.winnability_labels._label_file import (
     LABEL_FILE_COLUMNS,
     load_labels,
     require_label_file,
 )
-from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
-from tests.unit.application.winnability_label_rows import HEADER, label_row, write_label_file
+from tests.unit.sealed.application.winnability_labels.winnability_label_rows import (
+    HEADER,
+    label_row,
+    write_label_file,
+)
 
 
 def test_counters_parse_as_int_and_labels_as_float(tmp_path):

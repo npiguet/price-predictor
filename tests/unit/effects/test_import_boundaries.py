@@ -30,8 +30,6 @@ _ALLOWED: dict[str, set[str] | None] = {
     "price_predictor.domain.keyword_tokens": {"keyword_token_form", "multi_word_keywords"},
     "price_predictor.infrastructure.tokenizer_store": None,
     "price_predictor.application.build_vocabulary": None,
-    "price_predictor.application.ridge_probes": None,
-    "price_predictor.application.winnability_label_file": None,
     # The Forge JVM helpers and the worker pool, one module per concern.
     "price_predictor.infrastructure.forge_classpath": None,
     "price_predictor.infrastructure.custom_card_staging": None,
@@ -83,6 +81,9 @@ _ALLOWED: dict[str, set[str] | None] = {
     "price_predictor.infrastructure.records_conversion": {"record_collection", "require_joinable"},
     "price_predictor.domain.converted_provenance": {"Conversion", "ConversionRefused"},
     "sealed.domain.deck": {"compute_basic_lands"},
+    # The winnability labels a checkpoint is judged on, and the probes that judge it.
+    "sealed.application.card_embedding_probes": None,
+    "sealed.application.winnability_labels": {"load_labels", "require_label_file"},
     "sealed.infrastructure.card_files": {"ConvertedCards"},
     # The integer argument types the collectors' config flags share.
     "price_predictor.infrastructure.cli_helpers": {"positive_int", "non_negative_int"},

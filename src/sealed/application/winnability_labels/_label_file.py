@@ -11,7 +11,7 @@ from pathlib import Path
 
 #: The nine winnability labels, in the order of the sealed encoder's outputs and
 #: of the file's columns.
-LABELS: tuple[str, ...] = (
+LABEL_NAMES: tuple[str, ...] = (
     "play_score", "draw_score", "played_rate", "cast_lift",
     "color_lift_W", "color_lift_U", "color_lift_B", "color_lift_R",
     "color_lift_G",
@@ -23,7 +23,7 @@ COUNTER_COLUMNS: tuple[str, ...] = (
 #: Every column of ``winnability-labels.txt``, in its order.
 LABEL_FILE_COLUMNS: tuple[str, ...] = (
     "card_name", *COUNTER_COLUMNS,
-    *(f"{kind}_{label_name}" for label_name in LABELS for kind in ("raw", "shrunk")),
+    *(f"{kind}_{label_name}" for label_name in LABEL_NAMES for kind in ("raw", "shrunk")),
 )
 
 

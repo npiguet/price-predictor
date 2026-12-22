@@ -1,4 +1,4 @@
-"""Ridge-probe harness for linear decodability of a card embedding.
+"""Linear probes of a card embedding against the winnability labels.
 
 Fits one weighted ridge regression per winnability label from an embedding
 matrix, cross-validating the penalty over a fixed grid. It answers "how much of
@@ -25,11 +25,24 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from price_predictor.application.winnability_label_file import (
-    COUNTER_COLUMNS,
-    LABELS,
-    load_labels,
-)
+from sealed.application.winnability_labels import COUNTER_COLUMNS, LABEL_NAMES, load_labels
+
+__all__ = [
+    "ALPHA_GRID",
+    "AlphaSearch",
+    "LabelProbe",
+    "ProbeConfig",
+    "ProbeSet",
+    "build_label_table",
+    "choose_alpha",
+    "fit_probes",
+    "label_effective_n",
+    "label_weight",
+    "pearson",
+    "r_squared",
+    "ridge_solve",
+    "to_logit",
+]
 
 ALPHA_GRID: tuple[float, ...] = (0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0)
 LOGIT_CLIP = 1e-3
@@ -157,7 +170,7 @@ def _fill_unlabelled(row: dict) -> None:
         row[column] = 0
     row["n_in_deck"] = 0
     row["n_played"] = 0
-    for label_name in LABELS:
+    for label_name in LABEL_NAMES:
         row[f"raw_{label_name}"] = float("nan")
         row[f"shrunk_{label_name}"] = float("nan")
         row[f"n_{label_name}"] = 0.0
@@ -168,7 +181,7 @@ def _fill_labelled(row: dict, record: dict, k: float) -> None:
     row.update(record)
     row["n_in_deck"] = record["wins_when_in_deck"] + record["losses_when_in_deck"]
     row["n_played"] = record["wins_when_played"] + record["losses_when_played"]
-    for label_name in LABELS:
+    for label_name in LABEL_NAMES:
         n = label_effective_n(record, label_name, k=k)
         row[f"n_{label_name}"] = n if n is not None else 0.0
         row[f"w_{label_name}"] = label_weight(n, k=k)
@@ -306,7 +319,7 @@ class ProbeConfig:
 
     mode: str = "fidelity"
     weighted: bool = True
-    labels: Sequence[str] = LABELS
+    labels: Sequence[str] = LABEL_NAMES
     folds: int = 5
     alphas: Sequence[float] = ALPHA_GRID
 

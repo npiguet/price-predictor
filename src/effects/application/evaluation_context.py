@@ -205,7 +205,7 @@ def load_context(config: EvaluateEffectModelConfig) -> EvaluationContext:
         load_effect_checkpoint,
     )
     from effects.infrastructure.shard_io import require_generation
-    from price_predictor.application.winnability_label_file import require_label_file
+    from sealed.application.winnability_labels import require_label_file
 
     if Path(config.winnability_labels).exists():
         require_label_file(Path(config.winnability_labels))

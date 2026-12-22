@@ -1,4 +1,4 @@
-"""Tests for the extracted ridge-probe harness.
+"""The linear probes of a card embedding.
 
 The solver is checked against the closed-form weighted ridge solution on a small
 synthetic matrix, so a refactor that changes the maths is caught rather than
@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from price_predictor.application.ridge_probes import (
+from sealed.application.card_embedding_probes import (
     ALPHA_GRID,
     AlphaSearch,
     ProbeConfig,
@@ -24,8 +24,11 @@ from price_predictor.application.ridge_probes import (
     ridge_solve,
     to_logit,
 )
-from price_predictor.application.winnability_label_file import LABELS
-from tests.unit.application.winnability_label_rows import label_row, write_label_file
+from sealed.application.winnability_labels import LABEL_NAMES
+from tests.unit.sealed.application.winnability_labels.winnability_label_rows import (
+    label_row,
+    write_label_file,
+)
 
 THREE_FOLDS = ProbeConfig(labels=("play_score",), folds=3)
 
@@ -195,7 +198,7 @@ class TestBuildLabelTable:
         table = build_label_table(["Known", "Unknown"], winnability_labels_path=path)
         assert len(table) == 2
         assert bool(table.loc[1, "has_label"]) is False
-        for label_name in LABELS:
+        for label_name in LABEL_NAMES:
             assert table.loc[1, f"w_{label_name}"] == 0.0
             assert np.isnan(table.loc[1, f"shrunk_{label_name}"])
 
@@ -225,7 +228,7 @@ class TestFitProbes:
                 "split": "val" if i % 5 == 0 else "train",
                 "is_primary": True,
             }
-            for label_name in LABELS:
+            for label_name in LABEL_NAMES:
                 row[f"shrunk_{label_name}"] = float(X[i] @ coef) + 0.1
                 row[f"w_{label_name}"] = 1.0
             rows.append(row)

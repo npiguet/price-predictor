@@ -18,9 +18,9 @@ from pathlib import Path
 import pandas as pd
 from probe_paths import EncoderPaths
 
-from price_predictor.application.ridge_probes import label_effective_n, label_weight
-from price_predictor.application.winnability_label_file import LABELS
-from price_predictor.application.winnability_label_file import load_labels as _load_labels
+from sealed.application.card_embedding_probes import label_effective_n, label_weight
+from sealed.application.winnability_labels import LABEL_NAMES
+from sealed.application.winnability_labels import load_labels as _load_labels
 
 # ── labels ──────────────────────────────────────────────────────────────
 
@@ -288,7 +288,7 @@ def _join_row(name: str, rec: dict, resolved: tuple[Path, str], training_names: 
     row.update(rec)
     row["n_in_deck"] = rec["wins_when_in_deck"] + rec["losses_when_in_deck"]
     row["n_played"] = rec["wins_when_played"] + rec["losses_when_played"]
-    for label_name in LABELS:
+    for label_name in LABEL_NAMES:
         n = label_effective_n(rec, label_name)
         row[f"n_{label_name}"] = n
         row[f"w_{label_name}"] = label_weight(n)

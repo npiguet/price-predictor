@@ -37,22 +37,17 @@ from typing import Iterable, Mapping, Sequence
 import numpy as np
 import pandas as pd
 
-from price_predictor.application.ridge_probes import (  # noqa: F401
-    ALPHA_GRID,
+from price_predictor.domain.card_text import ConvertedCardText
+from price_predictor.infrastructure.tokenizer_store import load_tokenizer  # noqa: F401
+from sealed.application.card_embedding_probes import (
     AlphaSearch,
-    LabelProbe,
-    ProbeConfig,
     ProbeSet,
     choose_alpha,
-    fit_probes,
     pearson,
     r_squared,
     ridge_solve,
-    to_logit,
 )
-from price_predictor.application.winnability_label_file import LABELS  # noqa: F401
-from price_predictor.domain.card_text import ConvertedCardText
-from price_predictor.infrastructure.tokenizer_store import load_tokenizer  # noqa: F401
+from sealed.application.winnability_labels import LABEL_NAMES  # noqa: F401
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _lib.jsonio import plain, write_json  # noqa: E402
@@ -87,8 +82,8 @@ from probe_paths import (  # noqa: E402, F401
 from probe_placebo import placebo_edits, subtype_frequencies  # noqa: E402, F401
 
 # The ridge harness and the per-label weighting live in
-# ``price_predictor.application.ridge_probes``, the label reader in
-# ``winnability_label_file`` beside it, so the effects decodability
+# ``sealed.application.card_embedding_probes``, the label reader in
+# ``sealed.application.winnability_labels``, so the effects decodability
 # battery can import them too; the probe scripts reach them through here.
 
 # Label SDs every probe quotes effects in (one shared figure for the five

@@ -370,7 +370,7 @@ def check_decodability(
     unreadable = _decodability_unreadable(cached, winnability_labels_path)
     if unreadable is not None:
         return unreadable
-    from price_predictor.application.winnability_label_file import load_labels
+    from sealed.application.winnability_labels import load_labels
 
     shared = sorted(cached.by_card)
     # Sidecars name cards in lowercase, the winnability-label file in Forge's case:
@@ -408,11 +408,7 @@ def _fit_decodability(
     """The ridge probes over every cached card, each joined to its winnability-label
     name through ``canonical`` (lowercase name to the table's), validated on
     ``held_out_cards``."""
-    from price_predictor.application.ridge_probes import (
-        ProbeConfig,
-        build_label_table,
-        fit_probes,
-    )
+    from sealed.application.card_embedding_probes import ProbeConfig, build_label_table, fit_probes
 
     shared = sorted(cached.by_card)
     table = build_label_table(

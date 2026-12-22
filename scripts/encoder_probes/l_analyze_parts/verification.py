@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from l_analyze_parts.report import FLOAT_NOISE, Corpus, Report
-from price_predictor.application.winnability_label_file import require_label_columns
+from sealed.application.winnability_labels import require_label_columns
 
 COUNTERS = ["wins_when_played", "wins_when_in_deck", "losses_when_played",
             "losses_when_in_deck"]

@@ -23,6 +23,11 @@ _PREFIX = "sealed.application"
 _INTERFACES: dict[str, set[str]] = {
     "analyze_generated_decks": {"analyze_decks"},
     "build_vocab": {"BuildVocabConfig", "EmptyCardsFolderError", "run"},
+    "card_embedding_probes": {
+        "ALPHA_GRID", "AlphaSearch", "LabelProbe", "ProbeConfig", "ProbeSet",
+        "build_label_table", "choose_alpha", "fit_probes", "label_effective_n", "label_weight",
+        "pearson", "r_squared", "ridge_solve", "to_logit",
+    },
     "deck_building": {"Builder", "format_decks_for_display", "generate_decks", "score_decks"},
     "encode_cards": {"encode_cards"},
     "match_outcomes": {"MatchOutcomeSupervisor", "MatchRunOptions"},
@@ -30,7 +35,10 @@ _INTERFACES: dict[str, set[str]] = {
     "train_encoder": {"PreFlightError", "TrainEncoderConfig", "train_encoder"},
     "train_picker": {"TrainPickerConfig", "train_picker"},
     "train_scorer": {"TrainScorerConfig", "train_scorer"},
-    "winnability_labels": {"LABEL_NAMES", "WinnabilityLabelTable", "split_cards"},
+    "winnability_labels": {
+        "COUNTER_COLUMNS", "LABEL_NAMES", "WinnabilityLabelTable", "load_labels",
+        "require_label_columns", "require_label_file", "split_cards",
+    },
 }
 
 #: The entries that load no torch: a script that only reads labels imports one alone.

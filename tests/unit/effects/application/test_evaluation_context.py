@@ -131,12 +131,12 @@ class TestWinnabilityLabelsColumns:
 
     def test_a_file_under_other_column_names_is_refused_first(self, tmp_path):
         from effects.application.evaluation_context import load_context
-        from price_predictor.application.winnability_label_file import LABEL_FILE_COLUMNS
         from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
         from tests.unit.effects.configs import evaluation_config
+        from tests.unit.sealed.application.winnability_labels.winnability_label_rows import HEADER
 
         rates = tmp_path / "winnability-labels.txt"
-        header = ";".join(LABEL_FILE_COLUMNS).replace("draw_score", "old_draw")
+        header = HEADER.replace("draw_score", "old_draw")
         rates.write_text(header + "\n", encoding="utf-8")
 
         with pytest.raises(MissingCheckpointEntry, match="'raw_draw_score'"):
