@@ -6,9 +6,9 @@ from price_predictor.domain.card_text import ConvertedCardText
 from price_predictor.domain.value_objects import WUBRG, ManaCost
 from price_predictor.infrastructure.converted_card_parser import convert_mana_cost
 
-DECK_SIZE = 40
+_DECK_SIZE = 40
 
-COLOR_TO_LAND: dict[str, str] = {
+_COLOR_TO_LAND: dict[str, str] = {
     "W": "Plains",
     "U": "Island",
     "B": "Swamp",
@@ -30,7 +30,7 @@ def compute_basic_lands(picked_texts: list[ConvertedCardText]) -> dict[str, int]
         room; the remainder is distributed proportional to per-color pip counts.
         Colorless decks get an even five-color split.
     """
-    n_basics = DECK_SIZE - len(picked_texts)
+    n_basics = _DECK_SIZE - len(picked_texts)
     pips = _count_color_pips(picked_texts)
 
     if sum(pips.values()) == 0:
@@ -77,7 +77,7 @@ def _distribute_basics(pips: dict[str, int], n_basics: int) -> dict[str, int]:
         extra = max(0, min(extra, remaining))
         count = min_per_color + extra
         if count > 0:
-            lands[COLOR_TO_LAND[color]] = count
+            lands[_COLOR_TO_LAND[color]] = count
         remaining -= extra
         remaining_pips -= pips[color]
 

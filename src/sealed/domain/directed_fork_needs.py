@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from price_predictor.domain.directed_fork_probabilities import directed_fork_probability
 
 #: The tally's count of the forks a rule kept.
-KEPT = "kept"
+_KEPT = "kept"
 
 
 @dataclass(frozen=True)
@@ -46,6 +46,6 @@ class DirectedForkNeeds:
         tally = tally or {}
         return {
             rule: directed_fork_probability(
-                [need.records + tally.get(rule, {}).get(KEPT, 0)], self.count_per_polarity)
+                [need.records + tally.get(rule, {}).get(_KEPT, 0)], self.count_per_polarity)
             for rule, need in self.rules.items()
         }

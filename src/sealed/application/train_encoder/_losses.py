@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import torch
 
-from sealed.domain.encoder_model import COLOR_ORDER
+from price_predictor.domain.value_objects import WUBRG
 
 # Per FR-017, the four scalar labels sum unweighted into L_reg; the five
 # color_lift labels sum with a 1/5 prefactor. _LABEL_LOSS_WEIGHT[h] gives
@@ -33,7 +33,7 @@ def _stack_label_preds(predictions: dict[str, torch.Tensor]) -> torch.Tensor:
         predictions["cast_lift"],
     ]
     color_lift = predictions["color_lift"]  # (B, 5)
-    for k in range(len(COLOR_ORDER)):
+    for k in range(len(WUBRG)):
         cols.append(color_lift[:, k])
     return torch.stack(cols, dim=1)  # (B, 9)
 

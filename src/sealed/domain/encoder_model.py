@@ -18,13 +18,6 @@ import torch.nn as nn
 
 from price_predictor.domain.value_objects import WUBRG
 
-# WUBRG color order — the order of the ``color_lift`` labels the encoder is
-# trained on (``sealed.application.winnability_labels``).
-# Single source of truth: the shared ``WUBRG`` tuple (also used by
-# ``card_embedding_layout``), re-exported here under the domain name the
-# sealed encoder and its label heads read.
-COLOR_ORDER: tuple[str, ...] = WUBRG
-
 #: The five label heads, by their name under ``label_heads`` in the state dict.
 LABEL_HEAD_NAMES: tuple[str, ...] = (
     "play_score", "draw_score", "played_rate", "cast_lift", "color_lift",
@@ -208,8 +201,9 @@ def _build_label_heads(in_features: int) -> nn.ModuleDict:
         "draw_score": nn.Sequential(nn.Linear(in_features, 1), nn.Tanh()),
         "played_rate": nn.Sequential(nn.Linear(in_features, 1), nn.Sigmoid()),
         "cast_lift": nn.Sequential(nn.Linear(in_features, 1), nn.Tanh()),
+        # One output per colour, in the order of the ``color_lift`` labels.
         "color_lift": nn.Sequential(
-            nn.Linear(in_features, len(COLOR_ORDER)), nn.Tanh(),
+            nn.Linear(in_features, len(WUBRG)), nn.Tanh(),
         ),
     })
 
@@ -283,7 +277,7 @@ class SealedEncoderModel(nn.Module):
           * ``play_score``, ``draw_score``, ``played_rate``, ``cast_lift``
             — each ``(B,)``, range-matched.
           * ``color_lift`` — ``(B, 5)`` (one column per WUBRG letter, in
-            ``COLOR_ORDER``).
+            ``WUBRG``).
           * ``contextualized`` — ``(B, T, d_model)``, the pre-pool
             transformer output. The caller feeds the masked positions
             of this through ``mlm_head`` to get the MLM logits — the

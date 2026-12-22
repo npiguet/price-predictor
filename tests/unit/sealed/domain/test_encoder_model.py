@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 import torch
 
+from price_predictor.domain.value_objects import WUBRG
 from sealed.domain.encoder_model import (
-    COLOR_ORDER,
     SealedEncoderConfig,
     SealedEncoderModel,
 )
@@ -69,7 +69,7 @@ class TestSealedEncoderModel:
         assert isinstance(out, dict)
         for name in ("play_score", "draw_score", "played_rate", "cast_lift"):
             assert out[name].shape == (3,)
-        assert out["color_lift"].shape == (3, len(COLOR_ORDER))
+        assert out["color_lift"].shape == (3, len(WUBRG))
         # forward() returns the pre-pool contextualized sequence, not the
         # full (B, T, vocab) logits — the caller applies mlm_head only at
         # the masked positions.
@@ -170,7 +170,7 @@ class TestSealedEncoderModel:
         out = model(ids, mask)
         for name in ("play_score", "draw_score", "played_rate", "cast_lift"):
             assert out[name].shape == (3,)
-        assert out["color_lift"].shape == (3, len(COLOR_ORDER))
+        assert out["color_lift"].shape == (3, len(WUBRG))
 
     def test_random_init_unseeded(self):
         cfg = _config()

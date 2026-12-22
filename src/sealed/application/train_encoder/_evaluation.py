@@ -11,9 +11,10 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
+from price_predictor.domain.value_objects import WUBRG
 from sealed.application.train_encoder._training_loop import _Batch, _forward_batch, _TrainContext
 from sealed.application.winnability_labels import LABEL_NAMES
-from sealed.domain.encoder_model import COLOR_ORDER, SealedEncoderModel
+from sealed.domain.encoder_model import SealedEncoderModel
 
 # ── Per-label prediction↔target correlation (validation-set diagnostics) ──────
 
@@ -92,7 +93,7 @@ def _format_label_corrs(corrs: dict[str, float | None]) -> str:
         f"{name}={fmt(corrs[name])}"
         for name in ("play_score", "draw_score", "played_rate", "cast_lift")
     )
-    color = " ".join(f"{c}={fmt(corrs[f'color_lift_{c}'])}" for c in COLOR_ORDER)
+    color = " ".join(f"{c}={fmt(corrs[f'color_lift_{c}'])}" for c in WUBRG)
     return f"validation corr (pred vs target): {signed} | color_lift {color}"
 
 

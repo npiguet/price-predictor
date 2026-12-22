@@ -7,11 +7,11 @@ from __future__ import annotations
 import pytest
 import torch
 
+from price_predictor.domain.value_objects import WUBRG
 from sealed.application.train_encoder._evaluation import _LabelCorrAccumulator
 from sealed.application.train_encoder._losses import _per_batch_weighted_mse
 from sealed.application.train_encoder._mlm import MlmMaskSpec, _draw_mlm_mask
 from sealed.application.winnability_labels import LABEL_NAMES
-from sealed.domain.encoder_model import COLOR_ORDER
 
 N_LABELS = len(LABEL_NAMES)
 
@@ -124,7 +124,7 @@ class TestLabelCorrAccumulator:
         corrs = _LabelCorrAccumulator().correlations()
         assert set(corrs) == {
             "play_score", "draw_score", "played_rate", "cast_lift",
-            *(f"color_lift_{c}" for c in COLOR_ORDER),
+            *(f"color_lift_{c}" for c in WUBRG),
         }
         assert all(v is None for v in corrs.values())
 
