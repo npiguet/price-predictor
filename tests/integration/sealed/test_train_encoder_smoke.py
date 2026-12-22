@@ -2,7 +2,7 @@
 
 Runs a few epochs on a tiny synthetic corpus + tiny vocab + the fixture
 ``cards-played.sample.txt``. Asserts that ``latest.pt`` round-trips
-through ``SealedEncoderStore.load_encoder``, that the saved file
+through ``load_card_encoder``, that the saved file
 contains no head/MLM keys (FR-020), that the new
 ``winnability-labels.txt`` schema is in place, and that the optimizer's
 LR schedule respects FR-022's 5%-warmup-then-constant shape.
@@ -22,7 +22,7 @@ from sealed.application.encoder_training_loop import _make_optimizer
 from sealed.application.train_encoder import TrainEncoderConfig
 from sealed.application.train_encoder import run as run_train_encoder
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
-from sealed.infrastructure.checkpoints import SealedEncoderStore
+from sealed.infrastructure.checkpoints import load_card_encoder
 
 _FIXTURE_DIR = Path(__file__).parent.parent.parent / "fixtures"
 _CARDS_PLAYED_FIXTURE = _FIXTURE_DIR / "sealed" / "cards-played.sample.txt"
@@ -115,7 +115,7 @@ def test_train_encoder_smoke(tmp_path: Path, capsys):
         assert "init_from" not in payload
         assert "source_checkpoint" not in payload
 
-        loaded_model, loaded_cfg = SealedEncoderStore().load_encoder(latest)
+        loaded_cfg = load_card_encoder(latest, SealedEncoderModel).config
         assert loaded_cfg.n_layers == 2
         assert loaded_cfg.n_pool_queries == 2
 

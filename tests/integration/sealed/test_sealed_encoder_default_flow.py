@@ -1,6 +1,6 @@
 """Integration test for encode-cards with a sealed encoder.
 
-Creates a tiny sealed encoder via ``SealedEncoderStore.save_encoder`` (no
+Creates a tiny sealed encoder via ``save_sealed_encoder`` (no
 training), runs ``encode-cards`` against a tiny corpus, and verifies the
 resulting ``.npz`` is shaped ``(2 * d_model + FEATURE_COUNT,)`` and that
 the encoder weights used are the sealed ones.
@@ -18,7 +18,7 @@ import torch
 from price_predictor.infrastructure.tokenizer_store import save_vocabulary
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
-from sealed.infrastructure.checkpoints import SealedEncoderStore
+from sealed.infrastructure.checkpoints import save_sealed_encoder
 from sealed.infrastructure.command_line import build_parser
 
 
@@ -53,7 +53,7 @@ def test_sealed_encoder_default_flow(tmp_path: Path):
         )
         torch.manual_seed(123)
         model = SealedEncoderModel(config)
-        SealedEncoderStore().save_encoder(model, config, encoder_dir, version="v1")
+        save_sealed_encoder(model, encoder_dir)
         latest = encoder_dir / "latest.pt"
         assert latest.exists()
 

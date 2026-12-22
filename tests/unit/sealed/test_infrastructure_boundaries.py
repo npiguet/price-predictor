@@ -35,8 +35,9 @@ _INTERFACES: dict[str, set[str]] = {
     "checkpoints": {
         "PickerCheckpoint", "PickerRunFiles", "PickerSnapshot",
         "ScorerCheckpoint", "ScorerRunFiles", "ScorerSnapshot",
-        "SealedEncoderStore", "load_card_encoder",
+        "load_card_encoder",
         "load_picker", "load_picker_checkpoint", "load_scorer", "load_scorer_checkpoint",
+        "save_sealed_encoder",
     },
     "collection_flags": {"add_collection_flags", "collection_caps", "directed_fork_needs"},
     "command_line": {"build_parser", "main"},

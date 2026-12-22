@@ -1,4 +1,4 @@
-"""Persistence for the sealed encoder.
+"""The sealed encoder's file, and the card encoder (sealed or price) a file holds.
 
 Saves only encoder weights (``token_encoder.*`` + ``card_encoder.*``);
 strips both the label heads (``label_heads.*``) and the MLM
@@ -20,10 +20,10 @@ encoder only; that test lives here alone.
 from __future__ import annotations
 
 import shutil
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar, overload
 
 import torch
 import torch.nn as nn
@@ -34,6 +34,8 @@ from sealed.domain.encoder_model import (
     SealedEncoderConfig,
     SealedEncoderModel,
 )
+
+E = TypeVar("E", bound=nn.Module)
 
 _ENCODER_PREFIXES: tuple[str, ...] = ("token_encoder.", "card_encoder.")
 #: The training-only heads, kept in a Phase B scorer checkpoint's encoder:
@@ -116,75 +118,48 @@ def _prefixed_state(
     }
 
 
-@dataclass(frozen=True)
-class SavedEncoder:
-    """Where a sealed encoder was saved: the run's own file, and the
-    ``latest`` copy beside it."""
+def save_sealed_encoder(model: SealedEncoderModel, directory: Path) -> Path:
+    """Save ``model`` as a sealed encoder file of the run directory
+    ``directory``, created when missing, and return that file; ``latest.pt``
+    beside it is overwritten with a byte copy.
 
-    path: Path
-    latest: Path
+    The file is named for the time of the save. Its payload has two keys:
+    ``model_state_dict``, filtered to ``token_encoder.*`` / ``card_encoder.*``,
+    and ``config``, the model's config as a dict.
+    """
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+
+    target = directory / f"{_timestamp()}.pt"
+    payload: dict[str, Any] = {
+        "model_state_dict": _encoder_only_state_dict(model),
+        "config": asdict(model.config),
+    }
+    torch.save(payload, target)
+
+    latest = directory / _LATEST_FILENAME
+    if latest.exists() or latest.is_symlink():
+        latest.unlink()
+    shutil.copy2(target, latest)
+    return target
 
 
-class SealedEncoderStore:
-    """Save and load sealed encoder checkpoints in a training run directory."""
+def _sealed_encoder(raw: dict[str, Any], path: Path) -> SealedEncoderModel:
+    """The sealed encoder the payload ``raw``, read from ``path``, holds.
 
-    def save_encoder(
-        self,
-        model: SealedEncoderModel,
-        config: SealedEncoderConfig,
-        output_dir: Path,
-        *,
-        version: str | None = None,
-    ) -> SavedEncoder:
-        """Write ``{version}.pt`` and overwrite ``latest.pt`` with a byte copy.
+    Raises ``RuntimeError`` when its ``model_state_dict`` has keys outside the
+    encoder prefixes (a leaked label head) or lacks keys the encoder's
+    children require."""
+    model = SealedEncoderModel(SealedEncoderConfig(**raw["config"]))
+    saved_state: dict[str, torch.Tensor] = raw["model_state_dict"]
 
-        The persisted payload has two keys:
-        - ``model_state_dict``: filtered to ``token_encoder.*`` / ``card_encoder.*``
-        - ``config``: ``dataclasses.asdict(config)`` for round-tripping
-        """
-        output_dir = Path(output_dir)
-        output_dir.mkdir(parents=True, exist_ok=True)
+    _check_encoder_keys(saved_state, path)
 
-        version = version or _timestamp()
-        target = output_dir / f"{version}.pt"
-        payload: dict[str, Any] = {
-            "model_state_dict": _encoder_only_state_dict(model),
-            "config": asdict(config),
-        }
-        torch.save(payload, target)
-
-        latest = output_dir / _LATEST_FILENAME
-        if latest.exists() or latest.is_symlink():
-            latest.unlink()
-        shutil.copy2(target, latest)
-        return SavedEncoder(target, latest)
-
-    def load_encoder(
-        self, path: Path,
-    ) -> tuple[SealedEncoderModel, SealedEncoderConfig]:
-        """Reconstruct ``(model, config)`` from a saved ``.pt``.
-
-        Raises:
-            FileNotFoundError: if ``path`` does not exist.
-            RuntimeError: if the saved ``model_state_dict`` contains keys
-                outside the encoder prefixes (e.g. a leaked label head)
-                or is missing keys that the encoder children require.
-        """
-        path = Path(path)
-        if not path.exists():
-            raise FileNotFoundError(f"Encoder file not found: {path}")
-        raw = torch.load(path, map_location="cpu", weights_only=False)
-        config = SealedEncoderConfig(**raw["config"])
-        model = SealedEncoderModel(config)
-        saved_state: dict[str, torch.Tensor] = raw["model_state_dict"]
-
-        _check_encoder_keys(saved_state, path)
-
-        token_state = _prefixed_state(saved_state, "token_encoder.")
-        card_state = _prefixed_state(saved_state, "card_encoder.")
-        model.token_encoder.load_state_dict(token_state, strict=True)
-        model.card_encoder.load_state_dict(card_state, strict=True)
-        return model, config
+    token_state = _prefixed_state(saved_state, "token_encoder.")
+    card_state = _prefixed_state(saved_state, "card_encoder.")
+    model.token_encoder.load_state_dict(token_state, strict=True)
+    model.card_encoder.load_state_dict(card_state, strict=True)
+    return model
 
 
 def build_card_encoder(encoder_config: dict[str, Any], encoder_state: dict[str, Any]) -> nn.Module:
@@ -203,16 +178,35 @@ def build_card_encoder(encoder_config: dict[str, Any], encoder_state: dict[str, 
     return encoder
 
 
-def load_card_encoder(path: Path) -> nn.Module:
+def _stored_card_encoder(path: Path) -> nn.Module:
+    raw = torch.load(path, map_location="cpu", weights_only=False)
+    config_dict = raw.get("config")
+    if isinstance(config_dict, dict) and _is_sealed(config_dict):
+        return _sealed_encoder(raw, path)
+    from price_predictor.infrastructure.transformer_store import load_model
+
+    return load_model(path)[0]
+
+
+@overload
+def load_card_encoder(path: Path) -> nn.Module: ...
+@overload
+def load_card_encoder(path: Path, family: type[E]) -> E: ...
+
+
+def load_card_encoder(path: Path, family: type[nn.Module] | None = None) -> nn.Module:
     """The card encoder an encoder checkpoint holds, a sealed encoder or the
     price encoder, with its weights loaded. Its ``config`` gives
     ``max_seq_len`` and ``pooled_dim`` for either family, so ``encode-cards``
     and ``train-scorer`` consume both without a separate flag (FR-027).
-    """
-    raw = torch.load(path, map_location="cpu", weights_only=False)
-    config_dict = raw.get("config")
-    if isinstance(config_dict, dict) and _is_sealed(config_dict):
-        return SealedEncoderStore().load_encoder(path)[0]
-    from price_predictor.infrastructure.transformer_store import load_model
 
-    return load_model(path)[0]
+    A caller that reads one family only names its model class as ``family``
+    and gets that type back; a file of the other family raises ``ValueError``.
+    """
+    encoder = _stored_card_encoder(path)
+    if family is not None and not isinstance(encoder, family):
+        raise ValueError(
+            f"Encoder checkpoint {path} holds a {type(encoder).__name__}, "
+            f"not a {family.__name__}."
+        )
+    return encoder

@@ -21,7 +21,7 @@ from price_predictor.infrastructure.tokenizer_store import save_vocabulary
 from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCase
 from sealed.domain.card_embedding_layout import FEATURE_COUNT
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
-from sealed.infrastructure.checkpoints import SealedEncoderStore, load_scorer_checkpoint
+from sealed.infrastructure.checkpoints import load_scorer_checkpoint, save_sealed_encoder
 from tests.unit.sealed.commands import handler
 
 _ENCODER_D_MODEL = 16
@@ -46,9 +46,7 @@ def test_train_scorer_with_attn_sealed_encoder(tmp_path: Path):
         pool_mode="attn",
     )
     torch.manual_seed(7)
-    SealedEncoderStore().save_encoder(
-        SealedEncoderModel(enc_cfg), enc_cfg, encoder_dir, version="v1",
-    )
+    save_sealed_encoder(SealedEncoderModel(enc_cfg), encoder_dir)
     encoder_ckpt = encoder_dir / "latest.pt"
 
     # --- tiny card corpus ---------------------------------------------------

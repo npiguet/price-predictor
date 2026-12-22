@@ -10,7 +10,8 @@ import torch
 
 from price_predictor.domain.card_text import ConvertedCardText
 from price_predictor.infrastructure.tokenizer_store import load_tokenizer
-from sealed.infrastructure.checkpoints import SealedEncoderStore
+from sealed.domain.encoder_model import SealedEncoderModel
+from sealed.infrastructure.checkpoints import load_card_encoder
 
 POOLED_VECTOR_DIM = 512          # pooled card vector; the cached .npz is 512 + 32 features
 
@@ -39,7 +40,8 @@ class EncoderRunner:
         self, checkpoint: Path, vocab_path: Path, device: str | None = None,
     ) -> None:
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        self.model, self.config = SealedEncoderStore().load_encoder(checkpoint)
+        self.model = load_card_encoder(checkpoint, SealedEncoderModel)
+        self.config = self.model.config
         self.model.eval().to(self.device)
         self.tokenizer = load_tokenizer(vocab_path)
         self.max_seq_len = self.config.max_seq_len

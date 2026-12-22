@@ -1,5 +1,6 @@
-"""Unit tests for ``SealedEncoderStore`` save/load round-tripping and for
-``load_card_encoder``, which reads either encoder family."""
+"""Unit tests for a sealed encoder file's round trip through
+``save_sealed_encoder`` and ``load_card_encoder``, which reads either encoder
+family."""
 
 from __future__ import annotations
 
@@ -9,8 +10,11 @@ from pathlib import Path
 import pytest
 import torch
 
+from price_predictor.domain.entities import TransformerConfig
+from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
+from price_predictor.infrastructure.transformer_store import save_model
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
-from sealed.infrastructure.checkpoints import SealedEncoderStore, load_card_encoder
+from sealed.infrastructure.checkpoints import load_card_encoder, save_sealed_encoder
 
 
 def _config() -> SealedEncoderConfig:
@@ -39,13 +43,12 @@ class TestSaveLoadRoundTrip:
         model = SealedEncoderModel(cfg)
         model.eval()
 
-        store = SealedEncoderStore()
-        saved = store.save_encoder(model, cfg, tmp_path, version="v1")
-        assert saved.path == tmp_path / "v1.pt"
+        saved = save_sealed_encoder(model, tmp_path)
+        assert saved.parent == tmp_path
 
-        loaded_model, loaded_cfg = store.load_encoder(saved.path)
+        loaded_model = load_card_encoder(saved, SealedEncoderModel)
         loaded_model.eval()
-        assert loaded_cfg == cfg
+        assert loaded_model.config == cfg
 
         ids, mask = _ids_mask(2, cfg.max_seq_len, cfg.vocab_size)
         before = model.encode(ids, mask)
@@ -56,7 +59,6 @@ class TestSaveLoadRoundTrip:
         self, tmp_path: Path,
     ):
         cfg = _config()
-        store = SealedEncoderStore()
         # Use a freshly-initialized model so every head module has weights
         # in the live state_dict; the save filter must drop them.
         live = SealedEncoderModel(cfg)
@@ -64,8 +66,7 @@ class TestSaveLoadRoundTrip:
         assert any(k.startswith("label_heads.") for k in live_keys)
         assert any(k.startswith("mlm_head.") for k in live_keys)
 
-        store.save_encoder(live, cfg, tmp_path, version="v2")
-        payload = torch.load(tmp_path / "v2.pt", weights_only=False)
+        payload = torch.load(save_sealed_encoder(live, tmp_path), weights_only=False)
         saved_keys = list(payload["model_state_dict"].keys())
         assert saved_keys, "saved state dict must not be empty"
         assert all(
@@ -76,19 +77,15 @@ class TestSaveLoadRoundTrip:
         assert not any(k.startswith("mlm_head.") for k in saved_keys)
 
     def test_latest_pt_is_byte_for_byte_copy(self, tmp_path: Path):
-        cfg = _config()
-        store = SealedEncoderStore()
-        saved = store.save_encoder(SealedEncoderModel(cfg), cfg, tmp_path, version="v3")
-        assert saved.latest == tmp_path / "latest.pt"
-        assert saved.path.read_bytes() == saved.latest.read_bytes()
+        saved = save_sealed_encoder(SealedEncoderModel(_config()), tmp_path)
+        assert saved.name != "latest.pt"
+        assert saved.read_bytes() == (tmp_path / "latest.pt").read_bytes()
 
 
 def _saved_with_extra_key(tmp_path: Path, key: str, shape: tuple[int, int]) -> Path:
     """An encoder checkpoint re-saved with the non-encoder weight ``key`` sneaked in."""
     cfg = _config()
-    ckpt = SealedEncoderStore().save_encoder(
-        SealedEncoderModel(cfg), cfg, tmp_path, version="tampered",
-    ).path
+    ckpt = save_sealed_encoder(SealedEncoderModel(cfg), tmp_path)
     raw = torch.load(ckpt, weights_only=False)
     raw["model_state_dict"][key] = torch.zeros(*shape)
     raw["config"] = asdict(cfg)
@@ -105,11 +102,21 @@ class TestLoadStrictness:
         ckpt = _saved_with_extra_key(tmp_path, key, shape)
 
         with pytest.raises(RuntimeError, match="non-encoder keys"):
-            SealedEncoderStore().load_encoder(ckpt)
+            load_card_encoder(ckpt, SealedEncoderModel)
 
     def test_raises_on_missing_file(self, tmp_path: Path):
         with pytest.raises(FileNotFoundError):
-            SealedEncoderStore().load_encoder(tmp_path / "nope.pt")
+            load_card_encoder(tmp_path / "nope.pt")
+
+
+def _save_price_encoder(directory: Path) -> TransformerConfig:
+    """A price encoder saved in ``directory`` (with its ``latest.pt``); its config."""
+    cfg = TransformerConfig(
+        d_model=16, n_layers=1, n_heads=2, ff_dim=32, max_seq_len=8, vocab_size=64,
+        dropout=0.0,
+    )
+    save_model(CardPriceTransformerModel(cfg), cfg, directory, version="v1")
+    return cfg
 
 
 class TestLoadCardEncoder:
@@ -118,27 +125,30 @@ class TestLoadCardEncoder:
 
     def test_a_sealed_encoder_file_reads_as_a_sealed_encoder(self, tmp_path: Path):
         cfg = _config()
-        saved = SealedEncoderStore().save_encoder(SealedEncoderModel(cfg), cfg, tmp_path)
+        save_sealed_encoder(SealedEncoderModel(cfg), tmp_path)
 
-        encoder = load_card_encoder(saved.latest)
+        encoder = load_card_encoder(tmp_path / "latest.pt")
 
         assert isinstance(encoder, SealedEncoderModel)
         assert encoder.config == cfg
         assert (encoder.config.max_seq_len, encoder.config.pooled_dim) == (8, cfg.pooled_dim)
 
     def test_a_price_encoder_file_reads_as_a_price_encoder(self, tmp_path: Path):
-        from price_predictor.domain.entities import TransformerConfig
-        from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
-        from price_predictor.infrastructure.transformer_store import save_model
-
-        cfg = TransformerConfig(
-            d_model=16, n_layers=1, n_heads=2, ff_dim=32, max_seq_len=8, vocab_size=64,
-            dropout=0.0,
-        )
-        save_model(CardPriceTransformerModel(cfg), cfg, tmp_path, version="v1")
+        cfg = _save_price_encoder(tmp_path)
 
         encoder = load_card_encoder(tmp_path / "latest.pt")
 
         assert isinstance(encoder, CardPriceTransformerModel)
         assert encoder.config == cfg
         assert (encoder.config.max_seq_len, encoder.config.pooled_dim) == (8, cfg.pooled_dim)
+
+    def test_a_file_of_another_family_than_the_one_asked_for_is_refused(self, tmp_path: Path):
+        _save_price_encoder(tmp_path)
+
+        with pytest.raises(ValueError, match="not a SealedEncoderModel"):
+            load_card_encoder(tmp_path / "latest.pt", SealedEncoderModel)
+
+        assert isinstance(
+            load_card_encoder(tmp_path / "latest.pt", CardPriceTransformerModel),
+            CardPriceTransformerModel,
+        )

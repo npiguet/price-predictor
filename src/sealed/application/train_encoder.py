@@ -50,7 +50,7 @@ from sealed.application.encoder_training_setup import (
 )
 from sealed.application.encoder_winnability_labels import _write_winnability_labels
 from sealed.infrastructure.card_files import ConvertedCards
-from sealed.infrastructure.checkpoints import SealedEncoderStore
+from sealed.infrastructure.checkpoints import save_sealed_encoder
 from sealed.infrastructure.corpus_files import iter_cards_played
 
 # ── Config ──────────────────────────────────────────────────────────────
@@ -253,7 +253,7 @@ def _train_epochs(
 def _save_best(
     config: TrainEncoderConfig, setup: _TrainingSetup, best: _BestCheckpoint,
 ) -> Path:
-    """Restore the best epoch's weights, save the encoder, return ``latest.pt``."""
+    """Restore the best epoch's weights, save the encoder, return its file."""
     model = setup.model
     if best.best_state_dict is not None:
         model.load_state_dict(best.best_state_dict)
@@ -262,21 +262,19 @@ def _save_best(
             f"(validation_loss={best.best_validation_loss:.4f})",
         )
 
-    saved = SealedEncoderStore().save_encoder(
-        model, setup.encoder_config, config.model_output_dir,
-    )
+    saved = save_sealed_encoder(model, config.model_output_dir)
     _log(
         f"Best epoch: {best.best_epoch}, validation_loss: {best.best_validation_loss:.4f}. "
-        f"Saved {saved.path}",
+        f"Saved {saved}",
     )
-    return saved.latest
+    return saved
 
 
 def run(config: TrainEncoderConfig) -> Path:
     """Execute the train-encoder pipeline.
 
-    Returns the path of the saved ``latest.pt``. Raises ``_PreFlightError``
-    on pre-flight failure (CLI handler maps to exit codes). Cards
+    Returns the saved encoder's file, which ``latest.pt`` beside it copies.
+    Raises ``_PreFlightError`` on pre-flight failure (CLI handler maps to exit codes). Cards
     referenced by ``cards-played.txt`` that lack a converted ``.txt`` are
     reported via a log warning and dropped — they do not block the run.
     """

@@ -44,7 +44,8 @@ import torch
 
 from price_predictor.domain.card_text import ConvertedCardText
 from price_predictor.infrastructure.tokenizer_store import load_tokenizer
-from sealed.infrastructure.checkpoints import SealedEncoderStore
+from sealed.domain.encoder_model import SealedEncoderModel
+from sealed.infrastructure.checkpoints import load_card_encoder
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _lib.markdown import utf8_console  # noqa: E402
@@ -288,7 +289,8 @@ def main() -> int:
         return 1
 
     device = _pick_device(args.device)
-    model, config = SealedEncoderStore().load_encoder(args.encoder_checkpoint)
+    model = load_card_encoder(args.encoder_checkpoint, SealedEncoderModel)
+    config = model.config
     model.to(device).eval()
     tokenizer = load_tokenizer(args.vocab_path)
     print(

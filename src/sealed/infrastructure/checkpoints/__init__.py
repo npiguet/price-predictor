@@ -10,7 +10,7 @@ with the order they are written in, the encoder-only state a sealed encoder
 file keeps, and how a card encoder's family (sealed or price) is told apart.
 """
 
-from sealed.infrastructure.checkpoints._encoder import SealedEncoderStore, load_card_encoder
+from sealed.infrastructure.checkpoints._encoder import load_card_encoder, save_sealed_encoder
 from sealed.infrastructure.checkpoints._picker import (
     PickerCheckpoint,
     PickerRunFiles,
@@ -33,10 +33,10 @@ __all__ = [
     "ScorerCheckpoint",
     "ScorerRunFiles",
     "ScorerSnapshot",
-    "SealedEncoderStore",
     "load_card_encoder",
     "load_picker",
     "load_picker_checkpoint",
     "load_scorer",
     "load_scorer_checkpoint",
+    "save_sealed_encoder",
 ]
