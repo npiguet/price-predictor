@@ -16,7 +16,6 @@ import dataclasses
 import functools
 import json
 import os
-import re
 import signal
 import subprocess
 import sys
@@ -32,9 +31,7 @@ from forge_runner.worker_pool._log_files import WorkerLogFiles
 from forge_runner.worker_pool._log_mark import stop_line_of
 from forge_runner.worker_pool._pool import ForgeWorkerPool, PoolOptions, WorkerStartError
 from forge_runner.worker_pool._stops import (
-    RECYCLE_SECONDS_PROPERTY,
     STARTUP_LINE,
-    STOP_FILE_PROPERTY,
     WorkerStopSettings,
 )
 from tests.unit.forge_runner.real_processes import end_tree, wait_for_file
@@ -83,9 +80,7 @@ def test_the_stand_in_speaks_as_the_java_worker(source, literal):
     assert literal in _java(source)
 
 
-def test_the_pool_reads_the_properties_and_lines_the_worker_writes():
-    assert STOP_FILE_PROPERTY == stand_in.STOP_FILE
-    assert RECYCLE_SECONDS_PROPERTY == stand_in.RECYCLE_SECONDS
+def test_the_pool_reads_the_lines_the_worker_writes():
     assert STARTUP_LINE == stand_in.DESCRIBE
     line = (f"{stand_in.STOPPED} ({stand_in.REASON_STOP_FILE}C:\\a (b)\\run.0.stop); "
             f"7 {stand_in.PROGRESS_NOUN}{stand_in.IN_THIS_JVM}12{stand_in.GAMES_TAIL}")
@@ -155,7 +150,8 @@ class _Run:
 
     def spawn(self, slot: int) -> subprocess.Popen:
         properties = {
-            **self.graceful.system_properties(slot),
+            stand_in.STOP_FILE: self.graceful.stop_file_for(slot),
+            stand_in.RECYCLE_SECONDS: self.graceful.settings.recycle_seconds,
             "sealed.progress.file": self.progress, **self.props,
         }
         proc = subprocess.Popen(
@@ -594,15 +590,13 @@ def test_without_the_protocol_the_pool_kills_as_before(tmp_path, killed_process_
     assert killed_process_trees == started
 
 
-def test_the_stop_properties_name_the_slot_s_stop_file_beside_its_log(tmp_path):
+def test_a_slot_s_stop_file_is_beside_its_log(tmp_path):
     logs = WorkerLogFiles(tmp_path / "logs", "run-1")
     graceful = logs.graceful_stop(WorkerStopSettings(recycle_seconds=900))
 
-    assert graceful.system_properties(3) == {
-        "worker.stop.file": str(tmp_path / "logs" / "run-1.3.stop"),
-        "worker.recycle.seconds": "900",
-    }
-    assert re.fullmatch(r"run-1\.3\.stop", Path(graceful.stop_file_for(3)).name)
+    assert graceful.stop_file_for(3) == tmp_path / "logs" / "run-1.3.stop"
+    assert graceful.log_path_for(3) == tmp_path / "logs" / "run-1.3.log"
+    assert graceful.settings.recycle_seconds == 900
     assert worker_stops.DEFAULT_STOP_TIMEOUT == 600
     assert worker_stops.DEFAULT_RECYCLE_SECONDS == 600
 

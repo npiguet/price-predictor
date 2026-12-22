@@ -6,8 +6,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from forge_runner.worker_pool import RECYCLE_SECONDS_PROPERTY, STOP_FILE_PROPERTY
-
 if TYPE_CHECKING:
     from sealed.infrastructure.forge_workers._launch import WorkerDecks, WorkerLaunch
 
@@ -63,6 +61,6 @@ def _put_records(launch: WorkerLaunch, properties: dict[str, str]) -> None:
 def _put_stop(launch: WorkerLaunch, properties: dict[str, str]) -> None:
     """Add the stop file and the recycle age."""
     if launch.stop_file is not None:
-        properties[STOP_FILE_PROPERTY] = str(launch.stop_file)
+        properties["worker.stop.file"] = str(launch.stop_file)
     if launch.recycle_seconds is not None:
-        properties[RECYCLE_SECONDS_PROPERTY] = str(launch.recycle_seconds)
+        properties["worker.recycle.seconds"] = str(launch.recycle_seconds)

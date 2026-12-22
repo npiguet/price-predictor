@@ -188,8 +188,8 @@ class ForgeWorkerPool:
         Args:
             worker_count: how many workers to keep alive.
             spawn_worker: called with a worker index, returns a started process.
-                Under ``options.graceful`` it must give the worker
-                ``graceful.system_properties(index)``.
+                Under ``options.graceful`` it must start the worker with the
+                slot's stop file and the settings' recycle age.
             output_path: the file workers append to; its line count is progress.
             options: the status interval, stop condition, status hook, stop
                 protocol and failed-start rule (:class:`PoolOptions`).

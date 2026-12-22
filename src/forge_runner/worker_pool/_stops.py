@@ -1,6 +1,5 @@
-"""The match workers' stop protocol: its ``-D`` properties and printed
-lines, the ``--stop-timeout`` and ``--recycle-seconds`` flags, the settings
-and how a pool's workers ended."""
+"""The match workers' stop protocol: its printed lines, the ``--stop-timeout``
+and ``--recycle-seconds`` flags, the settings and how a pool's workers ended."""
 
 from __future__ import annotations
 
@@ -18,12 +17,6 @@ from pathlib import Path
 # literals below are pinned to them by tests/unit/forge_runner/worker_pool/
 # test_worker_stop_protocol.py.
 
-#: The ``-D`` property naming the file whose existence asks a match worker to
-#: stop at its game's end (``WorkerStop.STOP_FILE``).
-STOP_FILE_PROPERTY = "worker.stop.file"
-#: The ``-D`` property after which many seconds of its JVM's life a match
-#: worker stops itself at a game end (``WorkerStop.RECYCLE_SECONDS``).
-RECYCLE_SECONDS_PROPERTY = "worker.recycle.seconds"
 #: What a worker that stopped at a game end prints last, before exiting 0
 #: (``WorkerLoop.stoppedLine``): its reason, the matches its JVM finished and
 #: the games it played to their end (a match it left unfinished included).
@@ -165,13 +158,6 @@ class GracefulStop:
     stop_file_for: Callable[[int], Path]
     log_path_for: Callable[[int], Path]
     settings: WorkerStopSettings = WorkerStopSettings()
-
-    def system_properties(self, worker_id: int) -> dict[str, str]:
-        """The ``-D`` properties that give slot ``worker_id``'s worker the protocol."""
-        return {
-            STOP_FILE_PROPERTY: str(self.stop_file_for(worker_id)),
-            RECYCLE_SECONDS_PROPERTY: str(self.settings.recycle_seconds),
-        }
 
 
 def graceful_popen_options() -> dict:
