@@ -8,10 +8,12 @@ import pytest
 import torch
 
 from sealed.application.encoder_evaluation import _LabelCorrAccumulator
-from sealed.application.encoder_heads import N_LABELS
 from sealed.application.encoder_losses import _per_batch_weighted_mse
 from sealed.application.encoder_mlm import MlmMaskSpec, _draw_mlm_mask
+from sealed.application.winnability_labels import LABEL_NAMES
 from sealed.domain.encoder_model import COLOR_ORDER
+
+N_LABELS = len(LABEL_NAMES)
 
 # ── Per-batch weighted MSE ───────────────────────────────────────────
 

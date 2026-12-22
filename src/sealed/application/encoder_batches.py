@@ -12,9 +12,8 @@ import torch
 from torch.utils.data import Dataset, Sampler
 
 from price_predictor.domain.tokenizer import MtgTokenizer
-from sealed.application.encoder_heads import N_LABELS, _label_value, _per_label_weight
-from sealed.application.encoder_labels import WinnabilityLabelMap
 from sealed.application.encoder_training_common import RANDOM_SEED
+from sealed.application.winnability_labels import LABEL_NAMES, WinnabilityLabelTable
 from sealed.infrastructure.card_files import ConvertedCards
 
 _MAX_SEQ_LEN_MULTIPLE: int = 8
@@ -37,7 +36,7 @@ def _tokenize_corpus(
     up to a multiple of 8 (and at least ``_MIN_MAX_SEQ_LEN``); it sizes
     the encoder's position-embedding table (FR-022). The ``name:`` line
     is stripped before tokenizing, matching ``encode-cards`` (FR-014a).
-    Card names have already been validated by :func:`_drop_missing_cards`,
+    Cards with no converted text were dropped before the split,
     so a missing ``.txt`` here is a real error.
     """
     by_name: dict[str, list[int]] = {}
@@ -59,7 +58,7 @@ class _WinnabilityDataset(Dataset):
 
     Each item is ``(input_ids[L], labels[9], weights[9], label_mask[9])``,
     assembled once in ``__init__`` from the pre-tokenized corpus and the
-    winnability-label map — ``__getitem__`` is a pure index (no disk I/O, no
+    winnability labels — ``__getitem__`` is a pure index (no disk I/O, no
     re-tokenization per epoch). ``input_ids`` is unpadded;
     :func:`_pad_collate` pads each batch to its own max length.
     ``labels`` carries the shrunk value at each label position (0.0 at
@@ -71,9 +70,8 @@ class _WinnabilityDataset(Dataset):
     def __init__(
         self,
         card_names: Sequence[str],
-        labels: WinnabilityLabelMap,
+        labels: WinnabilityLabelTable,
         tokenized_by_name: dict[str, list[int]],
-        shrinkage_k: float,
     ) -> None:
         self._items: list[
             tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]
@@ -81,16 +79,15 @@ class _WinnabilityDataset(Dataset):
         self.lengths: list[int] = []
         for name in card_names:
             ids = tokenized_by_name[name]
-            lbl = labels[name]
-            labels_v = torch.zeros(N_LABELS, dtype=torch.float32)
-            weights_v = torch.zeros(N_LABELS, dtype=torch.float32)
-            label_mask_v = torch.zeros(N_LABELS, dtype=torch.float32)
-            for h in range(N_LABELS):
-                v = _label_value(lbl, h)
-                if v is None:
+            shrunk, weights = labels.shrunk(name), labels.weights(name)
+            labels_v = torch.zeros(len(LABEL_NAMES), dtype=torch.float32)
+            weights_v = torch.zeros(len(LABEL_NAMES), dtype=torch.float32)
+            label_mask_v = torch.zeros(len(LABEL_NAMES), dtype=torch.float32)
+            for h, value in enumerate(shrunk):
+                if value is None:
                     continue
-                labels_v[h] = float(v)
-                weights_v[h] = _per_label_weight(lbl, h, shrinkage_k)
+                labels_v[h] = value
+                weights_v[h] = weights[h]
                 label_mask_v[h] = 1.0
             self._items.append((
                 torch.tensor(ids, dtype=torch.long),

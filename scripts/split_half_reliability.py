@@ -39,13 +39,7 @@ from pathlib import Path
 import numpy as np
 from _lib.stats import pearson, spearman_brown
 
-from sealed.application.encoder_counters import _aggregate
-from sealed.application.encoder_heads import (
-    _COLOR_LIFT_OFFSET,
-    _LABEL_NAMES,
-    _label_value,
-)
-from sealed.application.encoder_labels import _build_label_map
+from sealed.application.winnability_labels import LABEL_NAMES, WinnabilityLabelTable
 from sealed.domain.match import CardsPlayedRow
 from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.corpus_files import iter_cards_played
@@ -56,21 +50,22 @@ def _labels_for(
     locator: ConvertedCards,
     shrinkage_k: float,
     drop_missing: bool,
-):
-    counters = _aggregate(rows, locator)
+) -> WinnabilityLabelTable:
+    labels = WinnabilityLabelTable.from_games(rows, locator, shrinkage_k)
     if drop_missing:
-        for name in [n for n in counters if n not in locator]:
-            del counters[name]
-    return _build_label_map(counters, shrinkage_k)
+        labels.drop_cards_without_text(locator)
+    return labels
 
 
-def _paired_values(common: list[str], labels_a: dict, labels_b: dict, h: int):
+def _paired_values(
+    common: list[str], labels_a: WinnabilityLabelTable, labels_b: WinnabilityLabelTable, h: int,
+):
     """Label ``h``'s value in each half for the cards both halves label on it."""
     xs: list[float] = []
     ys: list[float] = []
     for cn in common:
-        va = _label_value(labels_a[cn], h)
-        vb = _label_value(labels_b[cn], h)
+        va = labels_a.shrunk(cn)[h]
+        vb = labels_b.shrunk(cn)[h]
         if va is None or vb is None:
             continue
         xs.append(float(va))
@@ -123,8 +118,8 @@ def main() -> int:
     header = f"{'label':<16}{'n_cards':>10}{'r_half':>10}{'r_full (SB)':>14}"
     print(header)
     print("-" * len(header))
-    for h, name in enumerate(_LABEL_NAMES):
-        if h == _COLOR_LIFT_OFFSET:
+    for h, name in enumerate(LABEL_NAMES):
+        if name == "color_lift_W":
             print()
         xs, ys = _paired_values(common, labels_a, labels_b, h)
         r = pearson(xs, ys, min_n=2)

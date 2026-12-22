@@ -1,18 +1,12 @@
-"""The ``winnability-labels.txt`` writer: the winnability-label snapshot
-``train-encoder`` writes for inspection (FR-013a).
-"""
+"""The winnability-label file, a snapshot of the labels for inspection (FR-013a)."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
 
-from sealed.application.encoder_labels import WinnabilityLabelMap, WinnabilityLabels
-from sealed.domain.encoder_model import COLOR_ORDER
-
-_WINNABILITY_LABELS_FILENAME: str = "winnability-labels.txt"
-
-
-# ── winnability-labels.txt writer (FR-013a, Decision D-15) ────────────────
+from price_predictor.domain.value_objects import WUBRG
+from sealed.application.winnability_labels._labels import WinnabilityLabels
 
 
 def _format_cell(value: float | None) -> str:
@@ -48,10 +42,10 @@ def _sort_key(lbl: WinnabilityLabels) -> tuple[int, float, str]:
     return (0, -lbl.shrunk_play_score, lbl.card_name)
 
 
-def _write_winnability_labels(labels: WinnabilityLabelMap, path: Path) -> None:
+def write_snapshot(labels: Iterable[WinnabilityLabels], path: Path) -> None:
     """Write the winnability-label snapshot in the FR-013a 23-column schema."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    rows = sorted(labels.values(), key=_sort_key)
+    rows = sorted(labels, key=_sort_key)
     lines = [_WINNABILITY_LABELS_HEADER]
     for lbl in rows:
         c = lbl.counters
@@ -68,7 +62,7 @@ def _write_winnability_labels(labels: WinnabilityLabelMap, path: Path) -> None:
             _format_cell(lbl.raw_cast_lift),
             _format_cell(lbl.shrunk_cast_lift),
         ]
-        for color in COLOR_ORDER:
+        for color in WUBRG:
             fields_out.append(_format_cell(lbl.raw_color_lift[color]))
             fields_out.append(_format_cell(lbl.shrunk_color_lift[color]))
         lines.append(";".join(fields_out))

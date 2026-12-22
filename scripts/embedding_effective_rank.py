@@ -38,6 +38,7 @@ import argparse
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import torch
@@ -50,6 +51,9 @@ from sealed.infrastructure.checkpoints import load_card_encoder
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _lib.markdown import utf8_console  # noqa: E402
 from _lib.stats import participation_ratio  # noqa: E402
+
+if TYPE_CHECKING:
+    from sealed.application.winnability_labels import WinnabilityLabelTable
 
 # The report (and --help) print math symbols (≈, ‖·‖, ²) cp1252 cannot encode.
 utf8_console()
@@ -168,17 +172,15 @@ class LabelSources:
 
 
 def _label_maps(sources: LabelSources):
-    """The shrunk label map, and the canonical name of each card file stem."""
-    from sealed.application.encoder_counters import _aggregate
-    from sealed.application.encoder_labels import _build_label_map
+    """The winnability labels, and the canonical name of each card file stem."""
+    from sealed.application.winnability_labels import WinnabilityLabelTable
     from sealed.infrastructure.card_files import ConvertedCards
     from sealed.infrastructure.corpus_files import iter_cards_played
 
     locator = ConvertedCards(sources.cards_folder)
-    labels = _build_label_map(
-        _aggregate(iter_cards_played(sources.cards_played_path), locator), sources.shrinkage_k,
-    )
-    # Embeddings are keyed by file stem; the label map by canonical name —
+    labels = WinnabilityLabelTable.from_games(
+        iter_cards_played(sources.cards_played_path), locator, sources.shrinkage_k)
+    # Embeddings are keyed by file stem; the labels by canonical name —
     # ConvertedCards.stem(name) bridges the two.
     stem_to_name: dict[str, str] = {}
     for name in labels:
@@ -196,17 +198,17 @@ def _pc_scores(X: np.ndarray) -> np.ndarray:
     return Xc @ vt.T  # (N, d)
 
 
-def _label_targets(h: int, stem_to_row: dict[str, int], labels: dict, stem_to_name: dict):
+def _label_targets(
+    h: int, stem_to_row: dict[str, int], labels: WinnabilityLabelTable, stem_to_name: dict,
+):
     """The rows of the encoded cards with a value for label ``h``, and the values."""
-    from sealed.application.encoder_heads import _label_value
-
     rows: list[int] = []
     ys: list[float] = []
     for st, row in stem_to_row.items():
         name = stem_to_name.get(st)
         if name is None:
             continue
-        v = _label_value(labels[name], h)
+        v = labels.shrunk(name)[h]
         if v is None:
             continue
         rows.append(row)
@@ -245,14 +247,14 @@ def _print_r2_header(matched: int, total: int, k_grid: list[int]) -> None:
 
 
 def _label_r2_report(X: np.ndarray, stems: list[str], sources: LabelSources) -> None:
-    from sealed.application.encoder_heads import _LABEL_NAMES
+    from sealed.application.winnability_labels import LABEL_NAMES
 
     labels, stem_to_name = _label_maps(sources)
     stem_to_row = {stem: i for i, stem in enumerate(stems)}
     scores = _pc_scores(X)
     k_grid = _k_grid(scores.shape[1])
     _print_r2_header(sum(1 for st in stems if st in stem_to_name), len(stems), k_grid)
-    for h, label_name in enumerate(_LABEL_NAMES):
+    for h, label_name in enumerate(LABEL_NAMES):
         rows, ys = _label_targets(h, stem_to_row, labels, stem_to_name)
         if len(rows) < 2:
             print(f"  {label_name:<16}" + "".join("  --   " for _ in k_grid))

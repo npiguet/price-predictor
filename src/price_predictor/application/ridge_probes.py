@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-# Label order matches ``sealed.application.encoder_heads``' label names and the
+# Label order matches ``sealed.application.winnability_labels``' ``LABEL_NAMES`` and the
 # column order of ``winnability-labels.txt``.
 LABELS: tuple[str, ...] = (
     "play_score", "draw_score", "played_rate", "cast_lift",

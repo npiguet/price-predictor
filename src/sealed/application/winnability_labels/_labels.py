@@ -1,13 +1,19 @@
-"""The nine raw and nine shrunk winnability labels ``train-encoder`` computes
-per card from the aggregated counters (FR-011, FR-012).
-"""
+"""The nine raw and nine shrunk winnability labels of a card, computed from its
+counters (FR-011, FR-012), and how much each counts in training (FR-017a)."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sealed.application.encoder_counters import CardCounters
-from sealed.domain.encoder_model import COLOR_ORDER
+from price_predictor.domain.value_objects import WUBRG
+from sealed.application.winnability_labels._counters import CardCounters
+
+#: The nine labels, in the order of the encoder's outputs and of the
+#: winnability-label file's columns.
+LABEL_NAMES: tuple[str, ...] = (
+    "play_score", "draw_score", "played_rate", "cast_lift",
+    *(f"color_lift_{color}" for color in WUBRG),
+)
 
 
 @dataclass(frozen=True)
@@ -16,11 +22,8 @@ class WinnabilityLabels:
 
     ``None`` cells signal that the label's slice denominator was zero
     (FR-012). Such cells are written as the empty string in
-    ``winnability-labels.txt`` and contribute zero loss at training time
-    via the per-card label_mask. ``raw_color_lift`` and
-    ``shrunk_color_lift`` are dicts keyed by WUBRG letter so the table
-    layout stays explicit; mapping to tensor positions happens in
-    ``_WinnabilityDataset``.
+    ``winnability-labels.txt`` and contribute zero loss at training time.
+    ``raw_color_lift`` and ``shrunk_color_lift`` are keyed by WUBRG letter.
     """
 
     card_name: str
@@ -35,9 +38,6 @@ class WinnabilityLabels:
     shrunk_cast_lift: float | None
     raw_color_lift: dict[str, float | None]
     shrunk_color_lift: dict[str, float | None]
-
-
-WinnabilityLabelMap = dict[str, WinnabilityLabels]
 
 
 # ── Label arithmetic (FR-011 / FR-012) ──────────────────────────────────
@@ -121,7 +121,7 @@ def _color_lifts(
 
     raw_color_lift: dict[str, float | None] = {}
     shrunk_color_lift: dict[str, float | None] = {}
-    for idx, color in enumerate(COLOR_ORDER):
+    for idx, color in enumerate(WUBRG):
         in_deck_color = (
             c.wins_when_in_deck_with[idx]
             + c.losses_when_in_deck_with[idx]
@@ -143,7 +143,7 @@ def _color_lifts(
     return raw_color_lift, shrunk_color_lift
 
 
-def _winnability_labels(name: str, c: CardCounters, k: float) -> WinnabilityLabels:
+def winnability_labels(name: str, c: CardCounters, k: float) -> WinnabilityLabels:
     """The nine raw and nine shrunk winnability labels of one card seen in a deck."""
     raw_play_score, shrunk_play_score = _play_score(c, k)
     raw_draw_score, shrunk_draw_score = _draw_score(c, k)
@@ -166,20 +166,31 @@ def _winnability_labels(name: str, c: CardCounters, k: float) -> WinnabilityLabe
     )
 
 
-def _build_label_map(
-    counters: dict[str, CardCounters], shrinkage_k: float,
-) -> WinnabilityLabelMap:
-    """Compute 9 raw + 9 shrunk labels per card (FR-011, FR-012).
+def shrunk_values(labels: WinnabilityLabels) -> tuple[float | None, ...]:
+    """The shrunk labels in the order of ``LABEL_NAMES``."""
+    return (
+        labels.shrunk_play_score,
+        labels.shrunk_draw_score,
+        labels.shrunk_played_rate,
+        labels.shrunk_cast_lift,
+        *(labels.shrunk_color_lift[color] for color in WUBRG),
+    )
 
-    Cards with zero total in-deck observations are excluded entirely.
-    Cells whose slice denominator is zero are stored as ``None`` in
-    both raw and shrunk columns; downstream code (the writer and the
-    dataset) handles the empty cell as "no signal" and zeroes its
-    loss contribution.
-    """
-    k = float(shrinkage_k)
-    return {
-        name: _winnability_labels(name, c, k)
-        for name, c in counters.items()
-        if c.wins_when_in_deck + c.losses_when_in_deck != 0
-    }
+
+def label_weights(c: CardCounters, k: float) -> tuple[float, ...]:
+    """The FR-017a sample weight of each label, in the order of ``LABEL_NAMES``:
+    ``n / (n + k)`` over the ``n`` games it is measured on, 0.0 without any
+    (which is exactly what leaves the label's cell empty, FR-012)."""
+    in_deck_total = c.wins_when_in_deck + c.losses_when_in_deck
+    in_deck_played_first = (
+        c.wins_when_in_deck_played_first + c.losses_when_in_deck_played_first)
+    played_total = c.wins_when_played + c.losses_when_played
+    observations = (
+        in_deck_played_first,
+        in_deck_total - in_deck_played_first,
+        in_deck_total,
+        min(played_total, in_deck_total - played_total),
+        *(won + lost for won, lost in zip(
+            c.wins_when_in_deck_with, c.losses_when_in_deck_with)),
+    )
+    return tuple(n / (n + k) if n > 0 else 0.0 for n in observations)

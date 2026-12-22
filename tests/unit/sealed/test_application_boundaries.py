@@ -27,10 +27,11 @@ _INTERFACES: dict[str, set[str]] = {
     "encode_cards": {"encode_cards"},
     "match_outcomes": {"MatchOutcomeSupervisor", "MatchRunOptions"},
     "playtest_scorer": {"ScorerPlaytestConfig", "run_scorer_playtest"},
+    "winnability_labels": {"LABEL_NAMES", "WinnabilityLabelTable", "split_cards"},
 }
 
 #: The entries that load no torch: a script that only reads labels imports one alone.
-_TORCH_FREE: tuple[str, ...] = ()
+_TORCH_FREE = ("winnability_labels",)
 
 _LAYER = BoundedFolder(_PREFIX, _INTERFACES, partial=True)
 

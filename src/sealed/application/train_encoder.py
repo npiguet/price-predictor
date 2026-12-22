@@ -22,20 +22,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from price_predictor.infrastructure.tokenizer_store import load_vocabulary
-from sealed.application.encoder_counters import _aggregate, _drop_missing_cards
 from sealed.application.encoder_evaluation import (
     _eval_loss,
     _EvalMetrics,
     _format_label_corrs,
 )
-from sealed.application.encoder_labels import WinnabilityLabelMap, _build_label_map
 from sealed.application.encoder_mlm import _MASK_TOKEN
-from sealed.application.encoder_split import CardSplit, _split_cards
 from sealed.application.encoder_training_common import (
     D_MODEL,
     FF_DIM,
     RANDOM_SEED,
-    VALIDATION_FRACTION,
     _log,
 )
 from sealed.application.encoder_training_loop import (
@@ -45,10 +41,11 @@ from sealed.application.encoder_training_loop import (
     _train_epoch,
 )
 from sealed.application.encoder_training_setup import (
+    CardSplit,
     _build_training_setup,
     _TrainingSetup,
 )
-from sealed.application.encoder_winnability_labels import _write_winnability_labels
+from sealed.application.winnability_labels import WinnabilityLabelTable, split_cards
 from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.checkpoints import save_sealed_encoder
 from sealed.infrastructure.corpus_files import iter_cards_played
@@ -79,11 +76,10 @@ class TrainEncoderConfig:
     mlm_mask_prob: float = 0.15
 
     # d_model / ff_dim default to the FR-022 constants but are tunable via
-    # --d-model / --ff-dim for architecture experiments; validation_fraction and
-    # random_seed stay hardcoded.
+    # --d-model / --ff-dim for architecture experiments; random_seed stays
+    # hardcoded.
     d_model: int = D_MODEL
     ff_dim: int = FF_DIM
-    validation_fraction: float = VALIDATION_FRACTION
     random_seed: int = RANDOM_SEED
 
 
@@ -167,38 +163,54 @@ def _run_preflight(config: TrainEncoderConfig) -> None:
 
 # ── Pipeline stages ─────────────────────────────────────────────────────
 
+#: How many of the cards dropped for want of a converted text are named.
+_MISSING_CARD_DISPLAY_CAP: int = 20
+
 
 def _labels_from_corpus(
     config: TrainEncoderConfig, locator: ConvertedCards,
-) -> WinnabilityLabelMap:
-    """Aggregate ``cards-played.txt``, drop cards with no converted text,
-    build the label map and write its snapshot.
+) -> WinnabilityLabelTable:
+    """Label the cards of ``cards-played.txt``, drop those with no converted
+    text and write the labels' snapshot.
     """
     _log(f"Reading {config.cards_played_path}")
-    counters = _aggregate(iter_cards_played(config.cards_played_path), locator)
-    _log(f"Aggregated counters for {len(counters)} card(s)")
+    labels = WinnabilityLabelTable.from_games(
+        iter_cards_played(config.cards_played_path), locator, config.shrinkage_k)
+    _log(f"Aggregated counters for {len(labels)} card(s)")
 
-    n_dropped = _drop_missing_cards(counters, locator)
-    if n_dropped:
-        _log(f"Continuing with {len(counters)} card(s) after dropping {n_dropped}")
+    dropped = labels.drop_cards_without_text(locator)
+    if dropped:
+        _warn_of_dropped_cards(dropped)
+        _log(f"Continuing with {len(labels)} card(s) after dropping {len(dropped)}")
 
-    labels = _build_label_map(counters, config.shrinkage_k)
     _log(
         f"Built label map: {len(labels)} card(s) with "
         f"wins_when_in_deck + losses_when_in_deck > 0",
     )
 
     winnability_labels_path = Path(config.winnability_labels_path)
-    _write_winnability_labels(labels, winnability_labels_path)
+    labels.write_snapshot(winnability_labels_path)
     _log(f"Wrote winnability-label snapshot to {winnability_labels_path}")
     return labels
 
 
-def _card_split(config: TrainEncoderConfig, labels: WinnabilityLabelMap) -> CardSplit:
-    """Split the labelled cards, refusing a split with an empty side."""
-    training_names, validation_names = _split_cards(
-        labels, validation_fraction=config.validation_fraction, seed=config.random_seed,
+def _warn_of_dropped_cards(names: list[str]) -> None:
+    """Name the first of the cards the corpus holds and no converted text does:
+    they cannot be tokenized, so the run goes on without them (FR-023d)."""
+    head = names[:_MISSING_CARD_DISPLAY_CAP]
+    suffix = f" (and {len(names) - len(head)} more)" if len(names) > len(head) else ""
+    _log(
+        f"WARNING: {len(names)} card(s) referenced by cards-played.txt "
+        f"have no converted .txt under the cards folder; dropping them from "
+        f"training. First {len(head)}: " + ", ".join(head) + suffix
+        + ". Run python -m price_predictor convert to add them."
     )
+
+
+def _card_split(config: TrainEncoderConfig, labels: WinnabilityLabelTable) -> CardSplit:
+    """Split the labelled cards, refusing a split with an empty side."""
+    training_names, validation_names = split_cards(
+        {name: labels.shrunk(name) for name in labels})
     if not training_names or not validation_names:
         raise RuntimeError(
             f"Not enough cards for a training/validation split: "

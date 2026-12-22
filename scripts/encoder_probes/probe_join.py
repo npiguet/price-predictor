@@ -109,36 +109,20 @@ def resolve_card_file(
 
 
 def reconstruct_split(labels: dict[str, dict]) -> tuple[set[str], set[str]]:
-    """Rebuild ``encoder_split._split_cards`` from the label snapshot.
+    """The training and validation cards of the run that wrote the label file.
 
-    The snapshot ``winnability-labels.txt`` *is* the label map the trainer
-    split (it is written immediately before the split, after the
-    missing-text drop), and the split only reads the shrunk signed cells,
-    so importing the real function on reconstructed ``WinnabilityLabels`` gives
+    The file ``winnability-labels.txt`` holds the labels the trainer split (it
+    is written immediately before the split, after the missing-text drop), and
+    the split reads only the shrunk ones, so the trainer's own function gives
     the run's own partition. ``p0_build`` asserts the sizes against the
     training log.
     """
-    from sealed.application.encoder_counters import CardCounters
-    from sealed.application.encoder_labels import WinnabilityLabels
-    from sealed.application.encoder_split import _split_cards
+    from sealed.application.winnability_labels import LABEL_NAMES, split_cards
 
-    label_map = {}
-    for name, rec in labels.items():
-        label_map[name] = WinnabilityLabels(
-            card_name=name,
-            counters=CardCounters(),
-            raw_play_score=rec["raw_play_score"],
-            shrunk_play_score=rec["shrunk_play_score"],
-            raw_draw_score=rec["raw_draw_score"],
-            shrunk_draw_score=rec["shrunk_draw_score"],
-            raw_played_rate=rec["raw_played_rate"],
-            shrunk_played_rate=rec["shrunk_played_rate"],
-            raw_cast_lift=rec["raw_cast_lift"],
-            shrunk_cast_lift=rec["shrunk_cast_lift"],
-            raw_color_lift={c: rec[f"raw_color_lift_{c}"] for c in "WUBRG"},
-            shrunk_color_lift={c: rec[f"shrunk_color_lift_{c}"] for c in "WUBRG"},
-        )
-    training, validation = _split_cards(label_map)
+    training, validation = split_cards({
+        name: tuple(rec[f"shrunk_{label}"] for label in LABEL_NAMES)
+        for name, rec in labels.items()
+    })
     return set(training), set(validation)
 
 

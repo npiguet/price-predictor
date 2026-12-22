@@ -20,9 +20,7 @@ from sealed.application.encoder_batches import (
     _tokenize_corpus,
     _WinnabilityDataset,
 )
-from sealed.application.encoder_labels import WinnabilityLabelMap
 from sealed.application.encoder_mlm import MlmMaskSpec, _resolve_special_token_ids
-from sealed.application.encoder_split import CardSplit
 from sealed.application.encoder_training_common import _log
 from sealed.application.encoder_training_loop import (
     _make_optimizer,
@@ -30,11 +28,20 @@ from sealed.application.encoder_training_loop import (
     _Stepper,
     _TrainContext,
 )
+from sealed.application.winnability_labels import WinnabilityLabelTable
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
 from sealed.infrastructure.card_files import ConvertedCards
 
 if TYPE_CHECKING:
     from sealed.application.train_encoder import TrainEncoderConfig
+
+
+@dataclass(frozen=True)
+class CardSplit:
+    """The card-disjoint train and validation name lists, each sorted."""
+
+    training: list[str]
+    validation: list[str]
 
 
 @dataclass
@@ -51,7 +58,7 @@ class _TrainingSetup:
 
 def _build_training_setup(
     config: TrainEncoderConfig,
-    labels: WinnabilityLabelMap,
+    labels: WinnabilityLabelTable,
     split: CardSplit,
     locator: ConvertedCards,
 ) -> _TrainingSetup:
@@ -84,12 +91,8 @@ def _build_training_setup(
     model.to(device)
     _log(f"Sealed encoder on {device}")
 
-    training_ds = _WinnabilityDataset(
-        split.training, labels, tokenized_by_name, config.shrinkage_k,
-    )
-    validation_ds = _WinnabilityDataset(
-        split.validation, labels, tokenized_by_name, config.shrinkage_k,
-    )
+    training_ds = _WinnabilityDataset(split.training, labels, tokenized_by_name)
+    validation_ds = _WinnabilityDataset(split.validation, labels, tokenized_by_name)
     training_loader = DataLoader(
         training_ds,
         batch_sampler=_LengthBucketBatchSampler(

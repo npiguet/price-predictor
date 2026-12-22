@@ -1,49 +1,33 @@
-"""The card-disjoint training/validation split of ``train-encoder``,
+"""The card-disjoint training/validation split of the labelled cards,
 stratified by ``play_score`` quartile (FR-018).
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
 
-from sealed.application.encoder_labels import WinnabilityLabelMap, WinnabilityLabels
-from sealed.application.encoder_training_common import RANDOM_SEED, VALIDATION_FRACTION
-from sealed.domain.encoder_model import COLOR_ORDER
+from sealed.application.winnability_labels._labels import LABEL_NAMES
+
+_VALIDATION_FRACTION: float = 0.2
+_SEED: int = 42
 
 # ── Training/validation split (FR-018, Decision D-4) ──────────────────────────────
 
 
-def _stratification_value(lbl: WinnabilityLabels) -> float | None:
-    """Return the FR-018 fallback-chain stratification value for a card.
-
-    Order: ``play_score`` → ``draw_score`` → ``cast_lift`` →
-    ``color_lift_W`` → ``color_lift_U`` → ``color_lift_B`` →
-    ``color_lift_R`` → ``color_lift_G``. Returns ``None`` when every
-    signed cell is empty (the card is bound for the catch-all stratum).
-    ``played_rate`` is not in the chain: its shrunk value is never empty,
-    so with it no card would reach the catch-all stratum.
-    """
-    if lbl.shrunk_play_score is not None:
-        return lbl.shrunk_play_score
-    if lbl.shrunk_draw_score is not None:
-        return lbl.shrunk_draw_score
-    if lbl.shrunk_cast_lift is not None:
-        return lbl.shrunk_cast_lift
-    for color in COLOR_ORDER:
-        v = lbl.shrunk_color_lift[color]
-        if v is not None:
-            return v
-    return None
+#: The labels a card is stratified on, the first one it has a value for.
+#: ``played_rate`` is not among them: it is never empty, so with it no card
+#: would reach the catch-all stratum.
+_STRATIFIED_ON = tuple(
+    i for i, name in enumerate(LABEL_NAMES) if name != "played_rate")
 
 
-@dataclass(frozen=True)
-class CardSplit:
-    """The card-disjoint train and validation name lists, each sorted."""
-
-    training: list[str]
-    validation: list[str]
+def _stratification_value(shrunk: Sequence[float | None]) -> float | None:
+    """The FR-018 fallback chain: the first of the card's signed labels that is
+    not empty, ``None`` when all are (the catch-all stratum's cards)."""
+    return next((shrunk[i] for i in _STRATIFIED_ON if shrunk[i] is not None), None)
 
 
 @dataclass(frozen=True)
@@ -57,21 +41,20 @@ class _Strata:
 
     def unique_bins(self) -> list[int]:
         """Every distinct stratum id, sorted: the deterministic order the
-        strata are shuffled in, so the same ``seed`` always shuffles the
-        same buckets.
+        strata are shuffled in, so every call shuffles the same buckets.
         """
         return sorted(set(int(b) for b in self.bins.tolist()))
 
 
-def _stratify(labels: WinnabilityLabelMap) -> _Strata:
+def _stratify(shrunk: Mapping[str, Sequence[float | None]]) -> _Strata:
     """Bin the cards by quartile of their FR-018 stratification value."""
-    names = sorted(labels.keys())
+    names = sorted(shrunk)
     # Use NaN as the sentinel for "card has no signed-cell signal" — a
     # plain ``or`` on the FR-018 fallback value misroutes 0.0 (a neutral
     # score) into the catch-all stratum.
     strat_raw: list[float] = []
     for n in names:
-        v = _stratification_value(labels[n])
+        v = _stratification_value(shrunk[n])
         strat_raw.append(float("nan") if v is None else v)
     strat_values = np.array(strat_raw, dtype=np.float64)
     catch_all_mask = np.isnan(strat_values)
@@ -85,17 +68,15 @@ def _stratify(labels: WinnabilityLabelMap) -> _Strata:
     return _Strata(names, bin_assignments)
 
 
-def _deal_strata(
-    strata: _Strata, validation_fraction: float, seed: int,
-) -> tuple[list[str], list[str]]:
-    """Shuffle each stratum and send its ``validation_fraction`` share to validation."""
-    rng = np.random.default_rng(seed)
+def _deal_strata(strata: _Strata) -> tuple[list[str], list[str]]:
+    """Shuffle each stratum and send its ``_VALIDATION_FRACTION`` to validation."""
+    rng = np.random.default_rng(_SEED)
     training: list[str] = []
     validation: list[str] = []
     for b in strata.unique_bins():
         bucket_idxs = np.where(strata.bins == b)[0]
         rng.shuffle(bucket_idxs)
-        n_validation = int(round(len(bucket_idxs) * validation_fraction))
+        n_validation = int(round(len(bucket_idxs) * _VALIDATION_FRACTION))
         validation_set = set(bucket_idxs[:n_validation].tolist())
         for idx in bucket_idxs:
             (validation if idx in validation_set else training).append(strata.names[idx])
@@ -103,14 +84,14 @@ def _deal_strata(
 
 
 def _take_validation_quota(
-    strata: _Strata, training: list[str], validation_fraction: float,
+    strata: _Strata, training: list[str],
 ) -> tuple[list[str], set[str]]:
     """Small-corpus safety: take the population's expected total validation quota
-    (``round(N * validation_fraction)``, at least 1) out of ``training``, from the
+    (``round(N * _VALIDATION_FRACTION)``, at least 1) out of ``training``, from the
     largest stratum first so the kept-back cards remain proportional to
     stratum size. Returns the remaining training names and the moved ones.
     """
-    target = max(1, int(round(len(strata.names) * validation_fraction)))
+    target = max(1, int(round(len(strata.names) * _VALIDATION_FRACTION)))
     # Sort train by stratum size descending so we steal from the
     # bigger buckets first. A name → bucket-id dict keeps this linear
     # (the earlier ``names.index(n)`` form was O(n²)).
@@ -124,24 +105,25 @@ def _take_validation_quota(
     return [n for n in training if n not in moved], moved
 
 
-def _split_cards(
-    labels: WinnabilityLabelMap,
-    validation_fraction: float = VALIDATION_FRACTION,
-    seed: int = RANDOM_SEED,
+def split_cards(
+    shrunk: Mapping[str, Sequence[float | None]],
 ) -> tuple[list[str], list[str]]:
-    """Card-level disjoint split, stratified by ``play_score`` quartile
-    with the FR-018 fallback chain for cards whose ``play_score`` cell
-    is empty. Cards with no non-empty signed-label cell go into a single
-    catch-all stratum.
+    """The training and the validation cards, each sorted: a fifth of the cards
+    is held out, the same ones at every call.
+
+    ``shrunk`` maps each card to its shrunk labels, in the order of
+    ``LABEL_NAMES``. The split is stratified by ``play_score`` quartile, by the
+    first other signed label for a card with no ``play_score``; the cards with
+    none are a stratum of their own.
     """
-    if not labels:
+    if not shrunk:
         return [], []
-    strata = _stratify(labels)
-    training, validation = _deal_strata(strata, validation_fraction, seed)
+    strata = _stratify(shrunk)
+    training, validation = _deal_strata(strata)
     # If per-stratum rounding zeroed out the validation set entirely, move the
     # validation quota from training to validation.
     if not validation and len(training) > 1:
-        training, moved = _take_validation_quota(strata, training, validation_fraction)
+        training, moved = _take_validation_quota(strata, training)
         validation.extend(moved)
     training.sort()
     validation.sort()

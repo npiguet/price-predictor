@@ -113,9 +113,9 @@ def section_split(split: tuple[set[str], set[str]], join: pd.DataFrame,
     lines = [
         "## Training/validation split reconstruction",
         "",
-        "Rebuilt by importing `encoder_split._split_cards` and feeding it "
-        "`WinnabilityLabels` reconstructed from the label snapshot — the snapshot is "
-        "written immediately before the split, so it is the run's own label map.",
+        "Rebuilt by feeding the trainer's own `split_cards` the shrunk labels of "
+        "the label snapshot — the snapshot is written immediately before the "
+        "split, so it is the run's own label map.",
         "",
         md_table(["source", "training", "validation"], [
             ["training log", logged[0] if logged else "?", logged[1] if logged else "?"],

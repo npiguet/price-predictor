@@ -18,8 +18,8 @@ import torch.nn as nn
 
 from price_predictor.domain.value_objects import WUBRG
 
-# WUBRG color order — fixed to match the per-color counter ordering used by
-# ``encoder_labels._build_label_map`` and the columns in ``winnability-labels.txt``.
+# WUBRG color order — the order of the ``color_lift`` labels the encoder is
+# trained on (``sealed.application.winnability_labels``).
 # Single source of truth: the shared ``WUBRG`` tuple (also used by
 # ``card_embedding_layout``), re-exported here under the domain name the
 # sealed encoder and its label heads read.

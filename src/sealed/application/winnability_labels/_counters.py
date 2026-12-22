@@ -1,26 +1,20 @@
-"""Per-card win/loss counters for ``train-encoder``: the single streaming
-pass over ``cards-played.txt`` that fills them (FR-010), the colors
-each deck is sliced by, and the drop of cards with no converted text.
-"""
+"""Per-card win/loss counters: the single streaming pass over the cards-played
+corpus that fills them (FR-010), and the colors each deck is sliced by."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Iterable
 
-from price_predictor.domain.value_objects import cost_colours
-from sealed.application.encoder_training_common import _log
-from sealed.domain.encoder_model import COLOR_ORDER
+from price_predictor.domain.value_objects import WUBRG, cost_colours
 from sealed.domain.match import CardsPlayedRow, Side
 from sealed.infrastructure.card_files import ConvertedCards
 
 # ── Per-card counters ───────────────────────────────────────────────────
 
-# Letter → index into the per-color counter lists (WUBRG order). Note
-# that for a color-lift label, ``label_idx - _COLOR_LIFT_OFFSET`` already
-# equals this index.
-_COLOR_INDEX: dict[str, int] = {color: i for i, color in enumerate(COLOR_ORDER)}
-_N_COLORS: int = len(COLOR_ORDER)
+# Letter → index into the per-color counter lists (WUBRG order).
+_COLOR_INDEX: dict[str, int] = {color: i for i, color in enumerate(WUBRG)}
+_N_COLORS: int = len(WUBRG)
 
 
 def _empty_color_counts() -> list[int]:
@@ -52,8 +46,6 @@ class CardCounters:
     wins_when_in_deck_with: list[int] = field(default_factory=_empty_color_counts)
     losses_when_in_deck_with: list[int] = field(default_factory=_empty_color_counts)
 
-
-# ── Color extraction helper (FR-010b, Decision D-16) ────────────────────
 
 # ── Aggregation (FR-010: primary + played-first + per-color counters) ──
 
@@ -140,7 +132,7 @@ def _record_side(counters: dict[str, CardCounters], side: SideDeck) -> None:
         record(_counters_for(counters, name), name in played_set, side)
 
 
-def _aggregate(
+def count_games(
     rows: Iterable[CardsPlayedRow], locator: ConvertedCards,
 ) -> dict[str, CardCounters]:
     """Single streaming pass over ``cards-played.txt`` (FR-010).
@@ -150,8 +142,7 @@ def _aggregate(
     colors (as ``_COLOR_INDEX`` values) is resolved lazily from
     its converted ``mana cost:`` line and cached per card; each game's
     deck-color set is the union over its contents. Cards with no
-    converted text contribute an empty color set (and are pruned
-    afterwards by :func:`_drop_missing_cards`).
+    converted text contribute an empty color set.
     """
     counters: dict[str, CardCounters] = {}
     color_cache: dict[str, frozenset[int]] = {}
@@ -188,50 +179,3 @@ def _aggregate(
             won=not a_won, played_first=not a_played_first,
         ))
     return counters
-
-
-# ── Missing-card check (FR-023d) ────────────────────────────────────────
-
-_MISSING_CARD_DISPLAY_CAP: int = 20
-
-
-def _drop_missing_cards(
-    counters: dict[str, CardCounters], locator: ConvertedCards,
-) -> int:
-    """Run after aggregation, before label-map construction.
-
-    Cards referenced by ``cards-played.txt`` that have no converted
-    ``.txt`` under the cards folder cannot be tokenized, so they're
-    dropped from ``counters`` (and therefore from the label map, the
-    training/validation split, and the dataset). Missing cards are *reported* via
-    a log warning naming up to ``_MISSING_CARD_DISPLAY_CAP`` of them
-    plus the total — but they do not block the run. Returns the number
-    of cards dropped.
-
-    Cards with zero observations in both sides' decks won't be in
-    ``counters`` at all (aggregation only inserts on first sighting), so
-    this only ever drops cards the model would otherwise have trained
-    on. Any per-color counters accrued for a dropped card are discarded
-    with its ``CardCounters``; since :func:`_aggregate`'s ``colors_of``
-    returns ``∅`` for cards with no converted text, a missing card never
-    contributed a color to any deck's color set in the first place.
-    """
-    missing = sorted(
-        name for name in counters if name not in locator
-    )
-    if not missing:
-        return 0
-    for name in missing:
-        del counters[name]
-    head = missing[:_MISSING_CARD_DISPLAY_CAP]
-    suffix = (
-        f" (and {len(missing) - _MISSING_CARD_DISPLAY_CAP} more)"
-        if len(missing) > _MISSING_CARD_DISPLAY_CAP else ""
-    )
-    _log(
-        f"WARNING: {len(missing)} card(s) referenced by cards-played.txt "
-        f"have no converted .txt under the cards folder; dropping them from "
-        f"training. First {len(head)}: " + ", ".join(head) + suffix
-        + ". Run python -m price_predictor convert to add them."
-    )
-    return len(missing)

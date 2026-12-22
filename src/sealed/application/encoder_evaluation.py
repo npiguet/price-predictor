@@ -11,8 +11,8 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from sealed.application.encoder_heads import _LABEL_NAMES, N_LABELS
 from sealed.application.encoder_training_loop import _Batch, _forward_batch, _TrainContext
+from sealed.application.winnability_labels import LABEL_NAMES
 from sealed.domain.encoder_model import COLOR_ORDER, SealedEncoderModel
 
 # ── Per-label prediction↔target correlation (validation-set diagnostics) ──────
@@ -29,7 +29,7 @@ class _LabelCorrAccumulator:
     """
 
     def __init__(self) -> None:
-        z = lambda: np.zeros(N_LABELS, dtype=np.float64)  # noqa: E731
+        z = lambda: np.zeros(len(LABEL_NAMES), dtype=np.float64)  # noqa: E731
         self._n = z()
         self._sx, self._sy = z(), z()
         self._sxx, self._syy, self._sxy = z(), z(), z()
@@ -43,7 +43,7 @@ class _LabelCorrAccumulator:
         mask = label_mask.detach().cpu().numpy().astype(bool)
         p = preds.detach().cpu().numpy().astype(np.float64)
         t = targets.detach().cpu().numpy().astype(np.float64)
-        for h in range(N_LABELS):
+        for h in range(len(LABEL_NAMES)):
             sel = mask[:, h]
             if not sel.any():
                 continue
@@ -57,7 +57,7 @@ class _LabelCorrAccumulator:
 
     def correlations(self) -> dict[str, float | None]:
         out: dict[str, float | None] = {}
-        for h, name in enumerate(_LABEL_NAMES):
+        for h, name in enumerate(LABEL_NAMES):
             n = self._n[h]
             if n < 2:
                 out[name] = None
