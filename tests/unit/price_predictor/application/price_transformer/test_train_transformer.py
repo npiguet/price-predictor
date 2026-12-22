@@ -172,12 +172,10 @@ class TestRunEpochHelpers:
 
 
 class TestTrainTransformer:
-    @patch("price_predictor.application.price_transformer._training.build_printing_data_map")
     @patch("price_predictor.application.price_transformer._training.load_training_samples")
     def test_insufficient_data_raises(
-        self, mock_load_samples, mock_printing_data_map, tmp_path
+        self, mock_load_samples, tmp_path
     ):
-        mock_printing_data_map.return_value = ({}, {})
         pd = _make_printing_data()
         mock_load_samples.return_value = [
             TrainingSample(name="Card 1", text="text", price_eur=1.0, printing_data=pd),

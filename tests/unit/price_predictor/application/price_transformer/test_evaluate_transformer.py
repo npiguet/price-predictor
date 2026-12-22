@@ -39,7 +39,6 @@ def loaders():
         "price_predictor.application.price_transformer._evaluation",
         load_tokenizer=DEFAULT,
         load_model=DEFAULT,
-        build_printing_data_map=DEFAULT,
         load_training_samples=DEFAULT,
     ) as mocks:
         yield mocks
@@ -64,8 +63,6 @@ class TestEvaluateTransformer:
         mock_model.eval = MagicMock()
         mock_model.to = MagicMock(return_value=mock_model)
         loaders["load_model"].return_value = (mock_model, config)
-
-        loaders["build_printing_data_map"].return_value = ({}, {})
 
         from cards.domain.printing_data import PrintingData
         pd = PrintingData()

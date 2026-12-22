@@ -16,7 +16,6 @@ from price_predictor.application.feature_engineering import FeatureEngineering
 from price_predictor.application.price_metrics import compute_regression_metrics
 from price_predictor.application.priced_cards import CardDataPaths, load_parsed_cards
 from price_predictor.domain.price_model import EvaluationMetrics, PriceEstimate, TrainedModel
-from price_predictor.infrastructure.mtgjson_loader import build_printing_data_map
 from price_predictor.infrastructure.sklearn_model_files import load_model, save_model
 
 logger = logging.getLogger(__name__)
@@ -42,10 +41,7 @@ class TrainModelUseCase:
         validation_fraction: float = 0.2,
         random_seed: int = 42,
     ) -> TrainResult:
-        printing_data_map, price_map = build_printing_data_map(
-            cards.printings_path, cards.prices_path,
-        )
-        dataset = load_parsed_cards(cards.output_dir, price_map, printing_data_map)
+        dataset = load_parsed_cards(cards)
         logger.info(
             "Parsed %d cards (%d parse errors)",
             len(dataset.cards) + dataset.skipped_reasons.get("no_printings_match", 0),
@@ -149,10 +145,7 @@ class EvaluateModelUseCase:
         model = artifact["model"]
         fe: FeatureEngineering = artifact["feature_engineering"]
 
-        printing_data_map, price_map = build_printing_data_map(
-            cards.printings_path, cards.prices_path,
-        )
-        dataset = load_parsed_cards(cards.output_dir, price_map, printing_data_map)
+        dataset = load_parsed_cards(cards)
         eval_cards = dataset.cards
         eval_prices = dataset.prices
 

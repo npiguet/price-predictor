@@ -1,6 +1,6 @@
-"""Walk a converted-cards directory and join entries to card prices + printing data.
+"""The converted cards of a directory, joined to their card prices and printing data.
 
-Two views over the same directory tree:
+Two views over the same inputs (:class:`CardDataPaths`):
 
 * ``load_parsed_cards`` — fully parses each ``.txt`` into a :class:`Card`
   and attaches its :class:`PrintingData`. Used by the sklearn pipeline.
@@ -23,6 +23,7 @@ from cards.domain.converted_card import Card, ConvertedCardText
 from cards.domain.printing_data import PrintingData
 from cards.infrastructure.converted_card_files import parse_converted_cards
 from price_predictor.domain.card_name_resolver import CardNameResolver
+from price_predictor.infrastructure.mtgjson_loader import build_printing_data_map
 
 logger = logging.getLogger(__name__)
 
@@ -65,20 +66,23 @@ class ParsedCardDataset:
         return sum(self.skipped_reasons.values())
 
 
-def load_parsed_cards(
-    output_dir: Path,
-    price_map: dict[str, float],
-    printing_data_map: dict[str, PrintingData] | None = None,
-) -> ParsedCardDataset:
-    """Parse cards from ``output_dir`` and attach their card price + printing data.
+def _resolver(cards: CardDataPaths) -> CardNameResolver:
+    printing_data_map, price_map = build_printing_data_map(
+        cards.printings_path, cards.prices_path,
+    )
+    return CardNameResolver(price_map, printing_data_map)
+
+
+def load_parsed_cards(cards: CardDataPaths) -> ParsedCardDataset:
+    """Parse the converted cards and attach their card price + printing data.
 
     Skip reasons are reported under ``parse_error`` (file failed to parse) and
     ``no_printings_match`` (parsed but no card price/printing data found).
     """
-    cards, parse_errors = parse_converted_cards(output_dir)
-    logger.info("Parsed %d cards (%d parse errors)", len(cards), len(parse_errors))
+    resolver = _resolver(cards)
+    parsed, parse_errors = parse_converted_cards(cards.output_dir)
+    logger.info("Parsed %d cards (%d parse errors)", len(parsed), len(parse_errors))
 
-    resolver = CardNameResolver(price_map, printing_data_map)
     priced_cards: list[Card] = []
     prices: list[float] = []
     skipped_reasons: dict[str, int] = {
@@ -86,7 +90,7 @@ def load_parsed_cards(
         "no_printings_match": 0,
     }
 
-    for card in cards:
+    for card in parsed:
         resolved = resolver.resolve(card.name)
         if resolved is None:
             skipped_reasons["no_printings_match"] += 1
@@ -103,22 +107,18 @@ def load_parsed_cards(
     )
 
 
-def load_training_samples(
-    output_dir: Path,
-    price_map: dict[str, float],
-    printing_data_map: dict[str, PrintingData] | None = None,
-) -> list[TrainingSample]:
-    """Walk ``output_dir`` and emit :class:`TrainingSample` for every resolved file.
+def load_training_samples(cards: CardDataPaths) -> list[TrainingSample]:
+    """A :class:`TrainingSample` for every converted card with a price.
 
     Files that fail to read, lack a ``name:`` line, or whose name can't be
     resolved are silently skipped (read failures and missing names are
     logged in aggregate).
     """
-    resolver = CardNameResolver(price_map, printing_data_map)
+    resolver = _resolver(cards)
     samples: list[TrainingSample] = []
     unreadable_or_unnamed = 0
 
-    for txt_file in sorted(output_dir.rglob("*.txt")):
+    for txt_file in sorted(cards.output_dir.rglob("*.txt")):
         try:
             text = txt_file.read_text(encoding="utf-8")
         except OSError:

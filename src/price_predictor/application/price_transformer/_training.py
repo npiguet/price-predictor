@@ -21,7 +21,6 @@ from price_predictor.application.priced_cards import (
     load_training_samples,
 )
 from price_predictor.domain.price_model import SAMPLING_BUCKETS, TransformerConfig
-from price_predictor.infrastructure.mtgjson_loader import build_printing_data_map
 from price_predictor.infrastructure.price_transformer import (
     CardPriceTransformerModel,
     TransformerTrainingDataset,
@@ -304,11 +303,8 @@ class _LoadedSamples:
 
 def _load_samples(cards: CardDataPaths) -> _LoadedSamples:
     """Resolve cards against card prices + printing data and report skip count."""
-    printing_data_map, price_map = build_printing_data_map(
-        cards.printings_path, cards.prices_path,
-    )
     txt_file_count = len(list(cards.output_dir.rglob("*.txt")))
-    samples = load_training_samples(cards.output_dir, price_map, printing_data_map)
+    samples = load_training_samples(cards)
     logger.info("Matched %d cards to texts and prices", len(samples))
 
     if len(samples) < 5:

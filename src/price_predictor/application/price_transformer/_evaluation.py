@@ -14,7 +14,6 @@ from price_predictor.application.price_metrics import compute_regression_metrics
 from price_predictor.application.price_transformer._inference import predict_batch
 from price_predictor.application.priced_cards import CardDataPaths, load_training_samples
 from price_predictor.domain.price_model import REPORTING_BUCKETS
-from price_predictor.infrastructure.mtgjson_loader import build_printing_data_map
 from price_predictor.infrastructure.price_transformer import TransformerTrainingDataset, load_model
 
 logger = logging.getLogger(__name__)
@@ -78,10 +77,7 @@ def evaluate_transformer(
     model.to(device)
     model.eval()
 
-    printing_data_map, price_map = build_printing_data_map(
-        cards.printings_path, cards.prices_path,
-    )
-    samples = load_training_samples(cards.output_dir, price_map, printing_data_map)
+    samples = load_training_samples(cards)
     logger.info("Matched %d cards to texts and prices", len(samples))
 
     if len(samples) < 2:
