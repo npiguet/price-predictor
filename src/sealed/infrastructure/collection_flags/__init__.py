@@ -7,7 +7,7 @@ command takes), how parsed flags become one ``CollectionCaps`` and which
 combinations are refused, the ``--directed-fork-probabilities`` file format,
 and how a rule to fork for is checked against the rules catalogue and the
 connector before any game. The caps' values, names and defaults are defined
-once, in ``sealed.domain.collection_caps``. Loads no torch: the ``effects``
+once, in ``sealed.domain.collection_settings``. Loads no torch: the ``effects``
 parser imports it.
 """
 

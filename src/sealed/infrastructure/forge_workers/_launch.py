@@ -10,7 +10,7 @@ from typing import IO
 
 from price_predictor.infrastructure import forge_classpath, jvm_processes
 from price_predictor.infrastructure.worker_stops import graceful_popen_options
-from sealed.domain.collection_caps import CollectionCaps
+from sealed.domain.collection_settings import CollectionCaps
 from sealed.infrastructure.forge_workers._properties import system_properties
 
 #: The worker's ``-Xmx``. 1200m is containment, not a memory budget. Forge

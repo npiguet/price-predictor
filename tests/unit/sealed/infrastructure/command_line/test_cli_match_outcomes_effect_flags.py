@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from sealed.domain.collection_caps import CollectionCaps
+from sealed.domain.collection_settings import CollectionCaps
 from sealed.infrastructure.collection_flags import collection_caps
 from sealed.infrastructure.command_line import build_parser
 from sealed.infrastructure.command_line._main import RUN_MANIFESTS

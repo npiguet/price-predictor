@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from price_predictor.infrastructure.cli_run_manifest import REFUSAL_DEST
-from sealed.domain.collection_caps import CollectionCaps
+from sealed.domain.collection_settings import CollectionCaps
 from sealed.infrastructure.collection_flags import directed_fork_needs
 from sealed.infrastructure.command_line._match_outcomes._checks import (
     check_conversion,

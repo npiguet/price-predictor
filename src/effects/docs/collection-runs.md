@@ -2,7 +2,7 @@
 
 Rules to respect when running, babysitting or changing `collect-coverage`, `collect-altered-cards`, `validate-corpus`, `field-coverage` or a `sealed match-outcomes --effect-records` run, and when changing how workers are recycled, stopped or killed. This file does not describe the commands:
 
-- Flags and defaults: each command's `--help`; the shared collection flags are defined in `sealed/infrastructure/collection_flags/`, the caps they set in `sealed/domain/collection_caps.py`.
+- Flags and defaults: each command's `--help`; the shared collection flags are defined in `sealed/infrastructure/collection_flags/`, the caps they set in `sealed/domain/collection_settings/`.
 - The altered-card rounds: `specs/2026-10-30-ability-effect-model-gen3.md` § 8.15, `domain/altered_card_rounds.py`, `application/steered_altered_cards.py`.
 - The stop protocol: `specs/025-ability-effect-model-gen3/contracts/cli.md` § Match worker stop protocol, and Java `WorkerStop`. The pool: `ForgeWorkerPool` in `price_predictor/infrastructure/forge_worker_pool.py`.
 - What a user launching a collection must know: `specs/025-ability-effect-model-gen3/quickstart.md` Stage 5.

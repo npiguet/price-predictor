@@ -26,8 +26,7 @@ from price_predictor.infrastructure.run_manifest import annotate_run
 from price_predictor.infrastructure.worker_log_files import WorkerLogFiles
 from price_predictor.infrastructure.worker_log_scan import WorkerLogReport
 from price_predictor.infrastructure.worker_stops import WorkerStopSettings
-from sealed.domain.collection_caps import CollectionCaps
-from sealed.domain.directed_fork_needs import DirectedForkNeeds
+from sealed.domain.collection_settings import CollectionCaps, DirectedForkNeeds
 from sealed.infrastructure.forge_workers import (
     WorkerDecks,
     WorkerLaunch,

@@ -7,7 +7,7 @@ import argparse
 from typing import Literal
 
 from price_predictor.infrastructure.cli_helpers import non_negative_int, positive_int
-from sealed.domain.collection_caps import CollectionCaps
+from sealed.domain.collection_settings import CollectionCaps
 from sealed.infrastructure.collection_flags._directed_forks import (
     add_directed_fork_probabilities_flag,
 )

@@ -94,7 +94,7 @@ _ALLOWED: dict[str, set[str] | None] = {
     # for match-outcomes and the effects collectors alike, with their checks.
     "sealed.infrastructure.collection_flags": {"add_collection_flags", "collection_caps"},
     # The caps' one definition, which ``sealed`` reads too.
-    "sealed.domain.collection_caps": {"DIRECTED_RULE_PROBABILITY_PREFIX", "CollectionCaps"},
+    "sealed.domain.collection_settings": {"DIRECTED_RULE_PROBABILITY_PREFIX", "CollectionCaps"},
     # The match worker's launch, which starts it, and its decks; the
     # dropped-event table the collectors print.
     "sealed.infrastructure.forge_workers": {

@@ -7,7 +7,7 @@ registered scenario variants have (``fires`` or ``does_not_fire``) and the
 records the counts give it there. A command that counts no shard cannot compute the
 probabilities itself: it computes them from these at start and again at
 every log scan, adding the forks its workers kept
-(:class:`sealed.domain.directed_fork_needs.DirectedForkNeeds`).
+(:class:`sealed.domain.collection_settings.DirectedForkNeeds`).
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
-from sealed.domain.directed_fork_needs import DirectedForkNeeds, DirectedRuleNeed
+from sealed.domain.collection_settings import DirectedForkNeeds, DirectedRuleNeed
 
 #: The polarities a rule's registered scenario variants can have.
 POLARITIES = ("fires", "does_not_fire")

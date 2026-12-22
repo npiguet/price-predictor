@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from price_predictor.domain.worker_status import SlotStatuses, directed_fork_tally_document
-from sealed.domain.directed_fork_needs import DirectedForkNeeds, DirectedRuleNeed
+from sealed.domain.collection_settings import DirectedForkNeeds, DirectedRuleNeed
 from tests.unit.worker_status_line import directed_counts, status_line
 
 #: 118.12b and 704.5f as `rules_catalogue.py directed-rules --probabilities-output`

@@ -541,7 +541,7 @@ class TestTheRunKeepsItsResolvedCapsFromTheStart:
         import json
 
         from price_predictor.infrastructure.run_manifest import RunCommand, run_recorded
-        from sealed.domain.collection_caps import CollectionCaps
+        from sealed.domain.collection_settings import CollectionCaps
 
         records = tmp_path / "records"
         caps = CollectionCaps(

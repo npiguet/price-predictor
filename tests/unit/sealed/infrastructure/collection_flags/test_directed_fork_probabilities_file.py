@@ -10,7 +10,7 @@ import json
 
 import pytest
 
-from sealed.domain.directed_fork_needs import DirectedForkNeeds, DirectedRuleNeed
+from sealed.domain.collection_settings import DirectedForkNeeds, DirectedRuleNeed
 from sealed.infrastructure.collection_flags import collection_caps, directed_fork_needs
 from sealed.infrastructure.command_line import build_parser
 

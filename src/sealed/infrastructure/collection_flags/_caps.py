@@ -7,8 +7,7 @@ import argparse
 from dataclasses import fields
 
 from price_predictor.domain.dataclass_defaults import field_default
-from sealed.domain.collection_caps import CollectionCaps
-from sealed.domain.directed_fork_needs import DirectedForkNeeds
+from sealed.domain.collection_settings import CollectionCaps, DirectedForkNeeds
 from sealed.infrastructure.collection_flags._directed_forks import (
     check_directed_forks,
     read_directed_fork_needs,

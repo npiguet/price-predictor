@@ -8,8 +8,7 @@ from __future__ import annotations
 import json
 
 from sealed.application.match_outcomes import MatchOutcomeSupervisor, MatchRunOptions
-from sealed.domain.collection_caps import CollectionCaps
-from sealed.domain.directed_fork_needs import DirectedForkNeeds, DirectedRuleNeed
+from sealed.domain.collection_settings import CollectionCaps, DirectedForkNeeds, DirectedRuleNeed
 from tests.unit.worker_status_line import directed_counts, status_line
 
 NEEDS = DirectedForkNeeds(count_per_polarity=100, rules={

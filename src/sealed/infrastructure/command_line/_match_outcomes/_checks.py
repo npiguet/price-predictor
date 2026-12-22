@@ -15,7 +15,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from sealed.domain.collection_caps import CollectionCaps
+from sealed.domain.collection_settings import CollectionCaps
 from sealed.infrastructure.collection_flags import collection_caps
 from sealed.infrastructure.command_line._match_outcomes._flags import outcomes_dir
 

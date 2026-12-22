@@ -20,6 +20,10 @@ _PREFIX = "sealed.domain"
 
 #: Each entry's interface. Widening one is a decision: it is made here.
 _INTERFACES: dict[str, set[str]] = {
+    "collection_settings": {
+        "DIRECTED_RULE_PROBABILITY_PREFIX", "CollectionCaps", "DirectedForkNeeds",
+        "DirectedRuleNeed",
+    },
     "deck": {"BASIC_LAND_NAMES", "Deck", "GeneratedDeck", "SealedPool", "compute_basic_lands"},
     "deck_search": {
         "COLOR_PAIRS_STRATEGY", "NONLAND_DECK_SIZE", "DeckSearch", "DeckSearchSettings",
@@ -32,7 +36,7 @@ _INTERFACES: dict[str, set[str]] = {
 
 #: The entries that load no torch: the corpus readers, the worker launch and the
 #: ``effects`` collectors import them alone.
-_TORCH_FREE: tuple[str, ...] = ("deck", "match")
+_TORCH_FREE: tuple[str, ...] = ("collection_settings", "deck", "match")
 
 _LAYER = BoundedFolder(_PREFIX, _INTERFACES, partial=True)
 

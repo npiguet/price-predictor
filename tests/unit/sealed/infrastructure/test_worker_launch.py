@@ -244,7 +244,7 @@ class TestEffectRecords:
 
     def test_the_random_player_caps_reach_the_command_line(self, tmp_path):
         """The random-player knobs ride the caps to the worker (FR-021)."""
-        from sealed.domain.collection_caps import CollectionCaps
+        from sealed.domain.collection_settings import CollectionCaps
 
         caps = CollectionCaps(random_player_share=0.125, random_player_probability=0.25)
 
