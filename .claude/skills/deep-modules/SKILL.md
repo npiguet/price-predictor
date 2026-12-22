@@ -126,7 +126,9 @@ that are really fixed for the object's lifetime. The interface after a redesign 
 before it; when it truly cannot be, say why in the plan and get the user's approval.
 
 After each pass, add to `patterns.md` every leak met that it does not list, or a new example of
-one it does, with the commit that fixed it.
+one it does, with the commit that fixed it, and raise its `Seen` count in the index (a rejected
+redesign raises its anti-pattern's count). Read the index by count before step 3: the most
+frequent patterns are the first to look for in a new package.
 
 ### 4. Merge shallow modules, inside the CodeScene limits
 

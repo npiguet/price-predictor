@@ -3,34 +3,39 @@
 Leaks found in this repo's deep-module passes, and the interface shape that hid them. Use it in
 step 3 of the skill: for each exported name, read how callers use it, match the symptom here, and
 apply the fix shape. After a pass, add each new pattern (or a new example of an old one) with its
-commit.
+commit, and update the `Seen` counts in the index. Passes so far: `sealed.infrastructure`
+(2026-12-21/22).
 
 Each entry: **symptom** (what callers do that gives the leak away), **fix** (the interface that
 hides it), **example** (package, commit), **watch out**.
 
 ## Index
 
-| # | Pattern | Symptom in one line |
-|---|---|---|
-| 1 | Built object instead of payload | Callers rebuild objects from what a loader returns |
-| 2 | Typed value object, converted at the edge | A mapping of wire names crosses the boundary and is parsed back |
-| 3 | Slot object instead of path pairs | Callers receive paths and do `exists()`/read/write themselves |
-| 4 | Owner keeps its defaults | Several callers compute the same `x or y` fallback |
-| 5 | Writer object owns the format and resume | The package returns a formatted line; callers own open mode, newline, resume |
-| 6 | One format, one writer, one reader | Another package writes the same file format by hand |
-| 7 | One-call resolver for a repeated call sequence | Several callers repeat the same 4–5 calls in the same order |
-| 8 | Writer beside its reader | The code writing a record lives in another layer than the code reading it |
-| 9 | Run-files object owns names and save order | Callers name checkpoint files and decide what is saved first |
-| 10 | Shared helper with the variance left outside | The same algorithm is copied across packages with small differences |
-| 11 | Flag group: register + validate into a value object | Callers add flags one by one and run several `*_error(args)` checks |
-| 12 | Composition root package | Tests import `run_*` and `_parse_*` from CLI modules |
-| 13 | Merge adapters that drive the same thing | Two connectors launch the same worker |
-| 14 | Delete surface only tests use | Parameters, fields or methods with no production caller |
-| 15 | Drop pass-through re-exports | A package re-exports another package's name |
-| 16 | Give the method instead of the attribute | A caller reads `obj._private` |
-| 17 | One general-purpose entry instead of twins | One exported name per kind (scorer, picker) for the same shape |
-| 18 | Don't export what callers only annotate | An exported type used only in type hints or filled as an argument bag |
-| 19 | Fix at construction what is fixed for the lifetime | Every call passes the same model, optimizer, directory |
+`Seen` counts the distinct leaks of this kind found so far, over all passes; copies of one leak
+in several callers count once. `Where` lists them by package. After each pass, raise the counts
+and extend `Where` (or add a row); a pattern seen often is worth checking first in the next pass.
+
+| # | Pattern | Symptom in one line | Seen | Where |
+|---|---|---|---|---|
+| 1 | Built object instead of payload | Callers rebuild objects from what a loader returns | 3 | checkpoints: scorer, picker, card encoder |
+| 2 | Typed value object, converted at the edge | A mapping of wire names crosses the boundary and is parsed back | 1 | forge_workers: collection caps |
+| 3 | Slot object instead of path pairs | Callers receive paths and do `exists()`/read/write themselves | 1 | card_files: embedding slots |
+| 4 | Owner keeps its defaults | Several callers compute the same `x or y` fallback | 1 | card_files: embeddings beside the cards |
+| 5 | Writer object owns the format and resume | The package returns a formatted line; callers own open mode, newline, resume | 1 | corpus_files: generated decks |
+| 6 | One format, one writer, one reader | Another package writes the same file format by hand | 1 | corpus_files: effects coverage decks |
+| 7 | One-call resolver for a repeated call sequence | Several callers repeat the same 4–5 calls in the same order | 1 | resume |
+| 8 | Writer beside its reader | The code writing a record lives in another layer than the code reading it | 1 | resume: training_config |
+| 9 | Run-files object owns names and save order | Callers name checkpoint files and decide what is saved first | 2 | checkpoints: scorer, picker |
+| 10 | Shared helper with the variance left outside | The same algorithm is copied across packages with small differences | 2 | card_files: embedding table; draft: missing-cards sample |
+| 11 | Flag group: register + validate into a value object | Callers add flags one by one and run several `*_error(args)` checks | 1 | collection_flags |
+| 12 | Composition root package | Tests import `run_*` and `_parse_*` from CLI modules | 1 | command_line |
+| 13 | Merge adapters that drive the same thing | Two connectors launch the same worker | 1 | forge_workers: pool + playtest |
+| 14 | Delete surface only tests use | Parameters, fields or methods with no production caller | 2 | card_files: locator `tree=`/`script_file()`; `EncodeCardsConfig` paths |
+| 15 | Drop pass-through re-exports | A package re-exports another package's name | 2 | `BASIC_LAND_NAMES`; `count_complete_lines_and_truncate_partial` |
+| 16 | Give the method instead of the attribute | A caller reads `obj._private` | 1 | card_files: `_cards_path` |
+| 17 | One general-purpose entry instead of twins | One exported name per kind (scorer, picker) for the same shape | 1 | checkpoints |
+| 18 | Don't export what callers only annotate | An exported type used only in type hints or filled as an argument bag | 2 | checkpoints: `*Checkpoint`, `*Snapshot`; resume: `Resumed` |
+| 19 | Fix at construction what is fixed for the lifetime | Every call passes the same model, optimizer, directory | 1 | checkpoints: snapshots per save |
 
 Anti-patterns, rejected in review: at the end.
 
@@ -215,14 +220,13 @@ Anti-patterns, rejected in review: at the end.
 
 ## Anti-patterns (rejected)
 
-- **Moving a type to `domain` to cut the name count** when it holds paths, run ids or other
-  adapter settings (`WorkerLaunch` and friends stayed in `forge_workers`).
-- **Folding a field into a pinned type** (a Java twin, a manifest, a one-to-one field test): keep
-  a separate public name (`directed_fork_needs` beside `CollectionCaps`).
-- **A facade over adapters with the same knowledge** (`ForgeWorkers` over three connectors): fewer
-  names, nothing hidden.
-- **Moving training logic into infrastructure** to shrink an interface (the train/validation split
-  stays in application).
-- **A one-consumer abstraction** (a full `ScorerDataset`).
-- **Hiding knowledge by adding names** without folding them back (the first `checkpoints`
-  redesign, 6 → 12 names): see patterns 17–19.
+`Seen` counts how often a pass proposed it before it was rejected.
+
+| Anti-pattern | Seen | Where |
+|---|---|---|
+| Moving a type to `domain` to cut the name count when it holds paths, run ids or other adapter settings | 1 | `WorkerLaunch` and friends stayed in `forge_workers` |
+| Folding a field into a pinned type (a Java twin, a manifest, a one-to-one field test): keep a separate public name | 1 | `directed_fork_needs` beside `CollectionCaps` |
+| A facade over adapters with the same knowledge: fewer names, nothing hidden | 1 | `ForgeWorkers` over three connectors |
+| Moving training logic into infrastructure to shrink an interface | 1 | the train/validation split stays in application |
+| A one-consumer abstraction | 1 | a full `ScorerDataset` |
+| Hiding knowledge by adding names without folding them back (see 17–19) | 1 | the first `checkpoints` redesign, 6 → 12 names |
