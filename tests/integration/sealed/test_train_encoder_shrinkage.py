@@ -15,8 +15,7 @@ from pathlib import Path
 import pytest
 
 from price_predictor.infrastructure.tokenizer_store import save_vocabulary
-from sealed.application.train_encoder import TrainEncoderConfig
-from sealed.application.train_encoder import run as run_train_encoder
+from sealed.application.train_encoder import TrainEncoderConfig, train_encoder
 
 
 def _seed_card(folder: Path, card_name: str, mana_cost: str) -> None:
@@ -143,7 +142,7 @@ def test_shrinkage_diff_across_labels(tmp_path: Path):
             n_layers=2, n_heads=2, n_pool_queries=2,
             shrinkage_k=0.0,
         )
-        run_train_encoder(cfg_k0)
+        train_encoder(cfg_k0)
 
         # k = 20 run.
         cfg_k20 = TrainEncoderConfig(
@@ -156,7 +155,7 @@ def test_shrinkage_diff_across_labels(tmp_path: Path):
             n_layers=2, n_heads=2, n_pool_queries=2,
             shrinkage_k=20.0,
         )
-        run_train_encoder(cfg_k20)
+        train_encoder(cfg_k20)
 
         rows_k0 = _parse_winnability_labels(snapshot_k0_path)
         rows_k20 = _parse_winnability_labels(snapshot_k20_path)

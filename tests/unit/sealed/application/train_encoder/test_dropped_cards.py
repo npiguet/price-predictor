@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from sealed.application.train_encoder import TrainEncoderConfig, _labels_from_corpus
+from sealed.application.train_encoder import TrainEncoderConfig
+from sealed.application.train_encoder._run import _labels_from_corpus
 from sealed.infrastructure.card_files import ConvertedCards
 
 

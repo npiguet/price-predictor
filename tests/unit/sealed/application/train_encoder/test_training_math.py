@@ -7,9 +7,9 @@ from __future__ import annotations
 import pytest
 import torch
 
-from sealed.application.encoder_evaluation import _LabelCorrAccumulator
-from sealed.application.encoder_losses import _per_batch_weighted_mse
-from sealed.application.encoder_mlm import MlmMaskSpec, _draw_mlm_mask
+from sealed.application.train_encoder._evaluation import _LabelCorrAccumulator
+from sealed.application.train_encoder._losses import _per_batch_weighted_mse
+from sealed.application.train_encoder._mlm import MlmMaskSpec, _draw_mlm_mask
 from sealed.application.winnability_labels import LABEL_NAMES
 from sealed.domain.encoder_model import COLOR_ORDER
 

@@ -11,7 +11,7 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from sealed.application.encoder_training_loop import _Batch, _forward_batch, _TrainContext
+from sealed.application.train_encoder._training_loop import _Batch, _forward_batch, _TrainContext
 from sealed.application.winnability_labels import LABEL_NAMES
 from sealed.domain.encoder_model import COLOR_ORDER, SealedEncoderModel
 

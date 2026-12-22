@@ -155,11 +155,9 @@ def _winnability_labels_output(args: argparse.Namespace) -> Path:
 def run_train_encoder(args: argparse.Namespace) -> int:
     """Execute the train-encoder command."""
     from sealed.application.train_encoder import (
+        PreFlightError,
         TrainEncoderConfig,
-        _PreFlightError,
-    )
-    from sealed.application.train_encoder import (
-        run as run_train_encoder_pipeline,
+        train_encoder,
     )
 
     ff_dim = args.ff_dim if args.ff_dim is not None else 4 * args.d_model
@@ -185,8 +183,8 @@ def run_train_encoder(args: argparse.Namespace) -> int:
         mlm_mask_prob=args.mlm_mask_prob,
     )
     try:
-        run_train_encoder_pipeline(config)
-    except _PreFlightError as exc:
+        train_encoder(config)
+    except PreFlightError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return exc.exit_code
     except ValueError as exc:

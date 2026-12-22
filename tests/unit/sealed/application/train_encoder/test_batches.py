@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import torch
 
-from sealed.application.encoder_batches import _LengthBucketBatchSampler, _pad_collate
+from sealed.application.train_encoder._batches import _LengthBucketBatchSampler, _pad_collate
 from sealed.application.winnability_labels import LABEL_NAMES
 
 N_LABELS = len(LABEL_NAMES)

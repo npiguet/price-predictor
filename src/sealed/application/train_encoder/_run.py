@@ -22,25 +22,25 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from price_predictor.infrastructure.tokenizer_store import load_vocabulary
-from sealed.application.encoder_evaluation import (
+from sealed.application.train_encoder._evaluation import (
     _eval_loss,
     _EvalMetrics,
     _format_label_corrs,
 )
-from sealed.application.encoder_mlm import _MASK_TOKEN
-from sealed.application.encoder_training_common import (
+from sealed.application.train_encoder._mlm import _MASK_TOKEN
+from sealed.application.train_encoder._training_common import (
     D_MODEL,
     FF_DIM,
     RANDOM_SEED,
     _log,
 )
-from sealed.application.encoder_training_loop import (
+from sealed.application.train_encoder._training_loop import (
     _BestCheckpoint,
     _EpochTrainMetrics,
     _format_trunk_grads,
     _train_epoch,
 )
-from sealed.application.encoder_training_setup import (
+from sealed.application.train_encoder._training_setup import (
     CardSplit,
     _build_training_setup,
     _TrainingSetup,
@@ -86,7 +86,7 @@ class TrainEncoderConfig:
 # ── Pre-flight ──────────────────────────────────────────────────────────
 
 
-class _PreFlightError(RuntimeError):
+class PreFlightError(RuntimeError):
     """Raised when a pre-flight check fails. Carries an exit code so the
     CLI handler can map directly to ``contracts/cli.md`` § Exit codes.
     """
@@ -98,14 +98,14 @@ class _PreFlightError(RuntimeError):
 
 def _check_vocabulary(config: TrainEncoderConfig) -> None:
     if not config.vocab_path.exists():
-        raise _PreFlightError(
+        raise PreFlightError(
             f"Vocabulary file not found: {config.vocab_path}. "
             "Run python -m sealed build-vocab first.",
             exit_code=2,
         )
     vocab = load_vocabulary(config.vocab_path)
     if _MASK_TOKEN not in vocab:
-        raise _PreFlightError(
+        raise PreFlightError(
             f"Vocabulary at {config.vocab_path} is missing the reserved "
             f"{_MASK_TOKEN!r} token required by the MLM auxiliary loss "
             "(FR-009a). Re-run python -m sealed build-vocab to refresh.",
@@ -118,7 +118,7 @@ def _check_cards_played(config: TrainEncoderConfig) -> None:
         not config.cards_played_path.exists()
         or config.cards_played_path.stat().st_size == 0
     ):
-        raise _PreFlightError(
+        raise PreFlightError(
             f"cards-played.txt missing or empty: {config.cards_played_path}. "
             "Run python -m sealed match-outcomes to collect data first.",
             exit_code=3,
@@ -129,7 +129,7 @@ def _check_cards_folder(config: TrainEncoderConfig) -> None:
     if not config.cards_folder.is_dir() or not any(
         config.cards_folder.rglob("*.txt")
     ):
-        raise _PreFlightError(
+        raise PreFlightError(
             f"Cards folder is empty or missing: {config.cards_folder}. "
             "Run python -m price_predictor convert to build the corpus.",
             exit_code=4,
@@ -141,13 +141,13 @@ def _check_divisibility(config: TrainEncoderConfig) -> None:
     # inside SealedEncoderConfig.__post_init__, but we surface it as exit
     # code 6 at the CLI handler level (the dataclass raises ValueError).
     if config.d_model % config.n_pool_queries != 0:
-        raise _PreFlightError(
+        raise PreFlightError(
             f"d_model ({config.d_model}) must be divisible by n_pool_queries "
             f"({config.n_pool_queries})",
             exit_code=6,
         )
     if config.d_model % config.n_heads != 0:
-        raise _PreFlightError(
+        raise PreFlightError(
             f"d_model ({config.d_model}) must be divisible by n_heads "
             f"({config.n_heads})",
             exit_code=6,
@@ -282,11 +282,11 @@ def _save_best(
     return saved
 
 
-def run(config: TrainEncoderConfig) -> Path:
+def train_encoder(config: TrainEncoderConfig) -> Path:
     """Execute the train-encoder pipeline.
 
     Returns the saved encoder's file, which ``latest.pt`` beside it copies.
-    Raises ``_PreFlightError`` on pre-flight failure (CLI handler maps to exit codes). Cards
+    Raises ``PreFlightError`` on pre-flight failure (CLI handler maps to exit codes). Cards
     referenced by ``cards-played.txt`` that lack a converted ``.txt`` are
     reported via a log warning and dropped — they do not block the run.
     """

@@ -14,15 +14,15 @@ from price_predictor.infrastructure.tokenizer_store import (
     load_tokenizer,
     load_vocabulary,
 )
-from sealed.application.encoder_batches import (
+from sealed.application.train_encoder._batches import (
     _LengthBucketBatchSampler,
     _pad_collate,
     _tokenize_corpus,
     _WinnabilityDataset,
 )
-from sealed.application.encoder_mlm import MlmMaskSpec, _resolve_special_token_ids
-from sealed.application.encoder_training_common import _log
-from sealed.application.encoder_training_loop import (
+from sealed.application.train_encoder._mlm import MlmMaskSpec, _resolve_special_token_ids
+from sealed.application.train_encoder._training_common import _log
+from sealed.application.train_encoder._training_loop import (
     _make_optimizer,
     _select_device,
     _Stepper,
@@ -33,7 +33,7 @@ from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
 from sealed.infrastructure.card_files import ConvertedCards
 
 if TYPE_CHECKING:
-    from sealed.application.train_encoder import TrainEncoderConfig
+    from sealed.application.train_encoder._run import TrainEncoderConfig
 
 
 @dataclass(frozen=True)

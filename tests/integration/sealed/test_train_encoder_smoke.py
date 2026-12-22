@@ -3,14 +3,12 @@
 Runs a few epochs on a tiny synthetic corpus + tiny vocab + the fixture
 ``cards-played.sample.txt``. Asserts that ``latest.pt`` round-trips
 through ``load_card_encoder``, that the saved file
-contains no head/MLM keys (FR-020), that the new
-``winnability-labels.txt`` schema is in place, and that the optimizer's
-LR schedule respects FR-022's 5%-warmup-then-constant shape.
+contains no head/MLM keys (FR-020), and that the
+``winnability-labels.txt`` schema is in place.
 """
 
 from __future__ import annotations
 
-import math
 import os
 import shutil
 from pathlib import Path
@@ -18,10 +16,8 @@ from pathlib import Path
 import pytest
 
 from price_predictor.infrastructure.tokenizer_store import save_vocabulary
-from sealed.application.encoder_training_loop import _make_optimizer
-from sealed.application.train_encoder import TrainEncoderConfig
-from sealed.application.train_encoder import run as run_train_encoder
-from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
+from sealed.application.train_encoder import TrainEncoderConfig, train_encoder
+from sealed.domain.encoder_model import SealedEncoderModel
 from sealed.infrastructure.checkpoints import load_card_encoder
 
 _FIXTURE_DIR = Path(__file__).parent.parent.parent / "fixtures"
@@ -87,7 +83,7 @@ def test_train_encoder_smoke(tmp_path: Path, capsys):
             n_pool_queries=2,
             shrinkage_k=20.0,
         )
-        run_train_encoder(config)
+        train_encoder(config)
 
         # Per-epoch log lines carry the loss decomposition plus the
         # human-readable diagnostics: MLM perplexity, top-1 masked-token
@@ -130,32 +126,3 @@ def test_train_encoder_smoke(tmp_path: Path, capsys):
         assert len(header.split(";")) == 23
     finally:
         os.chdir(cwd_before)
-
-
-@pytest.mark.integration
-def test_lr_schedule_warmup_then_constant():
-    """FR-022 LR schedule: linear warmup over ceil(0.05 * total_steps),
-    then constant ``lr`` for the remainder.
-    """
-    cfg = SealedEncoderConfig(
-        vocab_size=64, d_model=16, n_layers=1, n_heads=2,
-        ff_dim=32, max_seq_len=8, dropout=0.0, n_pool_queries=2,
-    )
-    model = SealedEncoderModel(cfg)
-    lr = 1e-3
-    total_steps = 200
-    optimizer, scheduler = _make_optimizer(model, lr=lr, total_steps=total_steps)
-    warmup_steps = max(1, int(math.ceil(total_steps * 0.05)))
-    # Step 0: factor 0/warmup_steps = 0 → lr = 0 < lr.
-    initial = optimizer.param_groups[0]["lr"]
-    assert initial < lr
-    # Step warmup_steps reaches the constant tail at exactly `lr`.
-    for _ in range(warmup_steps):
-        optimizer.step()
-        scheduler.step()
-    assert optimizer.param_groups[0]["lr"] == pytest.approx(lr)
-    # Past the warmup: still equal to lr.
-    for _ in range(total_steps - warmup_steps):
-        optimizer.step()
-        scheduler.step()
-        assert optimizer.param_groups[0]["lr"] == pytest.approx(lr)

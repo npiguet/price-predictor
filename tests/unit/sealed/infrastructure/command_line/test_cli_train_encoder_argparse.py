@@ -112,10 +112,10 @@ class TestWhereTheWinnabilityLabelsGo:
     def test_the_pipeline_is_given_the_path_the_flags_name(self, monkeypatch, argv, expected):
         from pathlib import Path
 
-        import sealed.application.train_encoder as module
-
         seen = {}
-        monkeypatch.setattr(module, "run", lambda config: seen.setdefault("config", config))
+        monkeypatch.setattr(
+            "sealed.application.train_encoder.train_encoder",
+            lambda config: seen.setdefault("config", config))
         args = _parse(["train-encoder", *argv])
         assert args.func(args) == 0
         assert seen["config"].winnability_labels_path == Path(expected)
