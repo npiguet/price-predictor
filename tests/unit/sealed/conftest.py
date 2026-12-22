@@ -93,7 +93,7 @@ def phase_b_setup(tmp_path: Path):
     Returns the four paths plus the encoder config: enough for real Phase B
     forward passes in tests.
     """
-    from sealed.domain.deck_scorer import ScorerConfig
+    from tests.unit.sealed.checkpoint_files import TINY_SCORER
 
     encoder_d_model = 16
     encoder_dir = tmp_path / "encoder"
@@ -106,7 +106,8 @@ def phase_b_setup(tmp_path: Path):
     outcomes = tmp_path / "outcomes.txt"
     _write_phase_b_outcomes(outcomes, card_names)
 
-    scorer_cfg = ScorerConfig(d_model=card_dim)
+    scorer_cfg = TINY_SCORER
+    assert scorer_cfg.d_model == card_dim
     phase_a_path = tmp_path / "phase_a.pt"
     _save_phase_a_scorer(phase_a_path, scorer_cfg, {
         "lr": 1e-5, "card_encoder_lr": 0.0, "patience": 5,

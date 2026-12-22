@@ -4,6 +4,7 @@ run writes them, at a path of the test's choosing."""
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -12,9 +13,32 @@ import torch.nn as nn
 
 from sealed.application.train_picker import TrainPickerConfig
 from sealed.application.train_scorer import TrainScorerConfig
+from sealed.domain.card_embedding_layout import total_dim
 from sealed.domain.deck_picker import DeckPicker
-from sealed.domain.deck_scorer import DeckScorer
+from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.checkpoints import RunCheckpoints
+
+#: A scorer for a test the scorer's size is nothing to: the default one has 16
+#: million weights. No field holds its default, so a config that reads back
+#: equal to this one was read, not filled in.
+TINY_SCORER = ScorerConfig(
+    d_model=total_dim(16), n_layers=1, n_heads=2, n_seeds=2, d_ff=32, mlp_hidden=16, dropout=0.0,
+)
+
+
+def tiny_scorer() -> DeckScorer:
+    return DeckScorer(TINY_SCORER)
+
+
+def scorer_payload_without_accuracy() -> dict[str, Any]:
+    """A hand-written scorer payload lacking ``best_scorer_accuracy`` and
+    ``training_config``, and nothing else a reader requires."""
+    return {
+        "model_state_dict": tiny_scorer().state_dict(),
+        "optimizer_state_dict": {},
+        "epoch": 7,
+        "config": asdict(TINY_SCORER),
+    }
 
 
 def scorer_run_config(run_dir: Path, **flags: Any) -> TrainScorerConfig:

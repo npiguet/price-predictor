@@ -9,14 +9,18 @@ from types import SimpleNamespace
 import torch
 
 from sealed.application.scorer_checkpoints import EpochAccuracy, _persist_checkpoint
-from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
+from sealed.domain.deck_scorer import DeckScorer
 from sealed.infrastructure.checkpoints import RunCheckpoints, load_training_checkpoint
-from tests.unit.sealed.checkpoint_files import best_checkpoint, scorer_run_config
+from tests.unit.sealed.checkpoint_files import (
+    best_checkpoint,
+    scorer_run_config,
+    tiny_scorer,
+)
 
 
 def _context(run_dir: Path) -> SimpleNamespace:
     """The parts of a training context a checkpoint is saved from."""
-    model = DeckScorer(ScorerConfig())
+    model = tiny_scorer()
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
     return SimpleNamespace(
         checkpoints=RunCheckpoints(scorer_run_config(run_dir), model, optimizer),

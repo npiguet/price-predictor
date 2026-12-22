@@ -9,10 +9,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 import torch
 
-from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.command_line import build_parser
 from sealed.infrastructure.forge_workers import WorkerDecks
-from tests.unit.sealed.checkpoint_files import best_checkpoint, save_scorer_checkpoint
+from tests.unit.sealed.checkpoint_files import best_checkpoint, save_scorer_checkpoint, tiny_scorer
 from tests.unit.sealed.commands import handler
 
 
@@ -185,10 +184,10 @@ def _train_args(**overrides) -> Namespace:
 
 
 def _write_scorer_checkpoint(path: Path, training_config: dict, card_encoder=None) -> None:
-    """Write a default-config scorer checkpoint whose run had ``training_config``,
+    """Write a tiny scorer checkpoint whose run had ``training_config``,
     Phase B when it carries a ``card_encoder``."""
     save_scorer_checkpoint(
-        path, DeckScorer(ScorerConfig()), card_encoder, epoch=1,
+        path, tiny_scorer(), card_encoder, epoch=1,
         training_config=training_config,
     )
 

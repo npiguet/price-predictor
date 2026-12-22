@@ -10,17 +10,11 @@ import pytest
 import torch
 
 from draft.infrastructure import cli
-from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
+from tests.unit.sealed.checkpoint_files import scorer_payload_without_accuracy
 
 
 def _scorer_without_best_scorer_accuracy(path: Path) -> Path:
-    torch.save(
-        {"model_state_dict": DeckScorer(ScorerConfig()).state_dict(),
-         "optimizer_state_dict": {}, "epoch": 7,
-         "config": {"d_model": 544, "n_layers": 2, "n_heads": 4,
-                    "n_seeds": 4, "d_ff": 1088, "mlp_hidden": 256}},
-        path,
-    )
+    torch.save(scorer_payload_without_accuracy(), path)
     return path
 
 

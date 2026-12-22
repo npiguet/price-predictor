@@ -261,8 +261,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         from price_predictor.infrastructure.transformer_model import (
             CardPriceTransformerModel,
         )
-        from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-        from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
+        from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint, tiny_scorer
         from tests.unit.sealed.commands import handler
 
         encoder_cfg = TransformerConfig(
@@ -272,7 +271,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         encoder = CardPriceTransformerModel(encoder_cfg)
 
         ckpt = tmp_path / "phase_b.pt"
-        save_scorer_checkpoint(ckpt, DeckScorer(ScorerConfig()), encoder)
+        save_scorer_checkpoint(ckpt, tiny_scorer(), encoder)
         vocab_path = tmp_path / "vocab.txt"
         save_vocabulary({"[PAD]": 0, "[UNK]": 1, "type": 2, "creature": 3}, vocab_path)
 
@@ -310,9 +309,8 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         from argparse import Namespace
 
         from price_predictor.infrastructure.tokenizer_store import save_vocabulary
-        from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
         from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
-        from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
+        from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint, tiny_scorer
         from tests.unit.sealed.commands import handler
 
         encoder_cfg = SealedEncoderConfig(
@@ -321,7 +319,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
         )
         encoder = SealedEncoderModel(encoder_cfg)
         ckpt = tmp_path / "phase_b.pt"
-        save_scorer_checkpoint(ckpt, DeckScorer(ScorerConfig()), encoder)
+        save_scorer_checkpoint(ckpt, tiny_scorer(), encoder)
         vocab_path = tmp_path / "vocab.txt"
         save_vocabulary({"[PAD]": 0, "[UNK]": 1, "type": 2, "creature": 3}, vocab_path)
         letter = tmp_path / "cards" / "n"

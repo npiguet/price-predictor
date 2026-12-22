@@ -28,14 +28,18 @@ from tests.unit.sealed.application.train_scorer_support import (
     _config,
     _tiny_transformer_config,
 )
-from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
+from tests.unit.sealed.checkpoint_files import (
+    TINY_SCORER,
+    save_scorer_checkpoint,
+    tiny_scorer,
+)
 from tests.unit.sealed.commands import handler
 
 
 def _save_phase_a_checkpoint(path: Path, *, scorer_config: ScorerConfig | None = None,
                               training_config: dict | None = None) -> None:
     save_scorer_checkpoint(
-        path, DeckScorer(scorer_config or ScorerConfig()), epoch=1, best_scorer_accuracy=0.4,
+        path, DeckScorer(scorer_config or TINY_SCORER), epoch=1, best_scorer_accuracy=0.4,
         training_config=training_config,
     )
 
@@ -43,15 +47,13 @@ def _save_phase_a_checkpoint(path: Path, *, scorer_config: ScorerConfig | None =
 def _save_phase_b_checkpoint(
     path: Path, *, training_config: dict | None = None,
 ) -> tuple[TransformerConfig, CardPriceTransformerModel, ScorerConfig]:
-    scorer_cfg = ScorerConfig()
-    scorer = DeckScorer(scorer_cfg)
     encoder_cfg = _tiny_transformer_config()
     encoder = CardPriceTransformerModel(encoder_cfg)
     save_scorer_checkpoint(
-        path, scorer, encoder, epoch=2, best_scorer_accuracy=0.55,
+        path, tiny_scorer(), encoder, epoch=2, best_scorer_accuracy=0.55,
         training_config=training_config,
     )
-    return encoder_cfg, encoder, scorer_cfg
+    return encoder_cfg, encoder, TINY_SCORER
 
 
 class TestArchitectureInheritance:
@@ -62,7 +64,7 @@ class TestArchitectureInheritance:
     def test_scorer_checkpoint_inherits_architecture(self, tmp_path):
         ckpt_path = tmp_path / "phase_a.pt"
         custom_cfg = ScorerConfig(
-            n_layers=3, n_heads=2, n_seeds=2, d_ff=64, mlp_hidden=32, dropout=0.0,
+            d_model=64, n_layers=3, n_heads=2, n_seeds=2, d_ff=64, mlp_hidden=32, dropout=0.0,
         )
         _save_phase_a_checkpoint(ckpt_path, scorer_config=custom_cfg)
 
@@ -92,7 +94,7 @@ class TestAdamWTwoGroupDispatch:
             checkpoint_dir=tmp_path / "ckpt",
             card_encoder_lr=0.0,
         )
-        scorer = DeckScorer(ScorerConfig())
+        scorer = tiny_scorer()
         optimizer = _build_optimizer(scorer, config)
         assert isinstance(optimizer, torch.optim.AdamW)
         assert len(optimizer.param_groups) == 1
@@ -106,7 +108,7 @@ class TestAdamWTwoGroupDispatch:
             card_encoder_lr=1e-7,
             lr=1e-5,
         )
-        scorer = DeckScorer(ScorerConfig())
+        scorer = tiny_scorer()
         encoder = CardPriceTransformerModel(_tiny_transformer_config())
         optimizer = _build_optimizer(scorer, config, encoder=encoder)
         assert isinstance(optimizer, torch.optim.AdamW)

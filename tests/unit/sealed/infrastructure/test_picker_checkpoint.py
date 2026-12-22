@@ -12,7 +12,6 @@ import torch
 
 from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
-from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.checkpoints import (
     RunCheckpoints,
     load_picker,
@@ -23,6 +22,7 @@ from tests.unit.sealed.checkpoint_files import (
     picker_run_config,
     save_picker_checkpoint,
     save_scorer_checkpoint,
+    tiny_scorer,
 )
 
 EMB_DIM = 34
@@ -110,7 +110,7 @@ class TestCheckpointRoundTrip:
 
     def test_a_scorer_checkpoint_is_refused_as_a_picker_checkpoint(self, tmp_path):
         path = tmp_path / "scorer.pt"
-        save_scorer_checkpoint(path, DeckScorer(ScorerConfig()))
+        save_scorer_checkpoint(path, tiny_scorer())
 
         with pytest.raises(MissingCheckpointEntry, match="is not a deck picker checkpoint"):
             load_training_checkpoint(path, DeckPicker)

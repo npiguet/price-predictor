@@ -9,28 +9,23 @@ from pathlib import Path
 import pytest
 import torch
 
-from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.command_line import main
 from tests.unit.sealed.checkpoint_files import (
     edit_checkpoint,
     save_picker_checkpoint,
     save_scorer_checkpoint,
+    scorer_payload_without_accuracy,
+    tiny_scorer,
 )
 
 
 def _scorer_without_best_scorer_accuracy(path: Path) -> Path:
-    torch.save(
-        {"model_state_dict": DeckScorer(ScorerConfig()).state_dict(),
-         "optimizer_state_dict": {}, "epoch": 7,
-         "config": {"d_model": 544, "n_layers": 2, "n_heads": 4,
-                    "n_seeds": 4, "d_ff": 1088, "mlp_hidden": 256}},
-        path,
-    )
+    torch.save(scorer_payload_without_accuracy(), path)
     return path
 
 
 def _scorer_without_training_config(path: Path) -> Path:
-    save_scorer_checkpoint(path, DeckScorer(ScorerConfig()), epoch=7)
+    save_scorer_checkpoint(path, tiny_scorer(), epoch=7)
     return edit_checkpoint(path, lambda payload: payload.pop("training_config"))
 
 

@@ -11,6 +11,7 @@ from price_predictor.infrastructure.transformer_model import CardPriceTransforme
 from sealed.application.train_scorer import TrainScorerConfig
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from tests.unit.sealed.application.train_scorer_support import _tiny_transformer_config
+from tests.unit.sealed.checkpoint_files import tiny_scorer
 
 
 class TestPhaseBTraining:
@@ -254,7 +255,7 @@ class TestPerGroupClipping:
     def test_each_group_clipped_at_configured_max_norm(self):
         from price_predictor.infrastructure.torch_training import clip_per_group
 
-        scorer = DeckScorer(ScorerConfig())
+        scorer = tiny_scorer()
         encoder = CardPriceTransformerModel(_tiny_transformer_config())
         optimizer = torch.optim.AdamW([
             {"params": list(scorer.parameters()), "lr": 1e-5, "name": "scorer"},
