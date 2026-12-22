@@ -31,6 +31,8 @@ This project is a multi-module project where each module has its own context. It
 │   ├── 2026-03-21-card-price-predictor.md
 │   └── 2026-03-21-card-price-predictor.md
 ├── src/
+│   ├── cards/
+│   │   └── GLOSSARY.md                                   ← module specific glossary
 │   ├── price_predictor/
 │   │   └── GLOSSARY.md                                   ← module specific glossary
 │   ├── sealed/

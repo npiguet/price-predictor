@@ -1,8 +1,8 @@
 # `price_predictor` — the price prediction system
 
-Entry point: `python -m price_predictor <subcommand>` (see `src/price_predictor/__main__.py` and `infrastructure/command_line/`). The terms this file uses are defined in `GLOSSARY.md` beside it, or, for those shared with other packages, in the root `GLOSSARY.md`.
+Entry point: `python -m price_predictor <subcommand>` (the package `infrastructure/command_line/`, whose interface is `main`, `build_parser` and `RUN_MANIFESTS`). The terms this file uses are defined in `GLOSSARY.md` beside it, or, for those shared with other packages, in the root `GLOSSARY.md`.
 
-The three card commands (`convert`, `check-convert`, `vocabulary`) are here; the code they run is in `cards` and `forge_runner`. It imports `run_files`, `cards` and `forge_runner`; `sealed`, `draft` and `effects` import from it.
+The three card commands (`convert`, `check-convert`, `vocabulary`) are here; the code they run is in `cards` and `forge_runner`. It imports `run_files`, `cards` and `forge_runner`; only `sealed` imports from it, for the price encoder and the MTGJSON prices.
 
 ```
 domain/          card_name_resolver, price_model
@@ -18,6 +18,8 @@ infrastructure/  mtgjson_loader          prices and printing data from the MTGJS
                  command_line/           the commands and their run manifests
 ```
 
+`tests/unit/price_predictor/test_boundaries.py` holds each entry's interface.
+
 A saved sklearn model pickles its `FeatureEngineering` by class path, so `price_predictor.application.feature_engineering.FeatureEngineering` keeps its module and name: moving it makes every saved `.joblib` unloadable.
 
 Subcommands:
@@ -26,7 +28,7 @@ Subcommands:
 - **`vocabulary`** — builds the vocabulary from the converted-card corpus into `vocab.txt` in `--output-dir`. **Required before training or running the price transformer**, and read by every package that tokenizes converted cards. Also seeds set-code fragments from `AllPrintings.json` when available.
 - **`train sklearn`** — trains the sklearn model (a `GradientBoostingRegressor`) on the log of the card price over eight feature groups: mana cost, card types, supertypes, keywords, power and toughness, layout, printing data, and TF-IDF word frequencies of the converted ability text. Saves `{timestamp}.joblib` + `latest.joblib`.
 - **`train transformer`** — trains the price transformer (tunable `--d-model/--n-layers/--n-heads/--ff-dim`) on tokenized converted cards, with printing data beside the tokens. It targets the shifted-log price (`--log-offset`), oversamples by sampling bucket (`--sampler-exponent`), and keeps the epoch with the lowest loss on the validation set.
-- **`predict {sklearn,transformer}`** — reads a converted card (from `--file` or inline `--card`) and prints JSON with `predicted_price_eur` + `model_version`. Looks up the card's printing data by canonical name. For a hypothetical card, the price transformer uses default printing data, while the sklearn model gets no printing data at all, so its printing-data columns are zero.
+- **`predict {sklearn,transformer}`** — reads a converted card (from `--file` or inline `--card`) and prints JSON with `predicted_price_eur` + `model_version`, the training run's timestamp as the model file records it. Looks up the card's printing data by canonical name. For a hypothetical card, the price transformer uses default printing data, while the sklearn model gets no printing data at all, so its printing-data columns are zero.
 - **`evaluate {sklearn,transformer}`** — scores a model on the validation set: mean absolute error, median percentage error, median log error and top-20 overlap. The transformer adds a breakdown by reporting bucket, with the signed log error.
 - **`serve`** — FastAPI + uvicorn REST service exposing `POST /api/v1/predict`. Loads the sklearn model (required), the price transformer (optional, graceful degradation), the tokenizer and the MTGJSON printing data. Accepts a converted card as `text/plain` and returns a prediction from every model it loaded.
 

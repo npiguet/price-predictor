@@ -591,7 +591,7 @@ python -m sealed build-vocab
 ```
 
 Thin sealed-side wrapper that delegates the corpus scan and tokenizer
-fitting to the shared `price_predictor.application.build_vocabulary`
+fitting to the shared `cards.application.build_vocabulary`
 utility, with sealed-specific output defaults. `[MASK]` is reserved as
 a special token during vocabulary construction and never collides with
 a corpus-derived token. The vocabulary algorithm is task-agnostic

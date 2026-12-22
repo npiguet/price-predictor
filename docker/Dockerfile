@@ -104,7 +104,7 @@
 # args after the image name — they replace CMD, not ENTRYPOINT:
 #       docker run --rm -v ... price-predictor --workers 4 --best-of 5 --outcomes-dir /app/output/sealed/gen1/records/2026-01-01-example
 #
-# Run a different sealed/price_predictor subcommand by overriding the
+# Run a different subcommand of any package by overriding the
 # entrypoint (same syntax on all shells, modulo the line-continuation
 # character — `\`, ` `` `, or `^` as shown above):
 #       docker run --rm -v ... --entrypoint python price-predictor \

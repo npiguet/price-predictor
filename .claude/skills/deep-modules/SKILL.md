@@ -103,7 +103,7 @@ that must find, say, "where is a Forge JVM started?". The layout fails, and is r
 anyone sees it, when:
 - one listing mixes subjects (`append_only.py` beside `prediction_service.py`), so that only the
   documentation says which entry belongs to what;
-- the parent's name is wrong for the content (the card format under `price_predictor/`): shared
+- the parent's name is wrong for the content (a card format under a price predictor): shared
   code piles up in the base package because everyone may import it. Propose the right home, a new
   top-level package included, in the first plan, with its cost beside the alternatives';
 - an entry is named after a mechanism, or needs its docstring to be understood.
@@ -270,7 +270,7 @@ Plant one violation per rule and watch the test fail before trusting it.
   `-D` order included), `--help` of every command, and every refusal. Include one case per pair
   of checks that can fail together: folding checks into one function changes which error wins.
 - State the check order in the plan for any constructor-like function that validates; a check that
-  queries a JVM is stubbed at its owning module (`price_predictor.infrastructure.jvm_processes`),
+  queries a JVM is stubbed at its owning module (`forge_runner.jvm`),
   and every test that builds the object needs the stub.
 - One package per commit: `git mv` first so history follows, then the interface changes and
   caller rewrites, then its tests. Renames stay staged after `git mv`: check

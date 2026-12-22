@@ -31,7 +31,7 @@ leaves training that reacts to a weak field to gen-4.
 **Every collection now refuses gen-3's converted cards, because the connector's key code changed
 after they were converted.** The key code is a hash over the compiled connector classes that decide
 the keys a record names a card's lines by: `connector_digest` in
-`src/price_predictor/infrastructure/converted_provenance.py` computes it over the classes its
+`src/forge_runner/conversion_record/_trees.py` computes it over the classes its
 `_KEY_CODE` pattern matches. A conversion records the key code of the connector that made it. A
 collection compares that with the key code of the connector it runs, and refuses the conversion when
 the two differ.
