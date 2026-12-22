@@ -25,7 +25,7 @@ and extend `Where` (or add a row); a pattern seen often is worth checking first 
 | 6 | One format, one writer, one reader | Another package writes the same file format by hand | 1 | corpus_files: effects coverage decks |
 | 7 | One-call resolver for a repeated call sequence | Several callers repeat the same 4–5 calls in the same order | 1 | resume |
 | 8 | Writer beside its reader | The code writing a record lives in another layer than the code reading it | 1 | resume: training_config |
-| 9 | Run-files object owns names and save order | Callers name checkpoint files and decide what is saved first | 2 | checkpoints: scorer, picker |
+| 9 | Run-files object owns names and save order | Callers name checkpoint files and decide what is saved first | 2 | checkpoints: scorer, picker (the scorer's names still on `TrainScorerConfig`) |
 | 10 | Shared helper with the variance left outside | The same algorithm is copied across packages with small differences | 2 | card_files: embedding table; draft: missing-cards sample |
 | 11 | Flag group: register + validate into a value object | Callers add flags one by one and run several `*_error(args)` checks | 1 | collection_flags |
 | 12 | Composition root package | Tests import `run_*` and `_parse_*` from CLI modules | 1 | command_line |
@@ -34,8 +34,10 @@ and extend `Where` (or add a row); a pattern seen often is worth checking first 
 | 15 | Drop pass-through re-exports | A package re-exports another package's name | 2 | `BASIC_LAND_NAMES`; `count_complete_lines_and_truncate_partial` |
 | 16 | Give the method instead of the attribute | A caller reads `obj._private` | 1 | card_files: `_cards_path` |
 | 17 | One general-purpose entry instead of twins | One exported name per kind (scorer, picker) for the same shape | 1 | checkpoints |
-| 18 | Don't export what callers only annotate | An exported type used only in type hints or filled as an argument bag | 2 | checkpoints: `*Checkpoint`, `*Snapshot`; resume: `Resumed` |
-| 19 | Fix at construction what is fixed for the lifetime | Every call passes the same model, optimizer, directory | 1 | checkpoints: snapshots per save |
+| 18 | Un-export what callers neither build nor read | An exported type callers only name in a hint, or fill once as an argument bag | 2 | checkpoints: `*Snapshot`; forge_workers: `WorkerRecords`, `WorkerStopProtocol` |
+| 19 | Fix at construction what is fixed for the lifetime | Every call passes the same model, optimizer, directory | 2 | checkpoints: snapshots per save; resume: `load` per call |
+| 20 | Stateless class with one method → a function or a method of its argument | Callers build an object only to call one method on it | 2 | forge_workers: `MatchWorkerConnector`; checkpoints: `SealedEncoderStore` |
+| 21 | Derive a list written twice | Two lists in each caller that must agree (one a subset of the other) | 1 | resume: resumable paths and manifest inputs |
 
 Anti-patterns, rejected in review: at the end.
 
@@ -111,7 +113,9 @@ Anti-patterns, rejected in review: at the end.
   naming the flag or entry. The refusal order is inside.
 - **Example:** `sealed.infrastructure.resume`, `aa8619be6`.
 - **Watch out:** callers that import their config class lazily cannot pass it to a module-level
-  constructor: put it in the call. Characterise every refusal and their precedence.
+  constructor: put it in the call, or (pattern 19) fix a heavy-to-import dependency at
+  construction as a lazy callable (`load=_load_checkpoint`, a three-line function importing
+  inside). Characterise every refusal and their precedence.
 
 ## 8. Writer beside its reader
 
@@ -126,8 +130,10 @@ Anti-patterns, rejected in review: at the end.
 - **Symptom:** callers name `latest`/`best` files and decide what is written first. Ordering
   spread across callers is where bugs hide: the scorer wrote `latest` with the previous best
   before updating it.
-- **Fix:** `ScorerRunFiles(directory, ...).save(snapshot, *, new_best)` owns the names and the
-  order.
+- **Fix:** one run object owns the names and the order. The names must be built inside, from
+  what the run actually holds (the model's own config): file names computed by the caller's
+  config leak the naming and go stale when the config differs from the model (a run started
+  from another checkpoint).
 - **Example:** bug `e345cbcd3`, then `ee194c1bf`.
 
 ## 10. Shared helper with the variance left outside
@@ -192,31 +198,49 @@ Anti-patterns, rejected in review: at the end.
 - **Symptom:** parallel names per kind with the same shape: `load_scorer_checkpoint` /
   `load_picker_checkpoint`, `ScorerRunFiles` / `PickerRunFiles`, `ScorerSnapshot` /
   `PickerSnapshot`.
-- **Fix:** one entry point that handles every kind, the kind told inside (from the payload, the
-  object passed, or one parameter): `resume_training(path)`, one `TrainingRun`. Keep separate
-  names only where callers need a different static type and nothing else would do (an inference
-  `load_scorer` returning `DeckScorer` is used by many callers).
+- **Fix:** one entry point for every kind, the kind given by the model class the caller passes:
+  `load_training_checkpoint(path, model_cls: type[M]) -> TrainingCheckpoint[M]` (a `Generic`),
+  so the static type is kept and a file of the wrong kind is refused with a message. A private
+  table per kind holds what differs (config class, metric key, file names). Keep separate names
+  where many callers want the plainest call (`load_scorer(path, device)`, 13 call sites).
 - **Watch out:** "somewhat general-purpose" (Ousterhout): fold kinds that share a shape, not
   everything into one dispatcher.
 
-## 18. Don't export what callers only annotate
+## 18. Un-export what callers neither build nor read
 
-- **Symptom:** an exported class that outside code never constructs, catches or checks with
-  `isinstance`: it appears only in a type hint (`-> ScorerCheckpoint`) or as a bundle of arguments
-  filled once (`ScorerSnapshot(...)`).
-- **Fix:** a returned object's type stays private (callers use its attributes); an argument bag is
-  replaced by pattern 19 or by keyword arguments. Export a type only when callers construct it,
-  catch it (an exception) or test for it.
-- **Watch out:** `interface_report.py --by-caller` shows where each name is used: read those lines.
+- **Symptom:** an exported class whose members no caller reads: an argument bag filled once
+  inline (`ScorerSnapshot(...)`, `WorkerRecords(...)` inside `WorkerLaunch(...)`), or an object
+  that only passes through.
+- **Fix:** an argument bag goes (pattern 19, keyword arguments, or flat fields on the object that
+  travels); a pass-through object's type stays private.
+- **Watch out:** a returned object whose members callers read is interface whether or not its
+  class is exported. Hiding its name changes the count, not what callers know: shrink its
+  members instead, and keep the name exported when callers store it in typed fields
+  (`TrainingBatch`, `EmbeddingTable`). `interface_report.py --members` lists the members;
+  `--by-caller` shows where each name is used.
 
 ## 19. Fix at construction what is fixed for the lifetime
 
 - **Symptom:** every call passes the same objects: `save(snapshot)` where the snapshot carries the
   same model, optimizer and directory each epoch.
-- **Fix:** take them once in the constructor (`TrainingRun(directory, model, optimizer,
-  training_config)`), and let each call pass only what changes (`.save(epoch, best, *,
-  new_best)`). The argument-bag type disappears, and the call stays under CodeScene's argument
-  limit.
+- **Fix:** take them once in the constructor (`RunCheckpoints(config, model, optimizer,
+  card_encoder=None)`), and let each call pass only what changes (`.save(epoch, best, *,
+  new_best)`). The argument-bag type disappears. Count the constructor against CodeScene's
+  four-argument limit: take the config object that already holds the directory rather than the
+  directory plus its siblings.
+- **Watch out:** check the new class name is not taken elsewhere in the package's layer.
+
+## 20. Stateless class with one method → a function or a method of its argument
+
+- **Symptom:** `MatchWorkerConnector().start(launch)`, `SealedEncoderStore().save_encoder(...)`:
+  callers build an object with no state only to call one method.
+- **Fix:** a module-level function, or a method on the object it takes (`launch.start()`).
+
+## 21. Derive a list written twice
+
+- **Symptom:** each caller writes two lists that must agree, one a subset of the other (the
+  resumable path flags, and the same flags minus one as the manifest's inputs).
+- **Fix:** the owner derives the second from the first (`ResumableFlags.input_paths(args)`).
 
 ## Anti-patterns (rejected)
 

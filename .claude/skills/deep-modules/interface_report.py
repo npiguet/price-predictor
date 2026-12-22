@@ -5,6 +5,10 @@ Usage (from the repo root; any interpreter, stdlib only):
     python .claude/skills/deep-modules/interface_report.py src/sealed/infrastructure
     python .claude/skills/deep-modules/interface_report.py src/sealed/infrastructure --by-caller
     python .claude/skills/deep-modules/interface_report.py src/sealed/infrastructure --no-tests
+    python .claude/skills/deep-modules/interface_report.py src/sealed/infrastructure/resume.py
+    python .claude/skills/deep-modules/interface_report.py <package> --members
+
+The target is a package folder or a single module file.
 
 The package's dotted name comes from its path under ``src/`` (or ``scripts/``).
 Every ``.py`` file under ``src/``, ``scripts/`` and ``tests/`` outside the
@@ -21,6 +25,10 @@ number of outside files that reach in, how many references hit a private name
 or module (``_x``), and the non-blank lines hidden behind it. Run it before a
 restructuring and after: the package got deeper when width and reaching files
 went down while the hidden lines stayed.
+
+``--members`` prints the exported surface instead: each name in ``__all__``
+and, for an exported class, its public methods, attributes and constructor
+parameters (``exported_surface.py``). That surface is the interface too.
 """
 
 from __future__ import annotations
@@ -34,18 +42,28 @@ from collections.abc import Iterator
 from pathlib import Path
 
 ROOTS = ("src", "scripts", "tests")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from exported_surface import Surface  # noqa: E402
 
 
 def dotted_name(package: Path) -> str:
-    parts = package.parts
+    parts = package.with_suffix("").parts if package.suffix == ".py" else package.parts
     anchors = [index for index, part in enumerate(parts) if part in ("src", "scripts")]
     if not anchors:
         sys.exit(f"{package} is not under src/ or scripts/")
     return ".".join(parts[anchors[-1] + 1:])
 
 
+def source_root(package: Path) -> Path:
+    while package.name not in ("src", "scripts"):
+        package = package.parent
+    return package
+
+
 def lines_of_code(package: Path) -> int:
-    texts = (path.read_text(encoding="utf-8") for path in package.rglob("*.py"))
+    files = [package] if package.is_file() else package.rglob("*.py")
+    texts = (path.read_text(encoding="utf-8") for path in files)
     return sum(1 for text in texts for line in text.splitlines() if line.strip())
 
 
@@ -97,7 +115,8 @@ class ReferenceFinder:
 def outside_files(package: Path, roots: tuple[str, ...]) -> Iterator[Path]:
     for root in roots:
         for path in Path(root).rglob("*.py"):
-            if package not in path.resolve().parents:
+            resolved = path.resolve()
+            if resolved != package and package not in resolved.parents:
                 yield path
 
 
@@ -144,10 +163,15 @@ def main() -> None:
     parser.add_argument("package", type=Path, help="package folder, e.g. src/sealed/infrastructure")
     parser.add_argument("--by-caller", action="store_true", help="list the outside files per name")
     parser.add_argument("--no-tests", action="store_true", help="count production callers only")
+    parser.add_argument("--members", action="store_true",
+                        help="print the exported names and the public members of exported classes")
     args = parser.parse_args()
 
     package = args.package.resolve()
     prefix = dotted_name(package)
+    if args.members:
+        Surface(source_root(package), prefix).report()
+        return
     finder = ReferenceFinder(prefix)
     use = InterfaceUse()
     for path in outside_files(package, ROOTS[:2] if args.no_tests else ROOTS):

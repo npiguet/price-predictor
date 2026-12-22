@@ -28,6 +28,7 @@ commit, following the **codescene-refactoring** skill. A move or redesign that l
 ```bash
 python .claude/skills/deep-modules/interface_report.py src/sealed/infrastructure --no-tests
 python .claude/skills/deep-modules/interface_report.py src/sealed/infrastructure --by-caller
+python .claude/skills/deep-modules/interface_report.py src/sealed/infrastructure/checkpoints --members
 ```
 
 It parses (never imports) `src/`, `scripts/` and `tests/` and prints the interface width (distinct
@@ -120,9 +121,11 @@ list holds the redesigns that hide nothing.
 is not done. A redesign that pulls knowledge inside but adds names (count the exported names plus
 the public methods and attributes of exported classes) has found the right knowledge and the wrong
 shape: look for the general-purpose form that folds the new names back in before committing it.
-The usual causes are in [patterns.md](patterns.md) 17–19: one name per model kind where the kinds
-share a shape, types exported only for annotations or to bundle arguments, and per-call arguments
-that are really fixed for the object's lifetime. The interface after a redesign is no wider than
+The usual causes are in [patterns.md](patterns.md) 17–21: one name per model kind where the kinds
+share a shape, argument-bag types, per-call arguments that are really fixed for the object's
+lifetime, stateless one-method classes, and lists each caller writes twice. Count the surface
+with `interface_report.py <package> --members`. Hiding a class name whose members callers still
+read does not count as narrowing: shrink the members. The interface after a redesign is no wider than
 before it; when it truly cannot be, say why in the plan and get the user's approval.
 
 After each pass, add to `patterns.md` every leak met that it does not list, or a new example of
@@ -231,7 +234,8 @@ Plant one violation per rule and watch the test fail before trusting it.
 | Interface = today's usage | `__all__` was produced by listing what callers import now |
 | Payload interface | Callers rebuild objects, sniff fields or repeat call sequences on what the package returns ([patterns.md](patterns.md)) |
 | Twin names | `load_scorer_checkpoint` / `load_picker_checkpoint`, `ScorerRunFiles` / `PickerRunFiles`: one name per kind for one shape |
-| Annotation-only export | An exported type that callers only name in a type hint, or fill as a bag of arguments |
+| Argument-bag export | An exported type that callers fill once inline and never read |
+| One-method class | Callers build a stateless object only to call one method on it |
 | Interface grew | The redesign hid knowledge but the exported surface got wider |
 
 ## Common mistakes
