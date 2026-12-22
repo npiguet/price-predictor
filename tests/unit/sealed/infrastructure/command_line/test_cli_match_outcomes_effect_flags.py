@@ -29,6 +29,9 @@ def run_match_outcomes(args) -> int:
     """Run the parsed ``match-outcomes`` command, without its run manifest."""
     return args.func(args)
 
+#: What the command starts, replaced wherever a test must not play a game.
+_SUPERVISOR = "sealed.application.match_outcomes.MatchOutcomeSupervisor"
+
 #: The converted tree a collection run names; its conversion check is the
 #: subject of ``test_cli_match_outcomes_conversion.py`` and stood in here.
 CARDS_FOLDER = ("--cards-folder", "output/effects/gen3/converted/cardsfolder/")
@@ -227,12 +230,10 @@ class TestRandomPlayerFlags:
 
     def test_the_refusal_happens_before_any_game(self, monkeypatch, capsys):
         """No supervisor is constructed, so no worker spawns."""
-        import sealed.application.match_outcomes as module
-
         def no_supervisor(*args, **kwargs):
             raise AssertionError("a refused run must not start a supervisor")
 
-        monkeypatch.setattr(module, "MatchOutcomeSupervisor", no_supervisor)
+        monkeypatch.setattr(_SUPERVISOR, no_supervisor)
         args = parse("match-outcomes", "--random-player-share", "0.125")
         assert run_match_outcomes(args) == 2
         assert "--random-player-probability" in capsys.readouterr().err
@@ -268,12 +269,10 @@ class TestDecisionSamplingRates:
         assert refusal(parse("match-outcomes")) is None
 
     def test_the_refusal_happens_before_any_game(self, monkeypatch, capsys):
-        import sealed.application.match_outcomes as module
-
         def no_supervisor(*args, **kwargs):
             raise AssertionError("a refused run must not start a supervisor")
 
-        monkeypatch.setattr(module, "MatchOutcomeSupervisor", no_supervisor)
+        monkeypatch.setattr(_SUPERVISOR, no_supervisor)
         args = parse("match-outcomes", "--zone-candidate-rate", "0.5")
         assert run_match_outcomes(args) == 2
         assert "--zone-candidate-rate" in capsys.readouterr().err
@@ -310,12 +309,10 @@ class TestDirectedForkFlags:
 
     @staticmethod
     def _refused(monkeypatch, capsys, *argv) -> str:
-        import sealed.application.match_outcomes as module
-
         def no_supervisor(*args, **kwargs):
             raise AssertionError("a refused run must not start a supervisor")
 
-        monkeypatch.setattr(module, "MatchOutcomeSupervisor", no_supervisor)
+        monkeypatch.setattr(_SUPERVISOR, no_supervisor)
         assert run_match_outcomes(parse("match-outcomes", *argv)) == 2
         return capsys.readouterr().err
 
@@ -379,11 +376,10 @@ class TestWorkersAndTheEnd:
     def test_a_run_that_recorded_nothing_exits_1(self, monkeypatch, collected_nothing, code):
         from unittest.mock import MagicMock
 
-        import sealed.application.match_outcomes as module
         from price_predictor.infrastructure import forge_classpath
 
         supervisor = MagicMock(collected_nothing=collected_nothing)
-        monkeypatch.setattr(module, "MatchOutcomeSupervisor", lambda **_: supervisor)
+        monkeypatch.setattr(_SUPERVISOR, lambda **_: supervisor)
         monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_: None)
         args = parse("match-outcomes", "--effect-records", "records", "--workers", "1")
 
@@ -434,9 +430,7 @@ class TestTheWorkerStopFlags:
 
     @pytest.mark.parametrize("flag", ["--stop-timeout", "--recycle-seconds"])
     def test_without_effect_records_they_are_refused(self, monkeypatch, capsys, flag):
-        import sealed.application.match_outcomes as module
-
-        monkeypatch.setattr(module, "MatchOutcomeSupervisor", lambda **_: pytest.fail("ran"))
+        monkeypatch.setattr(_SUPERVISOR, lambda **_: pytest.fail("ran"))
         assert run_match_outcomes(parse("match-outcomes", flag, "600")) == 2
         assert "need --effect-records" in capsys.readouterr().err
 
@@ -444,7 +438,6 @@ class TestTheWorkerStopFlags:
     def _settings(monkeypatch, *argv):
         from unittest.mock import MagicMock
 
-        import sealed.application.match_outcomes as module
         from price_predictor.infrastructure import forge_classpath
 
         made = {}
@@ -453,7 +446,7 @@ class TestTheWorkerStopFlags:
             made.update(kwargs)
             return MagicMock(collected_nothing=False)
 
-        monkeypatch.setattr(module, "MatchOutcomeSupervisor", supervisor)
+        monkeypatch.setattr(_SUPERVISOR, supervisor)
         monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_: None)
         assert run_match_outcomes(parse("match-outcomes", "--workers", "1", *argv)) == 0
         return made["options"].worker_stop
@@ -493,7 +486,6 @@ class TestWhereTheTwoSealedCorporaGo:
     def _made(monkeypatch, *argv):
         from unittest.mock import MagicMock
 
-        import sealed.application.match_outcomes as module
         from price_predictor.infrastructure import forge_classpath
 
         made = {}
@@ -502,7 +494,7 @@ class TestWhereTheTwoSealedCorporaGo:
             made.update(kwargs)
             return MagicMock(collected_nothing=False)
 
-        monkeypatch.setattr(module, "MatchOutcomeSupervisor", supervisor)
+        monkeypatch.setattr(_SUPERVISOR, supervisor)
         monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_: None)
         assert run_match_outcomes(parse("match-outcomes", "--workers", "1", *argv)) == 0
         return made
@@ -516,11 +508,10 @@ class TestTheEngineRefusal:
     def test_it_is_off_by_default_and_reaches_the_supervisor(self, monkeypatch):
         from unittest.mock import MagicMock
 
-        import sealed.application.match_outcomes as module
         from price_predictor.infrastructure import forge_classpath
 
         made = []
-        monkeypatch.setattr(module, "MatchOutcomeSupervisor", lambda **kwargs: (
+        monkeypatch.setattr(_SUPERVISOR, lambda **kwargs: (
             made.append(kwargs["options"].allow_degraded) or MagicMock(collected_nothing=False)))
         monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_: None)
         for extra in ((), ("--allow-degraded",)):
@@ -529,9 +520,7 @@ class TestTheEngineRefusal:
         assert made == [False, True]
 
     def test_without_effect_records_it_is_refused(self, monkeypatch, capsys):
-        import sealed.application.match_outcomes as module
-
-        monkeypatch.setattr(module, "MatchOutcomeSupervisor", lambda **_: pytest.fail("ran"))
+        monkeypatch.setattr(_SUPERVISOR, lambda **_: pytest.fail("ran"))
         assert run_match_outcomes(parse("match-outcomes", "--allow-degraded")) == 2
         assert "--allow-degraded needs --effect-records" in capsys.readouterr().err
 
@@ -540,14 +529,13 @@ class TestTheEngineRefusal:
     ):
         from unittest.mock import MagicMock
 
-        import sealed.application.match_outcomes as module
         from price_predictor.domain.worker_status import WorkerEngineRefused
         from price_predictor.infrastructure import forge_classpath
         from price_predictor.infrastructure.cli_run_manifest import REFUSAL_DEST
 
         supervisor = MagicMock()
         supervisor.run.side_effect = WorkerEngineRefused("the engine is not whole: mode degraded")
-        monkeypatch.setattr(module, "MatchOutcomeSupervisor", lambda **_: supervisor)
+        monkeypatch.setattr(_SUPERVISOR, lambda **_: supervisor)
         monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_: None)
         args = parse("match-outcomes", "--effect-records", "records")
 

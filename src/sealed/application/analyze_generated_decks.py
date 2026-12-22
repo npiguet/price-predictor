@@ -1,4 +1,4 @@
-"""Aggregate composition stats over generated 40-card decks.
+"""Composition statistics of generated decks: what they play, by color, curve and type.
 
 The engine behind ``sealed analyze-generated-decks`` (and, via reuse,
 ``draft analyze-generated-decks``): given a list of ``GeneratedDeck`` objects it
@@ -9,9 +9,7 @@ present.
 
 Decoupled from the data source: callers build the ``GeneratedDeck`` list (from
 ``LABEL;SET_CODE;…`` files, or from a ``drafts.jsonl`` corpus's per-seat decks)
-and pass it to :func:`analyze_decks`. Moved here from the former
-``scripts/analyze_generated_decks.py`` so both the sealed and draft CLIs share
-one implementation.
+and pass it to :func:`analyze_decks`.
 """
 
 from __future__ import annotations
@@ -26,6 +24,8 @@ from price_predictor.domain.value_objects import PrintingData
 from price_predictor.infrastructure.mtgjson_loader import build_printing_data_map
 from sealed.domain.deck import BASIC_LAND_NAMES, GeneratedDeck
 from sealed.infrastructure.card_files import ConvertedCards
+
+__all__ = ["analyze_decks"]
 
 ALLPRINTINGS_PATH = Path("resources/AllPrintings.json")
 ALLPRICES_PATH = Path("resources/AllPricesToday.json")

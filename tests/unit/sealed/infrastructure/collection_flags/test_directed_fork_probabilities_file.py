@@ -14,6 +14,9 @@ from sealed.domain.directed_fork_needs import DirectedForkNeeds, DirectedRuleNee
 from sealed.infrastructure.collection_flags import collection_caps, directed_fork_needs
 from sealed.infrastructure.command_line import build_parser
 
+#: What the command starts, replaced wherever a test must not play a game.
+_SUPERVISOR = "sealed.application.match_outcomes.MatchOutcomeSupervisor"
+
 RULES = ("704.5f", "118.12b")
 
 
@@ -89,11 +92,10 @@ def test_the_flag_is_on_match_outcomes_and_its_probabilities_become_properties()
 
 
 def test_a_bad_file_exits_2_before_any_supervisor(tmp_path, monkeypatch, capsys):
-    import sealed.application.match_outcomes as module
     def no_supervisor(*args, **kwargs):
         raise AssertionError("a refused run must not start a supervisor")
 
-    monkeypatch.setattr(module, "MatchOutcomeSupervisor", no_supervisor)
+    monkeypatch.setattr(_SUPERVISOR, no_supervisor)
     path = _write(tmp_path, _document({"999.9z": {"fires": 0}}))
     args = build_parser().parse_args(
         ["match-outcomes", "--outcomes-dir", "out", "--directed-fork-probabilities", str(path)])
@@ -116,7 +118,6 @@ def test_the_supervisor_starts_from_the_file_and_is_steered_by_it(tmp_path, monk
     from types import SimpleNamespace
     from unittest.mock import MagicMock
 
-    import sealed.application.match_outcomes as module
     from price_predictor.infrastructure import forge_classpath
 
     built = {}
@@ -126,7 +127,7 @@ def test_the_supervisor_starts_from_the_file_and_is_steered_by_it(tmp_path, monk
         built["supervisor"] = MagicMock(collected_nothing=False)
         return built["supervisor"]
 
-    monkeypatch.setattr(module, "MatchOutcomeSupervisor", supervisor)
+    monkeypatch.setattr(_SUPERVISOR, supervisor)
     monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_: None)
     # The directed-fork check's one JVM query: the worker registers both rules.
     monkeypatch.setattr(

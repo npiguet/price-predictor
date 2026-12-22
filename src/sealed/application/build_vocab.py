@@ -1,5 +1,5 @@
-"""``build-vocab``: thin sealed-side wrapper around the price-predictor
-``build_vocabulary`` utility.
+"""Writing the sealed vocabulary, the words the card encoder's tokenizer knows
+(``build-vocab``), with the price-predictor ``build_vocabulary`` utility.
 
 Per FR-008, the sealed vocabulary file lives at
 its ``--vocab-path`` and is independent from
@@ -19,6 +19,8 @@ from price_predictor.application.build_vocabulary import (
     truncate_to_target_size,
 )
 from price_predictor.infrastructure.tokenizer_store import save_vocabulary
+
+__all__ = ["BuildVocabConfig", "EmptyCardsFolderError", "run"]
 
 
 @dataclass

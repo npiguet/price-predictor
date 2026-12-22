@@ -17,7 +17,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import sealed.application.match_outcomes as supervisor_module
 from price_predictor.infrastructure import forge_classpath, run_manifest
 from sealed.infrastructure.command_line import main
 from tests.unit.conversion_fixtures import (
@@ -32,6 +31,8 @@ from tests.unit.conversion_fixtures import (
 )
 from tests.unit.sealed.commands import run_command
 
+#: What the command starts, replaced wherever a test must not play a game.
+_SUPERVISOR = "sealed.application.match_outcomes.MatchOutcomeSupervisor"
 
 @pytest.fixture
 def started(monkeypatch, tmp_path) -> list:
@@ -43,7 +44,7 @@ def started(monkeypatch, tmp_path) -> list:
         built.append(kwargs)
         return MagicMock(collected_nothing=False)
 
-    monkeypatch.setattr(supervisor_module, "MatchOutcomeSupervisor", supervisor)
+    monkeypatch.setattr(_SUPERVISOR, supervisor)
     monkeypatch.setattr(forge_classpath, "check_worker_prerequisites", lambda **_kw: None)
     jar = write_jar(tmp_path / "forge-connector.jar", FORGE_COMMIT)
     monkeypatch.setattr(forge_classpath, "resolve_connector_jar", lambda: jar)

@@ -1,4 +1,9 @@
-"""MatchOutcomeSupervisor: spawns and monitors Java worker subprocesses."""
+"""Playing sealed matches on a pool of Forge workers, which append the
+match-outcomes and cards-played corpora (``match-outcomes``).
+
+Hides the worker pool, the shards and logs of each worker, how a stalled or
+crashed worker is stopped and restarted, and the status lines.
+"""
 
 from __future__ import annotations
 
@@ -28,6 +33,8 @@ from sealed.infrastructure.forge_workers import (
     WorkerLaunch,
     dropped_events_report,
 )
+
+__all__ = ["MatchOutcomeSupervisor", "MatchRunOptions"]
 
 #: Under the run directory: every worker log.
 LOGS_DIR = "logs"
@@ -398,6 +405,3 @@ class MatchOutcomeSupervisor:
 
     def _kill_oldest_worker(self) -> None:
         self._pool._kill_oldest_worker()
-
-    def _count_output_lines(self) -> int:
-        return self._pool.output_line_count()

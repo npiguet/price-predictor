@@ -21,7 +21,10 @@ _PREFIX = "sealed.application"
 
 #: Each entry's interface. Widening one is a decision: it is made here.
 _INTERFACES: dict[str, set[str]] = {
+    "analyze_generated_decks": {"analyze_decks"},
+    "build_vocab": {"BuildVocabConfig", "EmptyCardsFolderError", "run"},
     "encode_cards": {"encode_cards"},
+    "match_outcomes": {"MatchOutcomeSupervisor", "MatchRunOptions"},
 }
 
 #: The entries that load no torch: a script that only reads labels imports one alone.
