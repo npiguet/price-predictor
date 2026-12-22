@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from httpx import Response
 
 from price_predictor.application.sklearn_model import SklearnPriceModel
+from price_predictor.domain.price_model import PriceEstimate
 
 _BOLT_TEXT = (
     "name: lightning bolt\nmana cost: {R}\ntypes: instant\n"
@@ -165,35 +166,11 @@ class TestDualModelResponse:
 
     def test_both_models_present(self):
         """When both models loaded, response has sklearn and transformer objects."""
-        import torch
-
-        from cards.domain.tokenizer import MtgTokenizer
         from price_predictor.infrastructure.prediction_service import create_app
 
-        # Mock transformer that returns a tensor
-        mock_transformer = MagicMock()
-        mock_transformer.return_value = torch.tensor([0.85])  # shifted-log value
-        mock_transformer.eval = MagicMock()
-        mock_transformer.to = MagicMock(return_value=mock_transformer)
-        # Mock parameters() to return a tensor so next(...).device works
-        param = torch.zeros(1)
-        mock_transformer.parameters = MagicMock(return_value=iter([param]))
-        mock_config = MagicMock()
-        mock_config.max_seq_len = 64
-        mock_config.log_offset = 2.0
-
-        transformer_artifact = {
-            "model": mock_transformer, "config": mock_config,
-            "model_version": "transformer-v1",
-        }
-
-        tok = MtgTokenizer({"[PAD]": 0, "[UNK]": 1, "name": 2, "lightning": 3, "bolt": 4,
-                             "{R}": 5, "types": 6, "instant": 7, "cardname": 8, "deals": 9,
-                             "3": 10, "damage": 11, "to": 12, "any": 13, "target": 14,
-                             "mana": 15, "cost": 16})
-
-        app = create_app(_sklearn_model(), transformer_artifact=transformer_artifact,
-                          tokenizer=tok)
+        transformer = MagicMock()
+        transformer.estimate.return_value = PriceEstimate(0.34, "20260302-090000")
+        app = create_app(_sklearn_model(), transformer=transformer)
 
         response = _post_card(TestClient(app), _BOLT_TEXT)
         assert response.status_code == 200
@@ -203,13 +180,13 @@ class TestDualModelResponse:
         assert isinstance(data["sklearn"]["predicted_price_eur"], float)
         assert isinstance(data["transformer"]["predicted_price_eur"], float)
         assert data["sklearn"]["model_version"] == "20260301-143000"
-        assert data["transformer"]["model_version"] == "transformer-v1"
+        assert data["transformer"]["model_version"] == "20260302-090000"
 
     def test_transformer_null_when_unavailable(self):
         """When no transformer loaded, transformer is null."""
         from price_predictor.infrastructure.prediction_service import create_app
 
-        app = create_app(_sklearn_model(), transformer_artifact=None)
+        app = create_app(_sklearn_model())
 
         response = _post_card(TestClient(app), _BOLT_TEXT)
         assert response.status_code == 200
@@ -217,6 +194,18 @@ class TestDualModelResponse:
         assert "sklearn" in data
         assert data["transformer"] is None
         assert isinstance(data["sklearn"]["predicted_price_eur"], float)
+
+    def test_a_transformer_that_fails_is_logged_and_left_out(self, caplog):
+        from price_predictor.infrastructure.prediction_service import create_app
+
+        transformer = MagicMock()
+        transformer.estimate.side_effect = RuntimeError("Tokenizer not loaded")
+        app = create_app(_sklearn_model(), transformer=transformer)
+
+        response = _post_card(TestClient(app), _BOLT_TEXT)
+        assert response.status_code == 200
+        assert response.json()["transformer"] is None
+        assert "Transformer prediction failed: Tokenizer not loaded" in caplog.text
 
     def test_response_schema_structure(self):
         """Response must have exactly sklearn and transformer keys at top level."""

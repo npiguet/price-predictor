@@ -1,4 +1,4 @@
-"""Shared transformer inference helpers used by predict, evaluate, and serve."""
+"""A loaded price transformer pricing one card, and its network run over a dataset."""
 
 from __future__ import annotations
 
@@ -13,12 +13,10 @@ from torch.utils.data import DataLoader, Dataset
 from cards.domain.printing_data import PrintingData
 from cards.domain.tokenizer import MtgTokenizer
 from price_predictor.domain.price_model import PriceEstimate, TransformerConfig
-from price_predictor.infrastructure.price_transformer import encode_printing_data, load_model
-
-
-def shifted_log_to_eur(value: float, log_offset: float) -> float:
-    """Inverse of the shifted-log target transform: max(exp(value) - log_offset, 0)."""
-    return max(float(math.exp(value) - log_offset), 0.0)
+from price_predictor.infrastructure.price_transformer import (
+    encode_printing_data,
+    load_versioned_model,
+)
 
 
 def _model_device(model: torch.nn.Module) -> torch.device:
@@ -30,29 +28,44 @@ def _model_device(model: torch.nn.Module) -> torch.device:
 
 @dataclass(frozen=True)
 class PriceTransformerPredictor:
-    """A loaded price transformer, its configuration and the tokenizer that reads
-    cards for it."""
+    """A trained price transformer, loaded, with the tokenizer that reads cards
+    for it. Without a tokenizer it loads, and every estimate is refused."""
 
     model: torch.nn.Module
     config: TransformerConfig
-    tokenizer: MtgTokenizer
+    version: str
+    tokenizer: MtgTokenizer | None
 
-    def predict_shifted_log(self, text: str, printing_data: PrintingData | None) -> float:
-        """Run a single-card forward pass and return the raw shifted-log prediction."""
-        pd = printing_data if printing_data is not None else PrintingData.defaults()
-        input_ids, attention_mask = self.tokenizer.encode(text, self.config.max_seq_len)
-        printing_data_vector = encode_printing_data(pd)
+    @classmethod
+    def load(cls, model_dir: Path, tokenizer: MtgTokenizer | None) -> PriceTransformerPredictor:
+        """The model of ``model_dir``'s ``latest.pt``; FileNotFoundError without one."""
+        return cls(*load_versioned_model(model_dir), tokenizer)
 
+    def estimate(self, text: str, printing_data: PrintingData | None = None) -> PriceEstimate:
+        """The price of the card with this converted text, in euros rounded to
+        the cent; ``printing_data`` defaults to ``PrintingData.defaults()``.
+        RuntimeError without a tokenizer."""
+        if self.tokenizer is None:
+            raise RuntimeError("Tokenizer not loaded — run 'vocabulary' first")
+        shifted_log = self._shifted_log(
+            *self.tokenizer.encode(text, self.config.max_seq_len),
+            printing_data or PrintingData.defaults(),
+        )
+        price = max(math.exp(shifted_log) - self.config.log_offset, 0.0)
+        return PriceEstimate(predicted_price_eur=round(price, 2), model_version=self.version)
+
+    def _shifted_log(
+        self, input_ids: list[int], attention_mask: list[int], printing_data: PrintingData,
+    ) -> float:
+        """The network's output for one card."""
         device = _model_device(self.model)
-        input_ids_t = torch.tensor([input_ids], dtype=torch.long).to(device)
-        attention_mask_t = torch.tensor([attention_mask], dtype=torch.long).to(device)
-        printing_data_vector_t = printing_data_vector.unsqueeze(0).to(device)
-
         self.model.eval()
         with torch.no_grad():
-            return float(
-                self.model(input_ids_t, attention_mask_t, printing_data_vector_t).item()
-            )
+            return float(self.model(
+                torch.tensor([input_ids], dtype=torch.long).to(device),
+                torch.tensor([attention_mask], dtype=torch.long).to(device),
+                encode_printing_data(printing_data).unsqueeze(0).to(device),
+            ).item())
 
 
 def predict_batch(
@@ -79,37 +92,3 @@ def predict_batch(
     predictions = torch.cat(all_predictions).numpy()
     targets = torch.cat(all_targets).numpy()
     return predictions, targets
-
-
-class PredictTransformerUseCase:
-    """Load a trained transformer model and predict the EUR price for a card."""
-
-    def execute(
-        self,
-        card_text: str,
-        model_dir: Path,
-        tokenizer: MtgTokenizer,
-        printing_data: PrintingData | None = None,
-    ) -> PriceEstimate:
-        """Predict the price from raw card text using the transformer model.
-
-        Args:
-            card_text: Raw card text to predict from.
-            model_dir: Directory containing the trained transformer latest.pt.
-            tokenizer: MtgTokenizer to encode the card text.
-            printing_data: Printing data fed beside the tokens. Defaults to PrintingData.defaults()
-                if not provided.
-
-        Returns:
-            PriceEstimate with predicted EUR price and model version.
-        """
-        model, config = load_model(model_dir)
-        shifted_log_pred = PriceTransformerPredictor(
-            model, config, tokenizer,
-        ).predict_shifted_log(card_text, printing_data)
-        predicted_price = round(shifted_log_to_eur(shifted_log_pred, config.log_offset), 2)
-
-        return PriceEstimate(
-            predicted_price_eur=predicted_price,
-            model_version=model_dir.name or "transformer",
-        )

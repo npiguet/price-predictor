@@ -14,7 +14,10 @@ from price_predictor.application.price_metrics import compute_regression_metrics
 from price_predictor.application.price_transformer._inference import predict_batch
 from price_predictor.application.priced_cards import CardDataPaths, load_training_samples
 from price_predictor.domain.price_model import REPORTING_BUCKETS
-from price_predictor.infrastructure.price_transformer import TransformerTrainingDataset, load_model
+from price_predictor.infrastructure.price_transformer import (
+    TransformerTrainingDataset,
+    load_versioned_model,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +74,7 @@ def evaluate_transformer(
 ) -> TransformerEvalResult:
     """Load a saved transformer model and evaluate on the validation set."""
     logger.info("Loading transformer model from %s...", model_dir)
-    model, config = load_model(model_dir)
+    model, config, version = load_versioned_model(model_dir)
     tokenizer = load_tokenizer(vocab_path)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
@@ -125,11 +128,8 @@ def evaluate_transformer(
         metrics.mean_absolute_error_eur, metrics.median_log_error,
     )
 
-    # Model version from directory name
-    model_version = model_dir.name or "transformer"
-
     return TransformerEvalResult(
-        model_version=model_version,
+        model_version=version,
         mean_absolute_error_eur=metrics.mean_absolute_error_eur,
         median_percentage_error=metrics.median_percentage_error,
         median_log_error=metrics.median_log_error,

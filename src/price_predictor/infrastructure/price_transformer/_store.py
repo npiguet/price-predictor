@@ -17,7 +17,8 @@ def save_model(
     output_dir: Path,
     version: str | None = None,
 ) -> tuple[str, Path]:
-    """Save model state_dict and config to output_dir/<version>.pt.
+    """Save the model's state_dict, config and version to output_dir/<version>.pt
+    and latest.pt.
 
     Returns (version, model_path) tuple.
     """
@@ -30,7 +31,7 @@ def save_model(
     model_path = output_dir / f"{version}.pt"
     save_checkpoint(
         model_path,
-        {"state_dict": model.state_dict()},
+        {"state_dict": model.state_dict(), "model_version": version},
         config,
     )
 
@@ -44,10 +45,20 @@ def save_model(
 
 
 def load_model(model_dir: Path) -> tuple[CardPriceTransformerModel, TransformerConfig]:
-    """Load model and config from model_dir/latest.pt.
+    """:func:`load_versioned_model` without the version, for a caller that runs
+    the network and names no price."""
+    model, config, _version = load_versioned_model(model_dir)
+    return model, config
 
-    Returns (model, config) tuple.
-    Raises FileNotFoundError if latest.pt does not exist.
+
+def load_versioned_model(
+    model_dir: Path,
+) -> tuple[CardPriceTransformerModel, TransformerConfig, str]:
+    """The model of ``model_dir``'s ``latest.pt``, or of the ``.pt`` file
+    itself, its configuration and its model version: the directory's name when
+    the file records none.
+
+    Raises FileNotFoundError if the file does not exist.
     """
     model_dir = Path(model_dir)
     model_path = model_dir if model_dir.suffix == ".pt" else model_dir / "latest.pt"
@@ -57,4 +68,4 @@ def load_model(model_dir: Path) -> tuple[CardPriceTransformerModel, TransformerC
     payload, config = load_checkpoint(model_path, TransformerConfig, weights_only=True)
     model = CardPriceTransformerModel(config)
     model.load_state_dict(payload["state_dict"])
-    return model, config
+    return model, config, payload.get("model_version") or model_dir.name or "transformer"

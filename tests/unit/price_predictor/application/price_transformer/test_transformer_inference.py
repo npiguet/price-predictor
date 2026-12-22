@@ -1,4 +1,4 @@
-"""Tests for the shared transformer inference helpers."""
+"""Tests for the network run over a dataset."""
 
 from __future__ import annotations
 
@@ -9,12 +9,7 @@ from torch import nn
 
 from cards.domain.printing_data import PrintingData
 from cards.domain.tokenizer import MtgTokenizer
-from price_predictor.application.price_transformer._inference import (
-    PriceTransformerPredictor,
-    predict_batch,
-    shifted_log_to_eur,
-)
-from price_predictor.domain.price_model import TransformerConfig
+from price_predictor.application.price_transformer._inference import predict_batch
 from price_predictor.infrastructure.price_transformer import TransformerTrainingDataset
 
 
@@ -23,13 +18,6 @@ def _make_tokenizer() -> MtgTokenizer:
     for i, tok in enumerate(["name", "card", "test", "creature", "instant"], start=2):
         vocab[tok] = i
     return MtgTokenizer(vocab)
-
-
-def _make_config() -> TransformerConfig:
-    return TransformerConfig(
-        d_model=16, n_layers=1, n_heads=2, ff_dim=32,
-        max_seq_len=16, vocab_size=64, dropout=0.0,
-    )
 
 
 class _ConstantModel(nn.Module):
@@ -47,38 +35,6 @@ class _ConstantModel(nn.Module):
         printing_data_vector: torch.Tensor,
     ) -> torch.Tensor:
         return torch.full((input_ids.size(0),), self.value) + self._param
-
-
-class TestShiftedLogToEur:
-    def test_inverts_shifted_log_transform(self):
-        for price in [0.10, 1.0, 25.0, 100.0]:
-            shifted = math.log(price + 2.0)
-            assert abs(shifted_log_to_eur(shifted, log_offset=2.0) - price) < 1e-9
-
-    def test_clamps_negative_to_zero(self):
-        # exp(0) - 5 = -4 → clamped
-        assert shifted_log_to_eur(0.0, log_offset=5.0) == 0.0
-
-
-def _predict_shifted_log(model_output: float, printing_data: PrintingData | None) -> float:
-    """The shifted-log prediction of a model that always outputs *model_output*."""
-    predictor = PriceTransformerPredictor(
-        _ConstantModel(value=model_output), _make_config(), _make_tokenizer(),
-    )
-    return predictor.predict_shifted_log("name: test card", printing_data)
-
-
-class TestPredictShiftedLog:
-    def test_returns_model_output_value(self):
-        assert abs(_predict_shifted_log(1.5, None) - 1.5) < 1e-6
-
-    def test_uses_defaults_when_printing_data_none(self):
-        """No printing_data should not raise — it's filled with defaults."""
-        _predict_shifted_log(0.0, None)
-
-    def test_accepts_explicit_printing_data(self):
-        pd = PrintingData(rarity="mythic", printings_count=2, cheapest_printing_year=2020)
-        assert abs(_predict_shifted_log(2.0, pd) - 2.0) < 1e-6
 
 
 class TestPredictBatch:

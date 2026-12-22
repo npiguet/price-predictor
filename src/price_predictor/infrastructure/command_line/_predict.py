@@ -133,7 +133,7 @@ def run_predict_transformer(args: argparse.Namespace) -> int:
     """Predict with the transformer model using raw card text."""
     from cards.domain.printing_data import PrintingData
     from cards.infrastructure.vocabulary_file import load_tokenizer
-    from price_predictor.application.price_transformer import PredictTransformerUseCase
+    from price_predictor.application.price_transformer import PriceTransformerPredictor
 
     card_text = _read_card_text(args)
     if card_text is None:
@@ -164,9 +164,9 @@ def run_predict_transformer(args: argparse.Namespace) -> int:
 
     model_dir = Path(args.model_path)
     try:
-        use_case = PredictTransformerUseCase()
-        result = use_case.execute(card_text, model_dir, tokenizer=tokenizer,
-                                  printing_data=printing_data)
+        result = PriceTransformerPredictor.load(model_dir, tokenizer).estimate(
+            card_text, printing_data,
+        )
     except FileNotFoundError:
         logger.error("Model not found at %s. Run 'train transformer' first.", model_dir)
         return 2

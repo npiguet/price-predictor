@@ -9,12 +9,17 @@ from price_predictor.infrastructure.price_transformer._model import CardPriceTra
 from price_predictor.infrastructure.price_transformer._printing_data_encoder import (
     encode_printing_data,
 )
-from price_predictor.infrastructure.price_transformer._store import load_model, save_model
+from price_predictor.infrastructure.price_transformer._store import (
+    load_model,
+    load_versioned_model,
+    save_model,
+)
 
 __all__ = [
     "CardPriceTransformerModel",
     "TransformerTrainingDataset",
     "encode_printing_data",
     "load_model",
+    "load_versioned_model",
     "save_model",
 ]

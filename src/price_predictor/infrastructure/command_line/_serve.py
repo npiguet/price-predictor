@@ -5,9 +5,13 @@ from __future__ import annotations
 import argparse
 import logging
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 
 from price_predictor.infrastructure.command_line._predict import _PREDICT_MODEL_PATHS
+
+if TYPE_CHECKING:
+    from cards.domain.tokenizer import MtgTokenizer
+    from price_predictor.application.price_transformer import PriceTransformerPredictor
 
 logger = logging.getLogger(__name__)
 
@@ -51,8 +55,8 @@ def run_serve(args: argparse.Namespace) -> int:
         logger.error("Model file not found at %s", model_path)
         return 2
 
-    transformer_artifact, tokenizer = _load_optional_transformer_bundle(
-        Path(args.vocab_path), Path(args.transformer_path),
+    transformer = _load_optional_transformer(
+        Path(args.transformer_path), Path(args.vocab_path),
     )
 
     printing_data_map = None
@@ -69,36 +73,34 @@ def run_serve(args: argparse.Namespace) -> int:
     else:
         logger.info("MTGJSON files not found — printing-data lookup disabled.")
 
-    app = create_app(sklearn_model, transformer_artifact=transformer_artifact,
-                      printing_data_map=printing_data_map, tokenizer=tokenizer)
+    app = create_app(
+        sklearn_model, transformer=transformer, printing_data_map=printing_data_map,
+    )
     logger.info("Prediction service started on http://%s:%d", args.host, args.port)
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
     return 0
 
 
-def _load_optional_transformer_bundle(
-    vocab_path: Path, transformer_dir: Path = Path(_PREDICT_MODEL_PATHS["transformer"]),
-) -> tuple[dict[str, Any] | None, Any | None]:
-    """Load the transformer artifact + tokenizer for `serve`. Either may be None."""
-    return _load_optional_transformer(Path(transformer_dir)), _load_optional_tokenizer(vocab_path)
-
-
-def _load_optional_transformer(transformer_dir: Path) -> dict[str, Any] | None:
-    """The transformer artifact for `serve`, or None when absent or unloadable."""
+def _load_optional_transformer(
+    transformer_dir: Path, vocab_path: Path,
+) -> PriceTransformerPredictor | None:
+    """The transformer for `serve`, or None when absent or unloadable. Without a
+    readable vocabulary it is served, and each request logs that it failed."""
+    tokenizer = _load_optional_tokenizer(vocab_path)
     if not (transformer_dir / "latest.pt").exists():
         logger.info("No transformer model found — transformer predictions disabled.")
         return None
     try:
-        from price_predictor.infrastructure.price_transformer import load_model as load_transformer
-        model, config = load_transformer(transformer_dir)
+        from price_predictor.application.price_transformer import PriceTransformerPredictor
+        transformer = PriceTransformerPredictor.load(transformer_dir, tokenizer)
     except Exception as e:
         logger.warning("Failed to load transformer model: %s", e)
         return None
     logger.info("Transformer model loaded.")
-    return {"model": model, "config": config, "model_version": "transformer-v1"}
+    return transformer
 
 
-def _load_optional_tokenizer(vocab_path: Path) -> Any | None:
+def _load_optional_tokenizer(vocab_path: Path) -> MtgTokenizer | None:
     """The tokenizer for `serve`, or None when its vocabulary is absent or unloadable."""
     if not vocab_path.exists():
         logger.warning(

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import time
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from typing import Any
 
@@ -14,11 +14,7 @@ from fastapi.responses import JSONResponse
 
 from cards.domain.converted_card import Card, ConvertedCardText, parse_converted_text
 from cards.domain.printing_data import PrintingData
-from cards.domain.tokenizer import MtgTokenizer
-from price_predictor.application.price_transformer import (
-    PriceTransformerPredictor,
-    shifted_log_to_eur,
-)
+from price_predictor.application.price_transformer import PriceTransformerPredictor
 from price_predictor.application.sklearn_model import SklearnPriceModel
 from price_predictor.domain.card_name_resolver import CardNameResolver
 from price_predictor.domain.price_model import PriceEstimate
@@ -60,44 +56,25 @@ def _resolve_printing_data(
     return resolver.lookup_printing_data(card_name)
 
 
-def _run_transformer_prediction(
-    artifact: dict[str, Any] | None,
-    body: str,
-    printing_data: PrintingData | None,
-    tokenizer: MtgTokenizer | None,
-) -> dict[str, Any] | None:
-    """Run optional transformer inference; return None on absence or failure."""
-    if artifact is None:
+def _transformer_estimate(
+    transformer: PriceTransformerPredictor | None, card_request: _CardRequest,
+) -> PriceEstimate | None:
+    """The transformer's price, None when there is no transformer or it failed."""
+    if transformer is None:
         return None
     try:
-        if tokenizer is None:
-            raise RuntimeError("Tokenizer not loaded — run 'vocabulary' first")
-        config = artifact["config"]
-        shifted_log_pred = PriceTransformerPredictor(
-            artifact["model"], config, tokenizer,
-        ).predict_shifted_log(body, printing_data)
-        price = round(shifted_log_to_eur(shifted_log_pred, config.log_offset), 2)
-        return {
-            "predicted_price_eur": price,
-            "model_version": artifact["model_version"],
-        }
+        return transformer.estimate(card_request.body, card_request.printing_data)
     except Exception as e:
         logger.warning("Transformer prediction failed: %s", e)
         return None
 
 
-def _build_response(
-    sklearn: PriceEstimate,
-    transformer: dict[str, Any] | None,
-) -> JSONResponse:
+def _build_response(sklearn: PriceEstimate, transformer: PriceEstimate | None) -> JSONResponse:
     return JSONResponse(
         status_code=200,
         content={
-            "sklearn": {
-                "predicted_price_eur": sklearn.predicted_price_eur,
-                "model_version": sklearn.model_version,
-            },
-            "transformer": transformer,
+            "sklearn": asdict(sklearn),
+            "transformer": asdict(transformer) if transformer is not None else None,
         },
     )
 
@@ -134,7 +111,7 @@ def _parse_request(body: str, printing_data: PrintingData | None) -> _CardReques
 def _prediction_log_fields(
     card_request: _CardRequest,
     sklearn: PriceEstimate,
-    transformer_result: dict[str, Any] | None,
+    transformer: PriceEstimate | None,
 ) -> dict[str, Any]:
     """The fields a successful prediction adds to its request log entry."""
     card = card_request.card
@@ -145,51 +122,45 @@ def _prediction_log_fields(
         "sklearn_predicted_price_eur": sklearn.predicted_price_eur,
         "sklearn_model_version": sklearn.model_version,
     }
-    if transformer_result:
-        log_extra["transformer_predicted_price_eur"] = transformer_result["predicted_price_eur"]
-        log_extra["transformer_model_version"] = transformer_result["model_version"]
+    if transformer is not None:
+        log_extra["transformer_predicted_price_eur"] = transformer.predicted_price_eur
+        log_extra["transformer_model_version"] = transformer.model_version
     return log_extra
 
 
 def _predict_response(state: Any, card_request: _CardRequest, start: float) -> JSONResponse:
     """Run every loaded model on the card, log the request and build the response."""
     sklearn = state.sklearn_model.estimate(card_request.card)
-    transformer_result = _run_transformer_prediction(
-        state.transformer_artifact,
-        card_request.body,
-        card_request.printing_data,
-        state.tokenizer,
-    )
+    transformer = _transformer_estimate(state.transformer, card_request)
     _log_request(start, 200, **_prediction_log_fields(
-        card_request, sklearn, transformer_result,
+        card_request, sklearn, transformer,
     ))
-    return _build_response(sklearn, transformer_result)
+    return _build_response(sklearn, transformer)
 
 
 def create_app(
     sklearn_model: SklearnPriceModel,
-    transformer_artifact: dict[str, Any] | None = None,
+    *,
+    transformer: PriceTransformerPredictor | None = None,
     printing_data_map: dict | None = None,
-    tokenizer: Any | None = None,
 ) -> FastAPI:
     """Create a FastAPI application with the given price model(s).
 
     Args:
         sklearn_model: The model every request is priced with.
-        transformer_artifact: Optional dict with 'model', 'config', and 'model_version' keys.
-        tokenizer: Optional MtgTokenizer for transformer predictions.
+        transformer: The optional second model; a request it fails on is
+            answered without its price.
+        printing_data_map: Card name to printing data, looked up for each request.
 
     Returns:
         Configured FastAPI application.
     """
     app = FastAPI(title="Price Predictor Service")
     app.state.sklearn_model = sklearn_model
-    app.state.transformer_artifact = transformer_artifact
-    app.state.printing_data_map = printing_data_map or {}
+    app.state.transformer = transformer
     app.state.card_name_resolver = (
         CardNameResolver(printing_data_map=printing_data_map) if printing_data_map else None
     )
-    app.state.tokenizer = tokenizer
 
     @app.post("/api/v1/predict")
     async def predict(request: Request) -> Response:

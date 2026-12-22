@@ -9,7 +9,12 @@ import torch
 
 from price_predictor.domain.price_model import TransformerConfig
 from price_predictor.infrastructure.price_transformer._model import CardPriceTransformerModel
-from price_predictor.infrastructure.price_transformer._store import load_model, save_model
+from price_predictor.infrastructure.price_transformer._store import (
+    load_model,
+    load_versioned_model,
+    save_model,
+)
+from run_files.torch_checkpoint import save_checkpoint
 
 
 def _make_config(**overrides) -> TransformerConfig:
@@ -71,3 +76,16 @@ class TestTransformerStore:
     def test_load_missing_file_raises_error(self, tmp_path: Path):
         with pytest.raises(FileNotFoundError):
             load_model(tmp_path)
+
+    def test_the_latest_copy_names_the_version_it_was_saved_under(self, tmp_path: Path):
+        config = _make_config(n_layers=1)
+        version, _ = save_model(CardPriceTransformerModel(config), config, tmp_path)
+        assert load_versioned_model(tmp_path)[2] == version
+
+    def test_a_file_without_a_version_is_named_after_its_directory(self, tmp_path: Path):
+        config = _make_config(n_layers=1)
+        model_dir = tmp_path / "price-run"
+        model_dir.mkdir()
+        state = CardPriceTransformerModel(config).state_dict()
+        save_checkpoint(model_dir / "latest.pt", {"state_dict": state}, config)
+        assert load_versioned_model(model_dir)[2] == "price-run"
