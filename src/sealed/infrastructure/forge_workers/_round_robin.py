@@ -23,7 +23,10 @@ def write_matches(
     work_dir: Path, decks: tuple[list[list[str]], list[list[str]]], workers: int,
 ) -> None:
     """Share the matches of the A ``decks`` against the B ones out over
-    ``workers`` matches files."""
+    ``workers`` matches files, in place of any round robin already there."""
+    for old in find_matches_files(work_dir):
+        outcomes_file_of(old).unlink(missing_ok=True)
+        old.unlink()
     a_decks, b_decks = decks
     lines = ["|".join(a) + ";" + "|".join(b) for a in a_decks for b in b_decks]
     for i, chunk in enumerate(split_evenly(lines, workers)):

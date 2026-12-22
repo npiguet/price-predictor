@@ -84,6 +84,21 @@ class TestRoundRobin:
             "Launching 2 workers (best-of-3)...",
         ]
 
+    def test_laying_out_clears_the_round_robin_played_there_before(self, tmp_path, workers):
+        """A worker skips as many matches as its outcomes file has lines: kept,
+        the old decks' outcomes would be credited to the new ones."""
+        connector = PlaytestConnector()
+        losers = [["l0"], ["l1"], ["l2"]]
+        connector.lay_out_round_robin(tmp_path, (losers, losers), 5)
+        connector.play_round_robin(tmp_path, 3)
+        (tmp_path / "decks-scorer.txt").write_text("kept")
+
+        connector.lay_out_round_robin(tmp_path, _TWO_DECKS_A_SIDE, 2)
+        assert sorted(path.name for path in tmp_path.glob("*.txt")) == [
+            "decks-scorer.txt", "playtest-matches-0.txt", "playtest-matches-1.txt"]
+        grid = connector.play_round_robin(tmp_path, 3)
+        assert _wins(grid) == [[(2, 1), (2, 1)], [(0, 2), (0, 2)]]
+
     def test_a_worker_is_told_its_matches_file_and_the_best_of(self, tmp_path, workers):
         connector = PlaytestConnector()
         connector.lay_out_round_robin(tmp_path, _TWO_DECKS_A_SIDE, 1)

@@ -118,7 +118,8 @@ class PlaytestConnector:
         self, work_dir: Path, decks: tuple[list[list[str]], list[list[str]]], workers: int,
     ) -> None:
         """Write to ``work_dir`` the matches of every A deck against every B
-        deck (``decks`` is the two sides), shared out over ``workers`` workers."""
+        deck (``decks`` is the two sides), shared out over ``workers`` workers.
+        A round robin already there is deleted, its outcomes included."""
         write_matches(work_dir, decks, workers)
 
     def play_round_robin(
