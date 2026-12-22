@@ -4,6 +4,8 @@ from its checkpoint."""
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
+from typing import Any
 
 from sealed.infrastructure.command_line._paths import _add_card_embeddings_path
 from sealed.infrastructure.resume import ResumableFlags
@@ -199,6 +201,15 @@ def _add_scorer_schedule_flags(train_parser: argparse.ArgumentParser) -> None:
             "checkpoint's value when omitted."
         ),
     )
+
+
+def load_checkpoint(path: Path) -> Any:
+    """The scorer checkpoint at ``path``. The checkpoints package, and torch
+    with it, load on the first call."""
+    from sealed.domain.deck_scorer import DeckScorer
+    from sealed.infrastructure.checkpoints import load_training_checkpoint
+
+    return load_training_checkpoint(path, DeckScorer)
 
 
 _RESUMABLE_FLAG_NAMES: tuple[str, ...] = (

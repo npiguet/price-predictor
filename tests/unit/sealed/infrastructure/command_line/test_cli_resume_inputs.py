@@ -24,7 +24,8 @@ def _parse(*argv: str):
 def test_a_scorer_resume_lists_the_outcomes_cards_and_embeddings_it_recorded(monkeypatch):
     recorded = {"outcomes_path": "o.txt", "cards_path": "cards", "card_embeddings_path": "emb"}
     monkeypatch.setattr(
-        "sealed.infrastructure.checkpoints.load_scorer_checkpoint", lambda _path: _Loaded(recorded),
+        "sealed.infrastructure.checkpoints.load_training_checkpoint",
+        lambda _path, _model_cls: _Loaded(recorded),
     )
     args = _parse("train-scorer", "--resume", "run/latest.pt", "--cards-path", "given")
 
@@ -40,7 +41,8 @@ def test_a_picker_resume_lists_the_pools_scorer_cards_and_reference_it_recorded(
         "picker_checkpoint": "reference.pt",
     }
     monkeypatch.setattr(
-        "sealed.infrastructure.checkpoints.load_picker_checkpoint", lambda _path: _Loaded(recorded),
+        "sealed.infrastructure.checkpoints.load_training_checkpoint",
+        lambda _path, _model_cls: _Loaded(recorded),
     )
     args = _parse("train-picker", "--resume", "run/latest.pt")
 

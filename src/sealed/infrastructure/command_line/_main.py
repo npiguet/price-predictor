@@ -71,12 +71,10 @@ def _checkpoint_dir(args: argparse.Namespace) -> Path | None:
 def _train_scorer_inputs(args: argparse.Namespace) -> list[str | Path | None]:
     """What a scorer run reads: the flags given, and on ``--resume`` the paths its
     checkpoint recorded for those not given."""
-    from sealed.infrastructure.checkpoints import load_scorer_checkpoint
-
     return [
         *resumed_input_paths(args, (
             "outcomes_path", "cards_path", "card_embeddings_path", "encoder_checkpoint",
-        ), load_scorer_checkpoint),
+        ), _train_scorer.load_checkpoint),
         args.resume, args.scorer_checkpoint,
     ]
 
@@ -84,13 +82,11 @@ def _train_scorer_inputs(args: argparse.Namespace) -> list[str | Path | None]:
 def _train_picker_inputs(args: argparse.Namespace) -> list[str | Path | None]:
     """What a picker run reads: the flags given, and on ``--resume`` the paths its
     checkpoint recorded for those not given."""
-    from sealed.infrastructure.checkpoints import load_picker_checkpoint
-
     return [
         *resumed_input_paths(args, (
             "pools_path", "scorer_checkpoint", "auditor_scorer_checkpoint",
             "cards_path", "card_embeddings_path", "picker_checkpoint",
-        ), load_picker_checkpoint),
+        ), _train_picker.load_checkpoint),
         args.resume,
     ]
 

@@ -33,11 +33,9 @@ _PREFIX = "sealed.infrastructure"
 _INTERFACES: dict[str, set[str]] = {
     "card_files": {"CardEmbeddingTable", "ConvertedCards"},
     "checkpoints": {
-        "PickerCheckpoint", "PickerRunFiles", "PickerSnapshot",
-        "ScorerCheckpoint", "ScorerRunFiles", "ScorerSnapshot",
-        "load_card_encoder",
-        "load_picker", "load_picker_checkpoint", "load_scorer", "load_scorer_checkpoint",
-        "save_sealed_encoder",
+        "PickerRunFiles", "PickerSnapshot", "ScorerRunFiles", "ScorerSnapshot",
+        "TrainingCheckpoint", "load_card_encoder", "load_picker", "load_scorer",
+        "load_training_checkpoint", "save_sealed_encoder",
     },
     "collection_flags": {"add_collection_flags", "collection_caps", "directed_fork_needs"},
     "command_line": {"build_parser", "main"},

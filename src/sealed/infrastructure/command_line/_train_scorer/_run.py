@@ -7,7 +7,11 @@ import sys
 from pathlib import Path
 
 from sealed.application.train_scorer import TrainScorerConfig
-from sealed.infrastructure.command_line._train_scorer._flags import RESUMABLE_FLAGS, add_flags
+from sealed.infrastructure.command_line._train_scorer._flags import (
+    RESUMABLE_FLAGS,
+    add_flags,
+    load_checkpoint,
+)
 from sealed.infrastructure.command_line._train_scorer._phases import (
     ScorerPhase,
     validate_exclusive_flags,
@@ -30,12 +34,11 @@ def _resolve_flags(args: argparse.Namespace) -> Resumed | int:
     exit 2 when that checkpoint or ``--scorer-checkpoint``'s is missing or
     lacks an entry the run needs, or when a required path is not given."""
     from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
-    from sealed.infrastructure.checkpoints import load_scorer_checkpoint
 
     try:
         if args.scorer_checkpoint is not None:
-            load_scorer_checkpoint(Path(args.scorer_checkpoint))
-        return RESUMABLE_FLAGS.resolve(args, TrainScorerConfig, load_scorer_checkpoint)
+            load_checkpoint(Path(args.scorer_checkpoint))
+        return RESUMABLE_FLAGS.resolve(args, TrainScorerConfig, load_checkpoint)
     except (FileNotFoundError, MissingCheckpointEntry, ResumeRefused) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

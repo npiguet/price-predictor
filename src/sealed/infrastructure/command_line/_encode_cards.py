@@ -66,13 +66,14 @@ def _model_from_scorer(scorer_path: Path):
     encoder; exit 2 when the checkpoint is missing, lacks an entry or is
     Phase A."""
     from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
-    from sealed.infrastructure.checkpoints import load_scorer_checkpoint
+    from sealed.domain.deck_scorer import DeckScorer
+    from sealed.infrastructure.checkpoints import load_training_checkpoint
 
     if not scorer_path.exists():
         print(f"Error: Scorer checkpoint not found: {scorer_path}", file=sys.stderr)
         return 2
     try:
-        encoder = load_scorer_checkpoint(scorer_path).card_encoder
+        encoder = load_training_checkpoint(scorer_path, DeckScorer).card_encoder
     except MissingCheckpointEntry as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

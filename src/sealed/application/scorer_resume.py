@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 import torch
 
 from sealed.domain.deck_scorer import DeckScorer
-from sealed.infrastructure.checkpoints import ScorerCheckpoint, load_scorer_checkpoint
+from sealed.infrastructure.checkpoints import TrainingCheckpoint, load_training_checkpoint
 
 if TYPE_CHECKING:
     from sealed.application.train_scorer import TrainScorerConfig
@@ -27,7 +27,7 @@ class ResumeState:
     model: DeckScorer
     start_epoch: int = 0
     best_scorer_accuracy: float = -1.0
-    resumed: ScorerCheckpoint | None = None
+    resumed: TrainingCheckpoint[DeckScorer] | None = None
 
 
 def _check_scorer_width(
@@ -50,7 +50,7 @@ def _resumed(config: TrainScorerConfig, embedding_dim: int, embeddings_dir: Path
     raise per FR-004 (the CLI catches that earlier; this is the second layer
     of defense)."""
     assert config.resume is not None
-    checkpoint = load_scorer_checkpoint(config.resume)
+    checkpoint = load_training_checkpoint(config.resume, DeckScorer)
     if checkpoint.phase != config.phase:
         raise ValueError(
             f"--resume {config.resume} is a Phase {checkpoint.phase} checkpoint "
@@ -58,12 +58,12 @@ def _resumed(config: TrainScorerConfig, embedding_dim: int, embeddings_dir: Path
             f"{config.phase}. Use --scorer-checkpoint to start a fresh "
             "Phase B run from a Phase A checkpoint."
         )
-    model = checkpoint.scorer
+    model = checkpoint.model
     _check_scorer_width(
         model.config.d_model, embedding_dim, f"--resume {config.resume}", embeddings_dir,
     )
     return ResumeState(
-        model, checkpoint.next_epoch, checkpoint.best_scorer_accuracy, resumed=checkpoint,
+        model, checkpoint.next_epoch, checkpoint.best, resumed=checkpoint,
     )
 
 
@@ -78,7 +78,7 @@ def _resume_or_build_model(
     if config.resume is not None:
         return _resumed(config, embedding_dim, embeddings_dir)
     if config.scorer_checkpoint is not None:
-        model = load_scorer_checkpoint(config.scorer_checkpoint).scorer
+        model = load_training_checkpoint(config.scorer_checkpoint, DeckScorer).model
         _check_scorer_width(
             model.config.d_model, embedding_dim,
             f"--scorer-checkpoint {config.scorer_checkpoint}", embeddings_dir,

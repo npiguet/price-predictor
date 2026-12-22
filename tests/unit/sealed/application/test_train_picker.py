@@ -46,18 +46,20 @@ class TestUseCaseEndToEnd:
         )
         result = TrainPickerUseCase().execute(config)
 
-        from sealed.infrastructure.checkpoints import load_picker_checkpoint
+        from sealed.domain.deck_picker import DeckPicker
+        from sealed.infrastructure.checkpoints import load_training_checkpoint
         latest = ckpt_dir / "latest.pt"
         assert latest.exists()
         assert result.best_path.exists()
-        loaded = load_picker_checkpoint(latest)
-        assert loaded.picker.config.embedding_dim == WIDTH
+        loaded = load_training_checkpoint(latest, DeckPicker)
+        assert loaded.model.config.embedding_dim == WIDTH
         assert np.isfinite(result.best_validation_reward)
         assert loaded.training_config is not None
 
     def test_resumed_kl_run_keeps_its_reference_picker(self, tmp_path, monkeypatch):
         import sealed.application.train_picker as tp
-        from sealed.infrastructure.checkpoints import load_picker_checkpoint
+        from sealed.domain.deck_picker import DeckPicker
+        from sealed.infrastructure.checkpoints import load_training_checkpoint
         scorer_path = tmp_path / "scorer.pt"
         cards_dir = tmp_path / "cardsfolder"
         make_scorer_checkpoint(scorer_path)
@@ -93,7 +95,7 @@ class TestUseCaseEndToEnd:
         assert resumed_reference is not None
         for name, weights in reference.state_dict().items():
             assert torch.equal(resumed_reference.state_dict()[name].cpu(), weights), name
-        recorded = load_picker_checkpoint(run_dir / "latest.pt").training_config
+        recorded = load_training_checkpoint(run_dir / "latest.pt", DeckPicker).training_config
         assert recorded["picker_checkpoint"] == str(reference_path)
         assert recorded["kl_coef"] == 0.1
 

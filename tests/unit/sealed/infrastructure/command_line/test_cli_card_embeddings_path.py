@@ -84,18 +84,26 @@ def test_train_picker_reads_the_embeddings_where_the_flag_says(monkeypatch, tmp_
 _SPLIT = {"validation_fraction": 0.1}
 
 
+def _resumed_config(monkeypatch, command: str, checkpoint: SimpleNamespace):
+    """The config ``command`` hands its use case when resumed from ``checkpoint``."""
+    monkeypatch.setattr(
+        "sealed.infrastructure.checkpoints.load_training_checkpoint",
+        lambda _path, _model_cls: checkpoint,
+    )
+    use_case = {
+        "train-scorer": "sealed.application.train_scorer.TrainScorerUseCase",
+        "train-picker": "sealed.application.train_picker.TrainPickerUseCase",
+    }[command]
+    return _config_of(monkeypatch, [command, "--resume", "run/latest.pt"], use_case)
+
+
 def test_a_resumed_scorer_run_keeps_the_embeddings_it_ran_on(monkeypatch):
     recorded = {
         "outcomes_path": "o.txt", "cards_path": _CARDS, "checkpoint_dir": "run",
         "card_embeddings_path": _CACHE, "card_encoder_lr": 0.0, **_SPLIT,
     }
-    monkeypatch.setattr(
-        "sealed.infrastructure.checkpoints.load_scorer_checkpoint",
-        lambda _path: SimpleNamespace(training_config=recorded, phase="A"),
-    )
-    config = _config_of(
-        monkeypatch, ["train-scorer", "--resume", "run/latest.pt"],
-        "sealed.application.train_scorer.TrainScorerUseCase",
+    config = _resumed_config(
+        monkeypatch, "train-scorer", SimpleNamespace(training_config=recorded, phase="A"),
     )
     assert config.card_embeddings_path == Path(_CACHE)
 
@@ -107,13 +115,8 @@ def test_a_resumed_picker_run_keeps_the_embeddings_it_ran_on(monkeypatch, tmp_pa
         "pools_path": "p.txt", "scorer_checkpoint": str(scorer), "cards_path": _CARDS,
         "checkpoint_dir": "run", "card_embeddings_path": _CACHE, **_SPLIT,
     }
-    monkeypatch.setattr(
-        "sealed.infrastructure.checkpoints.load_picker_checkpoint",
-        lambda _path: SimpleNamespace(training_config=recorded),
-    )
-    config = _config_of(
-        monkeypatch, ["train-picker", "--resume", "run/latest.pt"],
-        "sealed.application.train_picker.TrainPickerUseCase",
+    config = _resumed_config(
+        monkeypatch, "train-picker", SimpleNamespace(training_config=recorded),
     )
     assert config.card_embeddings_path == Path(_CACHE)
 

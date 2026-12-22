@@ -21,7 +21,7 @@ class TestPhaseBTraining:
             TrainScorerConfig,
             TrainScorerUseCase,
         )
-        from sealed.infrastructure.checkpoints import load_scorer_checkpoint
+        from sealed.infrastructure.checkpoints import load_training_checkpoint
 
         ckpt_dir = phase_b_setup["cards_dir"].parent / "checkpoints"
         config = TrainScorerConfig(
@@ -46,7 +46,7 @@ class TestPhaseBTraining:
             assert d >= 0.0
 
         # Phase B best_*.pt carries the encoder + training_config
-        loaded = load_scorer_checkpoint(ckpt_dir / config.best_checkpoint_name())
+        loaded = load_training_checkpoint(ckpt_dir / config.best_checkpoint_name(), DeckScorer)
         assert loaded.phase == "B"
         assert loaded.card_encoder is not None
         assert loaded.training_config is not None

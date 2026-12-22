@@ -10,13 +10,18 @@ import torch
 
 from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
+from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.infrastructure.checkpoints import (
     PickerRunFiles,
     PickerSnapshot,
     load_picker,
-    load_picker_checkpoint,
+    load_training_checkpoint,
 )
-from tests.unit.sealed.checkpoint_files import edit_checkpoint, save_picker_checkpoint
+from tests.unit.sealed.checkpoint_files import (
+    edit_checkpoint,
+    save_picker_checkpoint,
+    save_scorer_checkpoint,
+)
 
 EMB_DIM = 34
 
@@ -39,14 +44,14 @@ class TestCheckpointRoundTrip:
             training_config={"lr": 3e-4, "epochs": 5},
         )
 
-        loaded = load_picker_checkpoint(path)
+        loaded = load_training_checkpoint(path, DeckPicker)
 
         assert loaded.next_epoch == 6
-        assert loaded.best_validation_reward == pytest.approx(4.2)
+        assert loaded.best == pytest.approx(4.2)
         assert loaded.training_config == {"lr": 3e-4, "epochs": 5}
-        assert isinstance(loaded.picker.config, DeckPickerConfig)
-        assert loaded.picker.config == model.config
-        for p1, p2 in zip(model.parameters(), loaded.picker.parameters()):
+        assert isinstance(loaded.model.config, DeckPickerConfig)
+        assert loaded.model.config == model.config
+        for p1, p2 in zip(model.parameters(), loaded.model.parameters()):
             torch.testing.assert_close(p1, p2)
 
     def test_the_payload_holds_the_picker_and_its_run_only(self, tmp_path):
@@ -65,8 +70,8 @@ class TestCheckpointRoundTrip:
         optimizer.step()
         PickerRunFiles(tmp_path, {}).save(PickerSnapshot(model, optimizer, 0, 0.0), new_best=False)
 
-        loaded = load_picker_checkpoint(tmp_path / "latest.pt")
-        restored = torch.optim.AdamW(loaded.picker.parameters(), lr=1e-3)
+        loaded = load_training_checkpoint(tmp_path / "latest.pt", DeckPicker)
+        restored = torch.optim.AdamW(loaded.model.parameters(), lr=1e-3)
         loaded.restore(restored, torch.device("cpu"))
 
         saved_steps = [slot["step"] for slot in optimizer.state.values()]
@@ -87,7 +92,7 @@ class TestCheckpointRoundTrip:
             path,
         )
         with pytest.raises(MissingCheckpointEntry, match="'best_validation_reward'"):
-            load_picker_checkpoint(path)
+            load_training_checkpoint(path, DeckPicker)
 
     def test_checkpoint_without_training_config_refused(self, tmp_path):
         path = tmp_path / "no_training_config.pt"
@@ -95,7 +100,14 @@ class TestCheckpointRoundTrip:
         edit_checkpoint(path, lambda payload: payload.pop("training_config"))
 
         with pytest.raises(MissingCheckpointEntry, match="'training_config'"):
-            load_picker_checkpoint(path)
+            load_training_checkpoint(path, DeckPicker)
+
+    def test_a_scorer_checkpoint_is_refused_as_a_picker_checkpoint(self, tmp_path):
+        path = tmp_path / "scorer.pt"
+        save_scorer_checkpoint(path, DeckScorer(ScorerConfig()))
+
+        with pytest.raises(MissingCheckpointEntry, match="is not a deck picker checkpoint"):
+            load_training_checkpoint(path, DeckPicker)
 
     def test_checkpoint_with_old_aux_head_refused(self, tmp_path):
         def rename_to_aux_head(payload: dict[str, Any]) -> None:
@@ -108,7 +120,7 @@ class TestCheckpointRoundTrip:
         edit_checkpoint(path, rename_to_aux_head)
 
         with pytest.raises(MissingCheckpointEntry, match="pool_quality_head.weight"):
-            load_picker_checkpoint(path)
+            load_training_checkpoint(path, DeckPicker)
 
 
 class TestRunFiles:
@@ -125,8 +137,8 @@ class TestRunFiles:
 
         files.save(_snapshot(_make_model(), epoch=1, reward=2.0), new_best=False)
 
-        loaded = load_picker_checkpoint(tmp_path / "latest.pt")
-        assert (loaded.next_epoch, loaded.best_validation_reward) == (2, 2.0)
+        loaded = load_training_checkpoint(tmp_path / "latest.pt", DeckPicker)
+        assert (loaded.next_epoch, loaded.best) == (2, 2.0)
         assert not files.best_path.exists()
 
     def test_a_new_best_writes_the_same_payload_to_latest_and_best(self, tmp_path):
@@ -135,8 +147,8 @@ class TestRunFiles:
         files.save(_snapshot(_make_model(), epoch=2, reward=3.5), new_best=True)
 
         for path in (tmp_path / "latest.pt", files.best_path):
-            loaded = load_picker_checkpoint(path)
-            assert (loaded.next_epoch, loaded.best_validation_reward) == (3, 3.5)
+            loaded = load_training_checkpoint(path, DeckPicker)
+            assert (loaded.next_epoch, loaded.best) == (3, 3.5)
             assert loaded.training_config == {"lr": 3e-4}
 
 

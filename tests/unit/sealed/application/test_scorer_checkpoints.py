@@ -10,7 +10,7 @@ import torch
 
 from sealed.application.scorer_checkpoints import EpochAccuracy, _persist_checkpoint
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.checkpoints import ScorerRunFiles, load_scorer_checkpoint
+from sealed.infrastructure.checkpoints import ScorerRunFiles, load_training_checkpoint
 
 
 def _context(run_dir: Path) -> SimpleNamespace:
@@ -25,7 +25,7 @@ def _context(run_dir: Path) -> SimpleNamespace:
 
 
 def _recorded_best(path: Path) -> float:
-    return load_scorer_checkpoint(path).best_scorer_accuracy
+    return load_training_checkpoint(path, DeckScorer).best
 
 
 class TestBestScorerAccuracyRecorded:

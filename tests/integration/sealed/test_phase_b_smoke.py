@@ -22,7 +22,7 @@ from price_predictor.infrastructure.transformer_store import save_model
 from sealed.application.train_scorer import TrainScorerConfig, TrainScorerUseCase
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
-from sealed.infrastructure.checkpoints import load_scorer_checkpoint
+from sealed.infrastructure.checkpoints import load_training_checkpoint
 from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint
 from tests.unit.sealed.commands import handler
 
@@ -172,7 +172,7 @@ def test_phase_b_smoke(tmp_path):
     phase_b_best = phase_b_dir / config_b.best_checkpoint_name()
 
     # (a) Phase B checkpoint contains both the scorer and its encoder.
-    loaded = load_scorer_checkpoint(phase_b_best)
+    loaded = load_training_checkpoint(phase_b_best, DeckScorer)
     assert loaded.phase == "B"
     assert loaded.card_encoder is not None
     assert loaded.training_config is not None

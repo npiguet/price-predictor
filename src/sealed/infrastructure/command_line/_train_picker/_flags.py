@@ -4,6 +4,8 @@ from its checkpoint."""
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
+from typing import Any
 
 from sealed.infrastructure.command_line._paths import _add_card_embeddings_path
 from sealed.infrastructure.resume import ResumableFlags
@@ -222,6 +224,17 @@ def _add_picker_schedule_flags(parser: argparse.ArgumentParser) -> None:
 ARCHITECTURE_FLAGS: tuple[str, ...] = (
     "d_model", "n_layers", "n_heads", "d_ff", "dropout",
 )
+
+
+def load_checkpoint(path: Path) -> Any:
+    """The picker checkpoint at ``path``. The checkpoints package, and torch
+    with it, load on the first call."""
+    from sealed.domain.deck_picker import DeckPicker
+    from sealed.infrastructure.checkpoints import load_training_checkpoint
+
+    return load_training_checkpoint(path, DeckPicker)
+
+
 _RESUMABLE_PICKER_FLAG_NAMES: tuple[str, ...] = (
     "pools_path", "scorer_checkpoint", "auditor_scorer_checkpoint",
     "cards_path", "card_embeddings_path", "checkpoint_dir",

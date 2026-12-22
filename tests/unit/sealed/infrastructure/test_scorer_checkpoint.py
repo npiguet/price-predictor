@@ -10,15 +10,20 @@ import pytest
 import torch
 
 from price_predictor.infrastructure.torch_checkpoint import MissingCheckpointEntry
+from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from sealed.domain.encoder_model import SealedEncoderConfig, SealedEncoderModel
 from sealed.infrastructure.checkpoints import (
     ScorerRunFiles,
     ScorerSnapshot,
     load_scorer,
-    load_scorer_checkpoint,
+    load_training_checkpoint,
 )
-from tests.unit.sealed.checkpoint_files import edit_checkpoint, save_scorer_checkpoint
+from tests.unit.sealed.checkpoint_files import (
+    edit_checkpoint,
+    save_picker_checkpoint,
+    save_scorer_checkpoint,
+)
 
 
 def _make_model() -> DeckScorer:
@@ -62,13 +67,13 @@ class TestCheckpointRoundTrip:
             training_config={"lr": 1e-3, "epochs": 5},
         )
 
-        loaded = load_scorer_checkpoint(path)
+        loaded = load_training_checkpoint(path, DeckScorer)
 
         assert loaded.next_epoch == 6
-        assert loaded.best_scorer_accuracy == pytest.approx(0.42)
+        assert loaded.best == pytest.approx(0.42)
         assert loaded.training_config == {"lr": 1e-3, "epochs": 5}
-        assert loaded.scorer.config == ScorerConfig()
-        _assert_same_weights(loaded.scorer, model)
+        assert loaded.model.config == ScorerConfig()
+        _assert_same_weights(loaded.model, model)
         assert loaded.phase == "A"
         assert loaded.card_encoder is None
 
@@ -86,7 +91,7 @@ class TestCheckpointRoundTrip:
         encoder = _sealed_encoder()
         save_scorer_checkpoint(path, _make_model(), encoder, epoch=2)
 
-        loaded = load_scorer_checkpoint(path)
+        loaded = load_training_checkpoint(path, DeckScorer)
 
         assert loaded.phase == "B"
         assert isinstance(loaded.card_encoder, SealedEncoderModel)
@@ -108,7 +113,7 @@ class TestCheckpointRoundTrip:
         ))
         save_scorer_checkpoint(path, _make_model(), encoder)
 
-        loaded = load_scorer_checkpoint(path).card_encoder
+        loaded = load_training_checkpoint(path, DeckScorer).card_encoder
 
         assert isinstance(loaded, CardPriceTransformerModel)
         assert loaded.config == encoder.config
@@ -120,7 +125,7 @@ class TestCheckpointRoundTrip:
         model.feat_std.copy_(torch.full((32,), 2.72))
         save_scorer_checkpoint(tmp_path / "test.pt", model)
 
-        model2 = load_scorer_checkpoint(tmp_path / "test.pt").scorer
+        model2 = load_training_checkpoint(tmp_path / "test.pt", DeckScorer).model
 
         torch.testing.assert_close(model2.feat_mean, torch.full((32,), 3.14))
         torch.testing.assert_close(model2.feat_std, torch.full((32,), 2.72))
@@ -128,16 +133,25 @@ class TestCheckpointRoundTrip:
     def test_checkpoint_without_training_config_refused(self, tmp_path):
         path = _save_raw_payload(tmp_path / "no_training_config.pt", best_scorer_accuracy=0.6)
         with pytest.raises(MissingCheckpointEntry, match="'training_config'"):
-            load_scorer_checkpoint(path)
+            load_training_checkpoint(path, DeckScorer)
 
     def test_checkpoint_without_best_scorer_accuracy_refused(self, tmp_path):
         path = _save_raw_payload(tmp_path / "no_metric.pt")
         with pytest.raises(MissingCheckpointEntry, match="'best_scorer_accuracy'"):
-            load_scorer_checkpoint(path)
+            load_training_checkpoint(path, DeckScorer)
+
+    def test_a_picker_checkpoint_is_refused_as_a_scorer_checkpoint(self, tmp_path):
+        path = tmp_path / "picker.pt"
+        save_picker_checkpoint(path, DeckPicker(DeckPickerConfig(embedding_dim=34, n_heads=2)))
+
+        with pytest.raises(MissingCheckpointEntry, match="is not a deck scorer checkpoint"):
+            load_training_checkpoint(path, DeckScorer)
+        with pytest.raises(MissingCheckpointEntry, match="is not a deck scorer checkpoint"):
+            load_scorer(path, "cpu")
 
     def test_a_missing_file_is_refused(self, tmp_path):
         with pytest.raises(FileNotFoundError):
-            load_scorer_checkpoint(tmp_path / "nowhere.pt")
+            load_training_checkpoint(tmp_path / "nowhere.pt", DeckScorer)
 
 
 class TestRestoredOptimizer:
@@ -150,8 +164,8 @@ class TestRestoredOptimizer:
             ScorerSnapshot(model, optimizer, 0, 0.5), new_best=False,
         )
 
-        loaded = load_scorer_checkpoint(tmp_path / "latest.pt")
-        restored = torch.optim.AdamW(loaded.scorer.parameters(), lr=1e-3)
+        loaded = load_training_checkpoint(tmp_path / "latest.pt", DeckScorer)
+        restored = torch.optim.AdamW(loaded.model.parameters(), lr=1e-3)
         loaded.restore(restored, torch.device("cpu"))
 
         saved_steps = [slot["step"] for slot in optimizer.state.values()]
@@ -162,8 +176,8 @@ class TestRestoredOptimizer:
         path = tmp_path / "bare.pt"
         save_scorer_checkpoint(path, _make_model())
         edit_checkpoint(path, lambda payload: payload.update(optimizer_state_dict={}))
-        loaded = load_scorer_checkpoint(path)
-        optimizer = torch.optim.AdamW(loaded.scorer.parameters(), lr=1e-3)
+        loaded = load_training_checkpoint(path, DeckScorer)
+        optimizer = torch.optim.AdamW(loaded.model.parameters(), lr=1e-3)
 
         loaded.restore(optimizer, torch.device("cpu"))
 
@@ -192,7 +206,7 @@ class TestPhaseBSealedEncoderEntries:
         path = tmp_path / "phase_b.pt"
         save_scorer_checkpoint(path, _make_model(), _sealed_encoder())
 
-        encoder = load_scorer_checkpoint(path).card_encoder
+        encoder = load_training_checkpoint(path, DeckScorer).card_encoder
 
         assert any(key.startswith("label_heads.") for key in encoder.state_dict())
 
@@ -201,14 +215,14 @@ class TestPhaseBSealedEncoderEntries:
         self._save(path, rename=("label_heads.", "other_heads."))
 
         with pytest.raises(MissingCheckpointEntry, match=r"'label_heads\.play_score\.\*'"):
-            load_scorer_checkpoint(path)
+            load_training_checkpoint(path, DeckScorer)
 
     def test_a_label_head_under_another_name_is_refused_by_its_name(self, tmp_path):
         path = tmp_path / "phase_b.pt"
         self._save(path, rename=("label_heads.draw_score.", "label_heads.other_score."))
 
         with pytest.raises(MissingCheckpointEntry, match=r"'label_heads\.draw_score\.\*'"):
-            load_scorer_checkpoint(path)
+            load_training_checkpoint(path, DeckScorer)
 
 
 class TestRunFiles:
@@ -223,7 +237,7 @@ class TestRunFiles:
 
         files.save(_snapshot(model, epoch=1, accuracy=0.5), new_best=False)
 
-        assert load_scorer_checkpoint(tmp_path / "latest_x.pt").next_epoch == 2
+        assert load_training_checkpoint(tmp_path / "latest_x.pt", DeckScorer).next_epoch == 2
         assert not (tmp_path / "best_x.pt").exists()
 
     def test_a_new_best_writes_the_same_payload_to_latest_and_best(self, tmp_path):
@@ -233,8 +247,8 @@ class TestRunFiles:
         files.save(_snapshot(model, epoch=2, accuracy=0.8), new_best=True)
 
         for name in ("latest_x.pt", "best_x.pt"):
-            loaded = load_scorer_checkpoint(tmp_path / name)
-            assert (loaded.next_epoch, loaded.best_scorer_accuracy) == (3, 0.8)
+            loaded = load_training_checkpoint(tmp_path / name, DeckScorer)
+            assert (loaded.next_epoch, loaded.best) == (3, 0.8)
             assert loaded.training_config == {"lr": 1e-3}
 
 

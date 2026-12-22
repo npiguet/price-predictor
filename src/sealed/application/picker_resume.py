@@ -15,7 +15,11 @@ from typing import TYPE_CHECKING
 import torch
 
 from sealed.domain.deck_picker import DeckPicker
-from sealed.infrastructure.checkpoints import PickerCheckpoint, load_picker, load_picker_checkpoint
+from sealed.infrastructure.checkpoints import (
+    TrainingCheckpoint,
+    load_picker,
+    load_training_checkpoint,
+)
 
 if TYPE_CHECKING:
     from sealed.application.train_picker import TrainPickerConfig
@@ -59,15 +63,16 @@ class _PickerResume:
     model: DeckPicker
     start_epoch: int = 0
     best_validation_reward: float = float("-inf")
-    resumed: PickerCheckpoint | None = None
+    resumed: TrainingCheckpoint[DeckPicker] | None = None
 
 
 def _checked_picker(
-    checkpoint: PickerCheckpoint, source: str, embedding_dim: int, embeddings_dir: Path,
+    checkpoint: TrainingCheckpoint[DeckPicker], source: str, embedding_dim: int,
+    embeddings_dir: Path,
 ) -> DeckPicker:
     """The checkpoint's picker, refused when it expects card embeddings of
     another width than the stored ones."""
-    picker = checkpoint.picker
+    picker = checkpoint.model
     _check_picker_width(
         _CheckpointWidth(picker.config.embedding_dim, source, _PICKER_REMEDY),
         embedding_dim, embeddings_dir,
@@ -79,16 +84,16 @@ def _resume_or_build_picker(
     config: TrainPickerConfig, embedding_dim: int, embeddings_dir: Path,
 ) -> _PickerResume:
     if config.resume is not None:
-        checkpoint = load_picker_checkpoint(config.resume)
+        checkpoint = load_training_checkpoint(config.resume, DeckPicker)
         picker = _checked_picker(
             checkpoint, f"--resume {config.resume}", embedding_dim, embeddings_dir,
         )
         return _PickerResume(
-            picker, checkpoint.next_epoch, checkpoint.best_validation_reward, resumed=checkpoint,
+            picker, checkpoint.next_epoch, checkpoint.best, resumed=checkpoint,
         )
     if config.picker_checkpoint is not None:
         return _PickerResume(_checked_picker(
-            load_picker_checkpoint(config.picker_checkpoint),
+            load_training_checkpoint(config.picker_checkpoint, DeckPicker),
             f"--picker-checkpoint {config.picker_checkpoint}", embedding_dim, embeddings_dir,
         ))
     return _PickerResume(DeckPicker(config.picker_config(embedding_dim)))
