@@ -80,7 +80,7 @@ def _add_train_transformer(train_subparsers: argparse._SubParsersAction) -> None
 def run_train_sklearn(args: argparse.Namespace) -> int:
     """Train the sklearn model using converted card text files."""
     from price_predictor.application.priced_cards import CardDataPaths
-    from price_predictor.application.sklearn_model import TrainModelUseCase
+    from price_predictor.application.sklearn_model import train_sklearn_model
 
     output_dir = Path(args.output_dir)
     if not require_path_exists(output_dir, "Converted cards directory"):
@@ -93,8 +93,7 @@ def run_train_sklearn(args: argparse.Namespace) -> int:
     if not require_path_exists(printings_path, "Printings file"):
         return 1
     try:
-        use_case = TrainModelUseCase()
-        result = use_case.execute(
+        result = train_sklearn_model(
             cards=CardDataPaths(
                 output_dir=output_dir,
                 prices_path=prices_path,

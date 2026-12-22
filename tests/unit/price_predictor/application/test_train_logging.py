@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from price_predictor.application.priced_cards import CardDataPaths
-from price_predictor.application.sklearn_model import TrainModelUseCase
+from price_predictor.application.sklearn_model import train_sklearn_model
 
 TRAIN_LOGGER = "price_predictor.application.sklearn_model"
 LoggedMessages = Callable[[str], list[str]]
@@ -23,7 +23,7 @@ def logged_messages(
 
     def run(logger_name: str) -> list[str]:
         with caplog.at_level(logging.INFO, logger=logger_name):
-            TrainModelUseCase().execute(card_data_paths, output_path=tmp_path)
+            train_sklearn_model(card_data_paths, tmp_path)
         return [r.message for r in caplog.records]
 
     return run

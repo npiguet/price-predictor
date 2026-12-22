@@ -10,14 +10,18 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
 
+from price_predictor.application.sklearn_model import SklearnPriceModel
+
 _BOLT_TEXT = (
     "name: lightning bolt\nmana cost: {R}\ntypes: instant\n"
     "spell[1]: CARDNAME deals 3 damage to any target."
 )
 
 
-def _sklearn_artifact(predicted_price_eur: float = 2.35, version: str = "20260301-143000") -> dict:
-    """A mock sklearn model artifact that predicts a fixed price."""
+def _sklearn_model(
+    predicted_price_eur: float = 2.35, version: str = "20260301-143000",
+) -> SklearnPriceModel:
+    """A sklearn model that predicts a fixed price."""
     import numpy as np
 
     mock_model = MagicMock()
@@ -26,24 +30,14 @@ def _sklearn_artifact(predicted_price_eur: float = 2.35, version: str = "2026030
     mock_fe = MagicMock()
     mock_fe.transform.return_value = [[1, 2, 3]]
 
-    return {
-        "model": mock_model,
-        "feature_engineering": mock_fe,
-        "model_version": version,
-    }
+    return SklearnPriceModel(mock_model, mock_fe, version)
 
 
 @pytest.fixture
-def mock_model_artifact() -> dict:
-    """Create a mock model artifact that returns a fixed prediction."""
-    return _sklearn_artifact()
-
-
-@pytest.fixture
-def client(mock_model_artifact: dict) -> TestClient:
+def client() -> TestClient:
     from price_predictor.infrastructure.prediction_service import create_app
 
-    app = create_app(mock_model_artifact)
+    app = create_app(_sklearn_model())
     return TestClient(app)
 
 
@@ -139,9 +133,9 @@ class TestStructuredRequestLogging:
     ) -> None:
         from price_predictor.infrastructure.prediction_service import create_app
 
-        artifact = _sklearn_artifact(version="broken-model")
-        artifact["model"].predict.side_effect = RuntimeError("model crashed")
-        error_client = TestClient(create_app(artifact))
+        model = _sklearn_model(version="broken-model")
+        model.regressor.predict.side_effect = RuntimeError("model crashed")
+        error_client = TestClient(create_app(model))
 
         entry = _logged_request(error_client, caplog, "name: test card\ntypes: instant\n")
         assert entry["event"] == "evaluate_request"
@@ -198,7 +192,7 @@ class TestDualModelResponse:
                              "3": 10, "damage": 11, "to": 12, "any": 13, "target": 14,
                              "mana": 15, "cost": 16})
 
-        app = create_app(_sklearn_artifact(), transformer_artifact=transformer_artifact,
+        app = create_app(_sklearn_model(), transformer_artifact=transformer_artifact,
                           tokenizer=tok)
 
         response = _post_card(TestClient(app), _BOLT_TEXT)
@@ -215,7 +209,7 @@ class TestDualModelResponse:
         """When no transformer loaded, transformer is null."""
         from price_predictor.infrastructure.prediction_service import create_app
 
-        app = create_app(_sklearn_artifact(), transformer_artifact=None)
+        app = create_app(_sklearn_model(), transformer_artifact=None)
 
         response = _post_card(TestClient(app), _BOLT_TEXT)
         assert response.status_code == 200
@@ -228,7 +222,7 @@ class TestDualModelResponse:
         """Response must have exactly sklearn and transformer keys at top level."""
         from price_predictor.infrastructure.prediction_service import create_app
 
-        app = create_app(_sklearn_artifact(predicted_price_eur=1.0, version="test"))
+        app = create_app(_sklearn_model(predicted_price_eur=1.0, version="test"))
 
         data = _post_card(TestClient(app), "name: test\ntypes: instant\n").json()
         assert set(data.keys()) == {"sklearn", "transformer"}

@@ -67,13 +67,12 @@ def _writes_csv(args: argparse.Namespace, per_card: list[dict]) -> bool:
 
 def run_evaluate_sklearn(args: argparse.Namespace) -> int:
     """Evaluate the sklearn model on validation data."""
-    from price_predictor.application.sklearn_model import EvaluateModelUseCase
+    from price_predictor.application.sklearn_model import evaluate_sklearn_model
     from price_predictor.infrastructure.sklearn_model_files import ModelNotFoundError
 
     model_path = Path(args.model_path)
     try:
-        use_case = EvaluateModelUseCase()
-        result = use_case.execute(
+        result = evaluate_sklearn_model(
             model_path=model_path,
             cards=card_data_paths(args),
             validation_fraction=args.validation_fraction,

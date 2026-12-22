@@ -54,15 +54,10 @@ class TestRunServe:
         assert "not found" in caplog.text.lower()
 
     @patch("uvicorn.run")
-    @patch("price_predictor.infrastructure.sklearn_model_files.load_model")
+    @patch("price_predictor.application.sklearn_model.SklearnPriceModel.load")
     def test_calls_uvicorn_run_on_success(
-        self, mock_load: MagicMock, mock_run: MagicMock, tmp_path: Path
+        self, _mock_load: MagicMock, mock_run: MagicMock, tmp_path: Path
     ) -> None:
-        mock_load.return_value = {
-            "model": MagicMock(),
-            "feature_engineering": MagicMock(),
-        }
-
         parser = build_parser()
         args = parser.parse_args([
             "serve",

@@ -1,4 +1,4 @@
-"""Tests for TrainModelUseCase."""
+"""Tests for train_sklearn_model."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from price_predictor.application.priced_cards import CardDataPaths
-from price_predictor.application.sklearn_model import TrainModelUseCase
+from price_predictor.application.sklearn_model import train_sklearn_model
 
 
 @pytest.fixture
@@ -36,10 +36,9 @@ def train_kwargs(
     }
 
 
-class TestTrainModelUseCase:
+class TestTrainSklearnModel:
     def test_train_produces_trained_model(self, train_kwargs: dict) -> None:
-        use_case = TrainModelUseCase()
-        result = use_case.execute(**train_kwargs)
+        result = train_sklearn_model(**train_kwargs)
         assert result.trained_model.card_count > 0
         assert result.trained_model.model_version
         assert result.trained_model.price_range_min_eur > 0
@@ -47,22 +46,18 @@ class TestTrainModelUseCase:
         assert result.model_path.exists()
 
     def test_skip_report_has_reasons(self, train_kwargs: dict) -> None:
-        use_case = TrainModelUseCase()
-        result = use_case.execute(**train_kwargs)
+        result = train_sklearn_model(**train_kwargs)
         assert isinstance(result.skipped_reasons, dict)
 
     def test_model_is_saved(self, train_kwargs: dict, tmp_path: Path) -> None:
-        use_case = TrainModelUseCase()
-        result = use_case.execute(**train_kwargs)
+        result = train_sklearn_model(**train_kwargs)
         assert result.model_path.exists()
         latest = tmp_path / "latest.joblib"
         assert latest.exists()
 
     def test_reproducible_training(self, train_kwargs: dict, tmp_path: Path) -> None:
-        use_case1 = TrainModelUseCase()
-        result1 = use_case1.execute(**{**train_kwargs, "output_path": tmp_path / "run1"})
-        use_case2 = TrainModelUseCase()
-        result2 = use_case2.execute(**{**train_kwargs, "output_path": tmp_path / "run2"})
+        result1 = train_sklearn_model(**{**train_kwargs, "output_path": tmp_path / "run1"})
+        result2 = train_sklearn_model(**{**train_kwargs, "output_path": tmp_path / "run2"})
         assert result1.trained_model.card_count == result2.trained_model.card_count
 
     def test_insufficient_data_raises(self, tmp_path: Path) -> None:
@@ -76,9 +71,8 @@ class TestTrainModelUseCase:
         prices.write_text('{"meta":{},"data":{}}')
         printings = tmp_path / "printings.json"
         printings.write_text('{"meta":{},"data":{}}')
-        use_case = TrainModelUseCase()
         with pytest.raises(ValueError, match="[Ii]nsufficient"):
-            use_case.execute(
+            train_sklearn_model(
                 cards=CardDataPaths(
                     output_dir=cards_dir,
                     prices_path=prices,
@@ -96,8 +90,7 @@ class TestTrainModelUseCase:
         from cards.domain.mana_cost import ManaCost
         from cards.domain.printing_data import PrintingData
 
-        use_case = TrainModelUseCase()
-        result = use_case.execute(**train_kwargs)
+        result = train_sklearn_model(**train_kwargs)
         artifact = joblib.load(result.model_path)
         fe = artifact["feature_engineering"]
 

@@ -9,7 +9,6 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any
 
-import numpy as np
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
@@ -20,7 +19,9 @@ from price_predictor.application.price_transformer import (
     PriceTransformerPredictor,
     shifted_log_to_eur,
 )
+from price_predictor.application.sklearn_model import SklearnPriceModel
 from price_predictor.domain.card_name_resolver import CardNameResolver
+from price_predictor.domain.price_model import PriceEstimate
 
 logger = logging.getLogger(__name__)
 
@@ -59,17 +60,6 @@ def _resolve_printing_data(
     return resolver.lookup_printing_data(card_name)
 
 
-def _run_sklearn_prediction(
-    artifact: dict[str, Any], card: Card
-) -> tuple[float, str]:
-    """Run sklearn inference and return (predicted_price_eur, model_version)."""
-    fe = artifact["feature_engineering"]
-    model = artifact["model"]
-    X = fe.transform([card])
-    log_price = model.predict(X)[0]
-    return round(float(np.exp(log_price)), 2), artifact["model_version"]
-
-
 def _run_transformer_prediction(
     artifact: dict[str, Any] | None,
     body: str,
@@ -97,16 +87,15 @@ def _run_transformer_prediction(
 
 
 def _build_response(
-    sklearn_price: float,
-    sklearn_version: str,
+    sklearn: PriceEstimate,
     transformer: dict[str, Any] | None,
 ) -> JSONResponse:
     return JSONResponse(
         status_code=200,
         content={
             "sklearn": {
-                "predicted_price_eur": sklearn_price,
-                "model_version": sklearn_version,
+                "predicted_price_eur": sklearn.predicted_price_eur,
+                "model_version": sklearn.model_version,
             },
             "transformer": transformer,
         },
@@ -144,8 +133,7 @@ def _parse_request(body: str, printing_data: PrintingData | None) -> _CardReques
 
 def _prediction_log_fields(
     card_request: _CardRequest,
-    sklearn_price: float,
-    sklearn_version: str,
+    sklearn: PriceEstimate,
     transformer_result: dict[str, Any] | None,
 ) -> dict[str, Any]:
     """The fields a successful prediction adds to its request log entry."""
@@ -154,8 +142,8 @@ def _prediction_log_fields(
         "card_name": card.name,
         "card_types": list(card.types),
         "card_mana_cost": card_request.converted.mana_cost_line(),
-        "sklearn_predicted_price_eur": sklearn_price,
-        "sklearn_model_version": sklearn_version,
+        "sklearn_predicted_price_eur": sklearn.predicted_price_eur,
+        "sklearn_model_version": sklearn.model_version,
     }
     if transformer_result:
         log_extra["transformer_predicted_price_eur"] = transformer_result["predicted_price_eur"]
@@ -165,9 +153,7 @@ def _prediction_log_fields(
 
 def _predict_response(state: Any, card_request: _CardRequest, start: float) -> JSONResponse:
     """Run every loaded model on the card, log the request and build the response."""
-    sklearn_price, sklearn_version = _run_sklearn_prediction(
-        state.model_artifact, card_request.card,
-    )
+    sklearn = state.sklearn_model.estimate(card_request.card)
     transformer_result = _run_transformer_prediction(
         state.transformer_artifact,
         card_request.body,
@@ -175,21 +161,21 @@ def _predict_response(state: Any, card_request: _CardRequest, start: float) -> J
         state.tokenizer,
     )
     _log_request(start, 200, **_prediction_log_fields(
-        card_request, sklearn_price, sklearn_version, transformer_result,
+        card_request, sklearn, transformer_result,
     ))
-    return _build_response(sklearn_price, sklearn_version, transformer_result)
+    return _build_response(sklearn, transformer_result)
 
 
 def create_app(
-    model_artifact: dict[str, Any],
+    sklearn_model: SklearnPriceModel,
     transformer_artifact: dict[str, Any] | None = None,
     printing_data_map: dict | None = None,
     tokenizer: Any | None = None,
 ) -> FastAPI:
-    """Create a FastAPI application with the given model artifact(s).
+    """Create a FastAPI application with the given price model(s).
 
     Args:
-        model_artifact: Dict with 'model', 'feature_engineering', and 'model_version' keys.
+        sklearn_model: The model every request is priced with.
         transformer_artifact: Optional dict with 'model', 'config', and 'model_version' keys.
         tokenizer: Optional MtgTokenizer for transformer predictions.
 
@@ -197,7 +183,7 @@ def create_app(
         Configured FastAPI application.
     """
     app = FastAPI(title="Price Predictor Service")
-    app.state.model_artifact = model_artifact
+    app.state.sklearn_model = sklearn_model
     app.state.transformer_artifact = transformer_artifact
     app.state.printing_data_map = printing_data_map or {}
     app.state.card_name_resolver = (

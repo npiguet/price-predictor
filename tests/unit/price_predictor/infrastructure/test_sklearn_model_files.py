@@ -3,6 +3,7 @@
 import re
 from pathlib import Path
 
+import joblib
 import pytest
 
 from price_predictor.infrastructure.sklearn_model_files import (
@@ -50,7 +51,7 @@ class TestSaveModel:
 
         latest_path = tmp_path / "latest.joblib"
         loaded = load_model(latest_path)
-        assert loaded == {"version": 2}
+        assert loaded == {"version": 2, "model_version": "v2"}
 
 
 class TestLoadModel:
@@ -59,9 +60,19 @@ class TestLoadModel:
         _, model_path = save_model(artifact, tmp_path, version="test")
 
         loaded = load_model(model_path)
-        assert loaded == artifact
+        assert loaded == {**artifact, "model_version": "test"}
 
     def test_raises_model_not_found_for_missing_path(self, tmp_path: Path):
         non_existent = tmp_path / "does_not_exist.joblib"
         with pytest.raises(ModelNotFoundError, match="Model file not found"):
             load_model(non_existent)
+
+    def test_the_latest_copy_names_the_version_it_was_saved_under(self, tmp_path: Path):
+        version, _ = save_model({"model": "mock"}, tmp_path)
+
+        assert load_model(tmp_path / "latest.joblib")["model_version"] == version
+
+    def test_a_file_without_a_version_is_named_after_itself(self, tmp_path: Path):
+        joblib.dump({"model": "mock"}, tmp_path / "latest.joblib")
+
+        assert load_model(tmp_path / "latest.joblib")["model_version"] == "latest"

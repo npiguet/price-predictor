@@ -1,4 +1,4 @@
-"""Tests for PredictPriceUseCase."""
+"""Tests for SklearnPriceModel."""
 
 from __future__ import annotations
 
@@ -9,15 +9,14 @@ import pytest
 from cards.domain.converted_card import Card
 from cards.domain.mana_cost import ManaCost
 from price_predictor.application.priced_cards import CardDataPaths
-from price_predictor.application.sklearn_model import PredictPriceUseCase, TrainModelUseCase
+from price_predictor.application.sklearn_model import SklearnPriceModel, train_sklearn_model
 from price_predictor.infrastructure.sklearn_model_files import ModelNotFoundError
 
 
 @pytest.fixture
 def trained_model_path(fixtures_dir: Path, tmp_path: Path) -> Path:
     """Train a small model on fixture data and return the model path."""
-    use_case = TrainModelUseCase()
-    result = use_case.execute(
+    result = train_sklearn_model(
         cards=CardDataPaths(
             output_dir=fixtures_dir / "converted_cards_training",
             prices_path=fixtures_dir / "allprices_sample.json",
@@ -30,7 +29,7 @@ def trained_model_path(fixtures_dir: Path, tmp_path: Path) -> Path:
     return result.model_path
 
 
-class TestPredictPriceUseCase:
+class TestSklearnPriceModel:
     def test_predict_with_complete_attributes(self, trained_model_path: Path) -> None:
         card = Card(
             name="Test Creature",
@@ -42,8 +41,7 @@ class TestPredictPriceUseCase:
             keywords=["Trample"],
             converted_ability_text="Trample",
         )
-        use_case = PredictPriceUseCase()
-        result = use_case.execute(card, trained_model_path)
+        result = SklearnPriceModel.load(trained_model_path).estimate(card)
         assert result.predicted_price_eur > 0
         assert result.model_version
 
@@ -53,8 +51,7 @@ class TestPredictPriceUseCase:
             types=["Creature"],
             mana_cost=ManaCost.parse("2 W"),
         )
-        use_case = PredictPriceUseCase()
-        result = use_case.execute(card, trained_model_path)
+        result = SklearnPriceModel.load(trained_model_path).estimate(card)
         assert result.predicted_price_eur > 0
 
     def test_predict_made_up_card(self, trained_model_path: Path) -> None:
@@ -65,8 +62,7 @@ class TestPredictPriceUseCase:
             converted_ability_text="Whenever a creature dies, draw a card and lose 1 life.",
             ability_count=2,
         )
-        use_case = PredictPriceUseCase()
-        result = use_case.execute(card, trained_model_path)
+        result = SklearnPriceModel.load(trained_model_path).estimate(card)
         assert result.predicted_price_eur > 0
 
     def test_same_input_same_output(self, trained_model_path: Path) -> None:
@@ -78,13 +74,11 @@ class TestPredictPriceUseCase:
             converted_ability_text="Deal 3 damage to any target.",
             ability_count=1,
         )
-        use_case = PredictPriceUseCase()
-        r1 = use_case.execute(card, trained_model_path)
-        r2 = use_case.execute(card, trained_model_path)
+        r1 = SklearnPriceModel.load(trained_model_path).estimate(card)
+        r2 = SklearnPriceModel.load(trained_model_path).estimate(card)
         assert r1.predicted_price_eur == r2.predicted_price_eur
 
     def test_model_not_found_raises(self) -> None:
         card = Card(name="Test", types=["Creature"])
-        use_case = PredictPriceUseCase()
         with pytest.raises(ModelNotFoundError):
-            use_case.execute(card, Path("nonexistent/model.joblib"))
+            SklearnPriceModel.load(Path("nonexistent/model.joblib")).estimate(card)

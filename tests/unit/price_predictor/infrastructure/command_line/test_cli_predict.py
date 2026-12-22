@@ -56,20 +56,20 @@ class TestThePredictorsNameTheirModel:
 
     def test_the_sklearn_prediction_reads_the_named_model(self, monkeypatch, tmp_path) -> None:
         from pathlib import Path
+        from types import SimpleNamespace
 
-        from price_predictor.application import sklearn_model as predict_module
+        from price_predictor.application import sklearn_model
+        from price_predictor.domain.price_model import PriceEstimate
         from price_predictor.infrastructure.command_line import _main as cli
         from price_predictor.infrastructure.command_line import _predict as cli_predict
 
         seen = {}
 
-        class FakeUseCase:
-            def execute(self, card, model_path):
-                seen["model_path"] = model_path
-                from types import SimpleNamespace
-                return SimpleNamespace(predicted_price_eur=1.0, model_version="v")
+        def load(model_path):
+            seen["model_path"] = model_path
+            return SimpleNamespace(estimate=lambda _card: PriceEstimate(1.0, "v"))
 
-        monkeypatch.setattr(predict_module, "PredictPriceUseCase", FakeUseCase)
+        monkeypatch.setattr(sklearn_model.SklearnPriceModel, "load", load)
         monkeypatch.setattr(cli_predict, "_resolve_optional_printing_data", lambda name: None)
         model = tmp_path / "models" / "run" / "latest.joblib"
         args = build_parser().parse_args([

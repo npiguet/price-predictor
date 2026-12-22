@@ -38,19 +38,18 @@ def run_serve(args: argparse.Namespace) -> int:
     """Execute the serve command."""
     import uvicorn
 
+    from price_predictor.application.sklearn_model import SklearnPriceModel
     from price_predictor.infrastructure.prediction_service import create_app
-    from price_predictor.infrastructure.sklearn_model_files import ModelNotFoundError, load_model
+    from price_predictor.infrastructure.sklearn_model_files import ModelNotFoundError
 
     model_path = Path(args.model_path)
     logger.info("Loading model from %s...", model_path)
 
     try:
-        artifact = load_model(model_path)
+        sklearn_model = SklearnPriceModel.load(model_path)
     except ModelNotFoundError:
         logger.error("Model file not found at %s", model_path)
         return 2
-
-    artifact["model_version"] = model_path.stem
 
     transformer_artifact, tokenizer = _load_optional_transformer_bundle(
         Path(args.vocab_path), Path(args.transformer_path),
@@ -70,7 +69,7 @@ def run_serve(args: argparse.Namespace) -> int:
     else:
         logger.info("MTGJSON files not found — printing-data lookup disabled.")
 
-    app = create_app(artifact, transformer_artifact=transformer_artifact,
+    app = create_app(sklearn_model, transformer_artifact=transformer_artifact,
                       printing_data_map=printing_data_map, tokenizer=tokenizer)
     logger.info("Prediction service started on http://%s:%d", args.host, args.port)
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")

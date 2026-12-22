@@ -20,11 +20,12 @@ def generate_model_version() -> str:
 
 
 def save_model(
-    model_artifact: Any,
+    model_artifact: dict[str, Any],
     output_dir: str | Path,
     version: str | None = None,
 ) -> tuple[str, Path]:
-    """Save a model artifact to disk.
+    """Save a model artifact, with its version as ``model_version``, as
+    ``{version}.joblib`` and ``latest.joblib``.
 
     Returns (version, path) tuple.
     """
@@ -35,7 +36,7 @@ def save_model(
         version = generate_model_version()
 
     model_path = output_dir / f"{version}.joblib"
-    joblib.dump(model_artifact, model_path)
+    joblib.dump({**model_artifact, "model_version": version}, model_path)
 
     # Update latest symlink/copy
     latest_path = output_dir / "latest.joblib"
@@ -46,12 +47,15 @@ def save_model(
     return version, model_path
 
 
-def load_model(model_path: str | Path) -> Any:
-    """Load a model artifact from disk.
+def load_model(model_path: str | Path) -> dict[str, Any]:
+    """Load a model artifact from disk. Its ``model_version`` is the file's
+    name when the file records none.
 
     Raises ModelNotFoundError if the file doesn't exist.
     """
     model_path = Path(model_path)
     if not model_path.exists():
         raise ModelNotFoundError(f"Model file not found: {model_path}")
-    return joblib.load(model_path)
+    artifact = joblib.load(model_path)
+    artifact.setdefault("model_version", model_path.stem)
+    return artifact

@@ -12,9 +12,8 @@ from fastapi.testclient import TestClient
 from cards.domain.converted_card import ConvertedCardText, parse_converted_text
 from cards.domain.printing_data import PrintingData
 from price_predictor.application.priced_cards import CardDataPaths
-from price_predictor.application.sklearn_model import PredictPriceUseCase, TrainModelUseCase
+from price_predictor.application.sklearn_model import SklearnPriceModel, train_sklearn_model
 from price_predictor.infrastructure.prediction_service import create_app
-from price_predictor.infrastructure.sklearn_model_files import load_model
 
 FIXTURES_DIR = Path(__file__).parents[1] / "fixtures"
 
@@ -23,8 +22,7 @@ FIXTURES_DIR = Path(__file__).parents[1] / "fixtures"
 def trained_model_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Train a real model for integration tests."""
     tmp = tmp_path_factory.mktemp("models")
-    use_case = TrainModelUseCase()
-    use_case.execute(
+    train_sklearn_model(
         cards=CardDataPaths(
             output_dir=FIXTURES_DIR / "converted_cards",
             prices_path=FIXTURES_DIR / "allprices_sample.json",
@@ -45,9 +43,7 @@ def model_path(trained_model_dir: Path) -> Path:
 @pytest.fixture(scope="module")
 def integration_client(model_path: Path) -> TestClient:
     """Create a TestClient with a real trained model."""
-    artifact = load_model(model_path)
-    artifact["model_version"] = model_path.stem
-    app = create_app(artifact)
+    app = create_app(SklearnPriceModel.load(model_path))
     return TestClient(app)
 
 
@@ -85,8 +81,7 @@ class TestServerIntegration:
         # Same card through standalone use case — parse from identical text so
         # converted_ability_text and all fields match exactly what the server sees
         card = parse_converted_text(ConvertedCardText(BOLT_SCRIPT))
-        use_case = PredictPriceUseCase()
-        standalone = use_case.execute(card, model_path)
+        standalone = SklearnPriceModel.load(model_path).estimate(card)
 
         assert service_price == standalone.predicted_price_eur
 
@@ -170,9 +165,7 @@ def printing_data_client(
     model_path: Path, printing_data_map: dict[str, PrintingData],
 ) -> TestClient:
     """Create a TestClient with a real trained model and a printing_data_map."""
-    artifact = load_model(model_path)
-    artifact["model_version"] = model_path.stem
-    app = create_app(artifact, printing_data_map=printing_data_map)
+    app = create_app(SklearnPriceModel.load(model_path), printing_data_map=printing_data_map)
     return TestClient(app)
 
 

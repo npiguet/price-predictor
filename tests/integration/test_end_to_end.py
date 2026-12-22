@@ -11,9 +11,9 @@ from cards.domain.converted_card import Card
 from cards.domain.mana_cost import ManaCost
 from price_predictor.application.priced_cards import CardDataPaths
 from price_predictor.application.sklearn_model import (
-    EvaluateModelUseCase,
-    PredictPriceUseCase,
-    TrainModelUseCase,
+    SklearnPriceModel,
+    evaluate_sklearn_model,
+    train_sklearn_model,
 )
 
 
@@ -22,8 +22,7 @@ class TestEndToEnd:
     def test_full_pipeline(self, tmp_path: Path, fixtures_dir: Path) -> None:
         """Train → predict → evaluate full pipeline."""
         # 1. Train
-        train_uc = TrainModelUseCase()
-        train_result = train_uc.execute(
+        train_result = train_sklearn_model(
             cards=CardDataPaths(
                 output_dir=fixtures_dir / "converted_cards",
                 prices_path=fixtures_dir / "allprices_sample.json",
@@ -38,7 +37,6 @@ class TestEndToEnd:
         assert train_result.trained_model.card_count > 0
 
         # 2. Predict a known card
-        predict_uc = PredictPriceUseCase()
         card = Card(
             name="Grizzly Bears",
             types=["Creature"],
@@ -47,7 +45,7 @@ class TestEndToEnd:
             power="2",
             toughness="2",
         )
-        prediction = predict_uc.execute(card, model_path)
+        prediction = SklearnPriceModel.load(model_path).estimate(card)
         assert prediction.predicted_price_eur > 0
 
         # 3. Predict a made-up card
@@ -65,12 +63,11 @@ class TestEndToEnd:
             ),
             ability_count=2,
         )
-        made_up_pred = predict_uc.execute(made_up, model_path)
+        made_up_pred = SklearnPriceModel.load(model_path).estimate(made_up)
         assert made_up_pred.predicted_price_eur > 0
 
         # 4. Evaluate
-        eval_uc = EvaluateModelUseCase()
-        eval_result = eval_uc.execute(
+        eval_result = evaluate_sklearn_model(
             model_path=model_path,
             cards=CardDataPaths(
                 output_dir=fixtures_dir / "converted_cards",
@@ -85,8 +82,7 @@ class TestEndToEnd:
 
     def test_predictions_reproducible(self, tmp_path: Path, fixtures_dir: Path) -> None:
         """Same model + same input = same output across multiple runs."""
-        train_uc = TrainModelUseCase()
-        train_result = train_uc.execute(
+        train_result = train_sklearn_model(
             cards=CardDataPaths(
                 output_dir=fixtures_dir / "converted_cards",
                 prices_path=fixtures_dir / "allprices_sample.json",
@@ -103,9 +99,8 @@ class TestEndToEnd:
             converted_ability_text="Deal 3 damage.",
             ability_count=1,
         )
-        predict_uc = PredictPriceUseCase()
-        r1 = predict_uc.execute(card, train_result.model_path)
-        r2 = predict_uc.execute(card, train_result.model_path)
+        r1 = SklearnPriceModel.load(train_result.model_path).estimate(card)
+        r2 = SklearnPriceModel.load(train_result.model_path).estimate(card)
         assert r1.predicted_price_eur == r2.predicted_price_eur
 
     def test_train_with_printing_data_and_predict(
@@ -115,8 +110,7 @@ class TestEndToEnd:
         verify the model loads and predicts without error, and the feature
         engineering has the new feature count (593 = 93 dense + 500 tfidf)."""
         # Train with the training fixtures (which include cards with printing data)
-        train_uc = TrainModelUseCase()
-        train_result = train_uc.execute(
+        train_result = train_sklearn_model(
             cards=CardDataPaths(
                 output_dir=fixtures_dir / "converted_cards_training",
                 prices_path=fixtures_dir / "allprices_sample.json",
@@ -147,8 +141,7 @@ class TestEndToEnd:
             power="2",
             toughness="2",
         )
-        predict_uc = PredictPriceUseCase()
-        prediction = predict_uc.execute(card_without_pd, model_path)
+        prediction = SklearnPriceModel.load(model_path).estimate(card_without_pd)
         assert prediction.predicted_price_eur > 0
 
         # Predict with a card that has printing_data -- should also work
@@ -170,5 +163,5 @@ class TestEndToEnd:
                 legalities=["commander", "legacy", "vintage", "modern"],
             ),
         )
-        prediction_with_printing_data = predict_uc.execute(card_with_pd, model_path)
+        prediction_with_printing_data = SklearnPriceModel.load(model_path).estimate(card_with_pd)
         assert prediction_with_printing_data.predicted_price_eur > 0

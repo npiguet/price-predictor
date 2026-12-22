@@ -96,7 +96,7 @@ def _read_card_text(args: argparse.Namespace) -> str | None:
 def run_predict_sklearn(args: argparse.Namespace) -> int:
     """Predict with the sklearn model using converted card text."""
     from cards.domain.converted_card import ConvertedCardText, parse_converted_text
-    from price_predictor.application.sklearn_model import PredictPriceUseCase
+    from price_predictor.application.sklearn_model import SklearnPriceModel
     from price_predictor.infrastructure.sklearn_model_files import ModelNotFoundError
 
     card_text = _read_card_text(args)
@@ -116,8 +116,7 @@ def run_predict_sklearn(args: argparse.Namespace) -> int:
 
     model_path = Path(args.model_path)
     try:
-        use_case = PredictPriceUseCase()
-        result = use_case.execute(card, model_path)
+        result = SklearnPriceModel.load(model_path).estimate(card)
     except ModelNotFoundError:
         logger.error("Model not found at %s. Run 'train sklearn' first.", model_path)
         return 2
