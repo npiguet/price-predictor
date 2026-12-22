@@ -22,10 +22,9 @@ class TestAlteredCardManaCostIsParseable:
     """An altered card's cost once reached the manabase as the perturbed *script's* raw
     ``ManaCost:`` line verbatim -- Forge's own space-separated shards, e.g.
     ``"2 R R"``. `compute_basic_lands` reads its input through
-    `convert_mana_cost`, which extracts mana symbols with a ``{...}`` regex
+    `ManaCost.parse_braces`, which extracts mana symbols with a ``{...}`` regex
     and expects the *converted corpus's* brace-delimited shape (``"{2}{R}
-    {R}"``). Fed the raw shards, that regex matches nothing,
-    `convert_mana_cost` returns ``""``, and `ManaCost.parse` reads every
+    {R}"``). Fed the raw shards, that regex matches nothing, and it reads every
     altered card as costless -- silently, every time, not just when the line is
     missing. The deck still gets built and still looks plausible (a file
     full of 40-card decks), which is exactly the failure class this whole
@@ -67,7 +66,7 @@ class TestAlteredCardManaCostIsParseable:
         """Forge's own literal spelling for a land's ``ManaCost:`` line is
         the two words ``no cost``, not a color shard. Brace-wrapping splits
         it into two "shards" (``{no}{cost}``) -- this pins that
-        ``convert_mana_cost`` rejoins them back to the exact literal
+        ``ManaCost.parse_braces`` rejoins them back to the exact literal
         ``ManaCost.parse`` special-cases, rather than the fix turning a land
         into a card with bogus, unparseable mana symbols."""
         from sealed.domain.deck import compute_basic_lands

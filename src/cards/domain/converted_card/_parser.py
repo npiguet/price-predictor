@@ -25,18 +25,6 @@ _ABILITY_LINE_RE = re.compile(
     rf"^(?:{'|'.join(map(re.escape, ABILITY_LINE_KINDS))})(?:\[\d+\])?:"
 )
 
-# Pattern for the {X}{Y}{Z} mana cost format.
-MANA_BRACE_RE = re.compile(r"\{([^}]+)\}")
-
-
-def convert_mana_cost(raw: str) -> str:
-    """Convert brace-delimited mana cost to space-separated Forge format.
-
-    E.g. ``{2}{U}{U}`` becomes ``2 U U``.
-    """
-    return " ".join(mana_cost_symbols(raw))
-
-
 _COLOR_LETTER_BY_NAME: dict[str, str] = dict(
     zip(("white", "blue", "black", "red", "green"), WUBRG)
 )
@@ -150,7 +138,7 @@ def _mana_cost(fields: dict[str, str]) -> ManaCost | None:
     mana_cost_raw = fields.get("mana cost", "").strip()
     if not mana_cost_raw:
         return None
-    return ManaCost.parse(convert_mana_cost(mana_cost_raw))
+    return ManaCost.parse_braces(mana_cost_raw)
 
 
 def _power_toughness(fields: dict[str, str]) -> tuple[str | None, str | None]:
@@ -219,8 +207,7 @@ def _clause_mana(add_clause: str) -> ManaProduction:
     colors: set[str] = set()
     produces_colorless = False
     mana_count = 0
-    for match in MANA_BRACE_RE.finditer(add_clause):
-        symbol = match.group(1).upper()
+    for symbol in map(str.upper, mana_cost_symbols(add_clause)):
         if symbol in _WUBRG_SET:
             colors.add(symbol)
             mana_count += 1

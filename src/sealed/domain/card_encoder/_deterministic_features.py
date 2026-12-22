@@ -10,14 +10,13 @@ from __future__ import annotations
 import numpy as np
 
 from cards.domain.converted_card import (
-    MANA_BRACE_RE,
     Card,
     ConvertedCardText,
     parse_combat_stat,
     parse_converted_text,
     parse_mana_production,
 )
-from cards.domain.mana_cost import WUBRG, ManaCost
+from cards.domain.mana_cost import WUBRG, ManaCost, mana_cost_symbols
 from sealed.domain.card_embedding_layout import (
     COLOR_FLAGS,
     COLOR_PIPS,
@@ -87,10 +86,7 @@ def _fill_mana_cost_features(
 
 
 def _count_x_in_cost(converted: ConvertedCardText) -> int:
-    cost_line = converted.mana_cost_line()
-    if cost_line is None:
-        return 0
-    return sum(1 for m in MANA_BRACE_RE.finditer(cost_line) if m.group(1) == "X")
+    return mana_cost_symbols(converted.mana_cost_line() or "").count("X")
 
 
 def _fill_color_flags(feats: np.ndarray, card: Card) -> None:

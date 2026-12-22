@@ -48,3 +48,12 @@ def test_the_front_faces_mana_cost_wins_over_the_back_faces():
 def test_a_single_faced_cards_mana_cost_is_read():
     text = "name: lightning bolt\nmana cost: {R}\ntypes: instant\nspell[1]: deal 3 damage."
     assert ConvertedCardText(text).mana_cost_line() == "{R}"
+
+
+def test_the_name_is_the_front_faces_with_its_case():
+    text = "  Name:  Fire \nmana cost: {1}{R}\nALTERNATE\nname: Ice\n"
+    assert ConvertedCardText(text).name() == "Fire"
+
+
+def test_a_text_without_a_name_line_has_no_name():
+    assert ConvertedCardText("types: creature\n").name() is None

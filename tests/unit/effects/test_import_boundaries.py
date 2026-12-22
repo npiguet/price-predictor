@@ -26,6 +26,7 @@ _SRC = Path(__file__).resolve().parents[3] / "src"
 # restricts the import to those names, which is how FR-002 words the two rows
 # that name a single symbol.
 _ALLOWED: dict[str, set[str] | None] = {
+    "cards.domain.converted_card": {"ConvertedCardText"},
     "cards.domain.tokenizer": None,
     "cards.infrastructure.vocabulary_file": None,
     "cards.application.build_vocabulary": None,

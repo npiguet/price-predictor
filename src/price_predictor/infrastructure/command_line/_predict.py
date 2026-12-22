@@ -140,8 +140,8 @@ def run_predict_transformer(args: argparse.Namespace) -> int:
     if card_text is None:
         return 1
 
-    from cards.domain.tokenizer import extract_card_name
-    card_name = extract_card_name(card_text)
+    from cards.domain.converted_card import ConvertedCardText
+    card_name = ConvertedCardText(card_text).name()
     printing_data: PrintingData | None = None
     if card_name:
         printing_data = _resolve_optional_printing_data(card_name)

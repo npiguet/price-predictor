@@ -19,9 +19,8 @@ import logging
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from cards.domain.converted_card import Card
+from cards.domain.converted_card import Card, ConvertedCardText
 from cards.domain.printing_data import PrintingData
-from cards.domain.tokenizer import extract_card_name
 from cards.infrastructure.converted_card_files import parse_converted_cards
 from price_predictor.domain.card_name_resolver import CardNameResolver
 
@@ -126,7 +125,7 @@ def load_training_samples(
             unreadable_or_unnamed += 1
             continue
 
-        card_name = extract_card_name(text)
+        card_name = ConvertedCardText(text).name()
         if not card_name:
             unreadable_or_unnamed += 1
             continue

@@ -125,7 +125,7 @@ class TestManaCostParse:
 
 
 class TestSlashedAndCompactShards:
-    """A shard reads the same with the converted text's slashes (``convert_mana_cost``
+    """A shard reads the same with the converted text's slashes (``parse_braces``
     keeps them: ``{W/U}`` -> ``W/U``) as in Forge's compact spelling; mana value
     by CR 202.3 (a hybrid symbol's largest component, a Phyrexian symbol 1)."""
 
@@ -188,6 +188,10 @@ class TestBraceNotation:
     def test_no_cost_is_none(self):
         assert ManaCost.parse_braces("") is None
         assert ManaCost.parse_braces(None) is None
+
+    def test_a_lands_no_cost_in_braces_is_none(self):
+        """An altered land's ``no cost`` line, wrapped symbol by symbol."""
+        assert ManaCost.parse_braces("{no}{cost}") is None
 
     def test_symbols_in_order(self):
         assert mana_cost_symbols("{2}{W/U}{X}") == ["2", "W/U", "X"]

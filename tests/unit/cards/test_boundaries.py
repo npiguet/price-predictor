@@ -17,14 +17,14 @@ _DOMAIN = BoundedFolder("cards.domain", {
         "SUPERTYPES", "VALID_LAYOUTS", "VALID_RARITIES",
     },
     "converted_card": {
-        "MANA_BRACE_RE", "Card", "ConvertedCardText", "ForgeCardScript", "convert_mana_cost",
+        "Card", "ConvertedCardText", "ForgeCardScript",
         "is_variable_stat", "parse_combat_stat", "parse_converted_text",
         "parse_mana_production",
     },
     "mana_cost": {"WUBRG", "ManaCost", "cost_colours", "mana_cost_symbols"},
     "printing_data": {"RECOGNIZED_FORMATS", "PrintingData"},
     "tokenizer": {
-        "MtgTokenizer", "extract_card_name", "keyword_token_form", "multi_word_keywords",
+        "MtgTokenizer", "keyword_token_form", "multi_word_keywords",
     },
 })
 _APPLICATION = BoundedFolder("cards.application", {

@@ -18,12 +18,14 @@ string as originating from a Forge card script.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NewType
 
 ForgeCardScript = NewType("ForgeCardScript", str)
 
+_NAME_VALUE_RE = re.compile(r"(?im)^\s*name:\s*(.+?)\s*$")
 _NAME_LINE_PREFIX = "name:"
 _MANA_COST_LINE_PREFIX = "mana cost:"
 _ACTIVATED_LINE_PREFIX = "activated"
@@ -44,6 +46,11 @@ class ConvertedCardText:
 
     def splitlines(self) -> list[str]:
         return self.text.splitlines()
+
+    def name(self) -> str | None:
+        """Return the value of the first ``name:`` line, or None without one."""
+        match = _NAME_VALUE_RE.search(self.text)
+        return match.group(1) if match else None
 
     def without_name_line(self) -> str:
         """Return the text with the ``name:`` line removed (tokenizer input)."""

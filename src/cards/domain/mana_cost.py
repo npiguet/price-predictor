@@ -99,8 +99,8 @@ class ManaCost:
     """Parsed representation of a mana cost in Forge format.
 
     Forge mana costs are space-separated shards like "2 W W" or "X R". A shard
-    may also carry the converted text's slashes, as ``convert_mana_cost`` leaves
-    them (``2 W/U W/P``): ``W/U`` and Forge's ``WU`` read alike.
+    may also carry the converted text's slashes, as
+    :meth:`parse_braces` leaves them (``2 W/U W/P``): ``W/U`` and Forge's ``WU`` read alike.
     """
 
     total_mana_value: float

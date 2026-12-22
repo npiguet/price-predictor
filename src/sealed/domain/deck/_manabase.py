@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cards.domain.converted_card import ConvertedCardText, convert_mana_cost
+from cards.domain.converted_card import ConvertedCardText
 from cards.domain.mana_cost import WUBRG, ManaCost
 
 _DECK_SIZE = 40
@@ -41,7 +41,7 @@ def compute_basic_lands(picked_texts: list[ConvertedCardText]) -> dict[str, int]
 def _count_color_pips(picked_texts: list[ConvertedCardText]) -> dict[str, int]:
     pips: dict[str, int] = dict.fromkeys(WUBRG, 0)
     for converted in picked_texts:
-        cost = _parse_card_mana_cost(converted)
+        cost = ManaCost.parse_braces(converted.mana_cost_line())
         if cost is None:
             continue
         pips["W"] += cost.w
@@ -50,13 +50,6 @@ def _count_color_pips(picked_texts: list[ConvertedCardText]) -> dict[str, int]:
         pips["R"] += cost.r
         pips["G"] += cost.g
     return pips
-
-
-def _parse_card_mana_cost(converted: ConvertedCardText) -> ManaCost | None:
-    raw = converted.mana_cost_line()
-    if raw is None:
-        return None
-    return ManaCost.parse(convert_mana_cost(raw))
 
 
 def _distribute_basics(pips: dict[str, int], n_basics: int) -> dict[str, int]:

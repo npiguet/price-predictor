@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 
 from cards.domain.converted_card import Card, ConvertedCardText, parse_converted_text
 from cards.domain.printing_data import PrintingData
-from cards.domain.tokenizer import MtgTokenizer, extract_card_name
+from cards.domain.tokenizer import MtgTokenizer
 from price_predictor.application.price_transformer import (
     PriceTransformerPredictor,
     shifted_log_to_eur,
@@ -51,7 +51,7 @@ def _resolve_printing_data(
     """
     if resolver is None:
         return None
-    card_name = extract_card_name(body)
+    card_name = ConvertedCardText(body).name()
     if not card_name:
         return None
     if resolver.canonicalize(card_name) is None:

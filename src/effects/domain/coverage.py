@@ -75,13 +75,13 @@ class DeckCandidate:
     """A card a coverage deck can hold, as the manabase heuristic reads it.
 
     Carries the one value ``compute_basic_lands`` reads, ``mana_cost_line()``,
-    because FR-002's import surface excludes the ``ConvertedCardText`` its
-    signature is typed against — and an altered card has no converted text (FR-056).
+    rather than the ``ConvertedCardText`` its signature is typed against: an
+    altered card has no converted text (FR-056).
     """
 
     name: str
     #: Brace-delimited like the converted corpus (``{2}{R}{R}``), the shape
-    #: ``convert_mana_cost`` parses; None when the card names no cost.
+    #: ``ManaCost.parse_braces`` parses; None when the card names no cost.
     mana_cost: str | None
 
     @classmethod

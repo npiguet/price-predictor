@@ -268,7 +268,7 @@ def script_mana_cost(lines: list[str]) -> str | None:
     brace-delimited like the converted corpus (``"2 R R"`` -> ``"{2}{R}{R}"``);
     None where it declares none.
 
-    The deck builder reads a cost through ``convert_mana_cost``, which extracts
+    The deck builder reads a cost through ``ManaCost.parse_braces``, which extracts
     ``{...}`` groups, so an unwrapped cost silently parses as costless.
     ``"no cost"`` round-trips to the literal ``ManaCost.parse`` special-cases.
     """
