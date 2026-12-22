@@ -44,7 +44,8 @@ import time
 from pathlib import Path
 
 # Run by path: the project root on sys.path, for the status line's spelling.
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+_REPOSITORY = next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())
+sys.path.insert(0, str(_REPOSITORY))
 from tests.unit.worker_status_line import status_line  # noqa: E402
 
 #: ``WorkerStop.STOP_FILE`` and ``WorkerStop.RECYCLE_SECONDS``.

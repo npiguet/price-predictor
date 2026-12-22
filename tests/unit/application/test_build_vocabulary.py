@@ -186,13 +186,11 @@ def _assert_all_in_vocab(vocab: dict[str, int], tokens, what: str) -> None:
 class TestSC001SC002Validation:
     """Validate SC-001 (< 10,000 tokens) and SC-002 (≥ 95% coverage) against fixture corpus."""
 
-    def test_vocab_size_well_below_10000_on_fixture_corpus(self):
+    def test_vocab_size_well_below_10000_on_fixture_corpus(self, fixtures_dir: Path):
         """Build vocabulary from the training fixture corpus and check size < 10,000."""
         from price_predictor.application.build_vocabulary import build_vocabulary
 
-        fixture_corpus = (
-            Path(__file__).parent.parent.parent / "fixtures" / "converted_cards_training"
-        )
+        fixture_corpus = fixtures_dir / "converted_cards_training"
         result = build_vocabulary(fixture_corpus, freq_threshold=1)
         assert result.vocab_size < 10000
 
@@ -386,14 +384,15 @@ class TestKeywordNamesSeedMultiWordKeywords:
         assert "first_strike" not in result.vocab
         assert "flying" not in result.vocab
 
-    def test_the_derived_set_extends_the_default_by_the_three_unexpandable_ones(self):
+    def test_the_derived_set_extends_the_default_by_the_three_unexpandable_ones(
+        self, fixtures_dir: Path,
+    ):
         import json
 
         from price_predictor.application.build_vocabulary import MULTI_WORD_KEYWORDS
         from price_predictor.domain.keyword_tokens import multi_word_keywords
 
-        fixtures = Path(__file__).resolve().parents[2] / "fixtures" / "effects"
-        path = fixtures / "keyword-definitions.json"
+        path = fixtures_dir / "effects" / "keyword-definitions.json"
         derived = set(multi_word_keywords(json.loads(path.read_text(encoding="utf-8"))))
         assert derived - set(MULTI_WORD_KEYWORDS) == {"beam_me_up", "jump_start", "web_slinging"}
         assert set(MULTI_WORD_KEYWORDS) <= derived

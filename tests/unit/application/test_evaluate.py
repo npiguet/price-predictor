@@ -13,11 +13,6 @@ from price_predictor.infrastructure.model_store import ModelNotFoundError
 
 
 @pytest.fixture
-def fixtures_dir() -> Path:
-    return Path(__file__).parents[2] / "fixtures"
-
-
-@pytest.fixture
 def trained_model_path(fixtures_dir: Path, tmp_path: Path) -> Path:
     use_case = TrainModelUseCase()
     result = use_case.execute(

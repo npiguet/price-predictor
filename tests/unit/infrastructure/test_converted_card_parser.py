@@ -12,8 +12,9 @@ from price_predictor.infrastructure.converted_card_parser import (
     parse_converted_file,
     parse_converted_text,
 )
+from tests.conftest import FIXTURES_DIR
 
-FIXTURES = Path(__file__).resolve().parent.parent.parent / "fixtures" / "converted_cards"
+FIXTURES = FIXTURES_DIR / "converted_cards"
 
 
 # --- 1. Parse creature with power/toughness ---

@@ -21,16 +21,6 @@ def build_price_map(allprices_path, name_to_uuids):
     return price_map
 
 
-@pytest.fixture
-def allprintings_path() -> Path:
-    return Path(__file__).parents[2] / "fixtures" / "allprintings_sample.json"
-
-
-@pytest.fixture
-def allprices_path() -> Path:
-    return Path(__file__).parents[2] / "fixtures" / "allprices_sample.json"
-
-
 class TestBuildNameToUuids:
     def test_returns_tuple_of_mapping_and_uuid_meta(self, allprintings_path: Path) -> None:
         result = build_name_to_uuids(allprintings_path)

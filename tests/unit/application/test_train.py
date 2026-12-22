@@ -13,18 +13,8 @@ from price_predictor.application.train import TrainModelUseCase
 
 
 @pytest.fixture
-def converted_cards_dir() -> Path:
-    return Path(__file__).parents[2] / "fixtures" / "converted_cards_training"
-
-
-@pytest.fixture
-def allprintings_path() -> Path:
-    return Path(__file__).parents[2] / "fixtures" / "allprintings_sample.json"
-
-
-@pytest.fixture
-def allprices_path() -> Path:
-    return Path(__file__).parents[2] / "fixtures" / "allprices_sample.json"
+def converted_cards_dir(fixtures_dir: Path) -> Path:
+    return fixtures_dir / "converted_cards_training"
 
 
 @pytest.fixture

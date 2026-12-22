@@ -41,20 +41,15 @@ from price_predictor.infrastructure.worker_stops import (
     STOP_FILE_PROPERTY,
     WorkerStopSettings,
 )
+from tests.unit.forge_sources import connector_source
 from tests.unit.infrastructure import stand_in_worker as stand_in
 from tests.unit.infrastructure.real_processes import end_tree, wait_for_file
 
 STAND_IN = Path(stand_in.__file__)
 
-_JAVA = (
-    Path(__file__).resolve().parents[3] / "forge-connector" / "src" / "main" / "java"
-    / "com" / "pricepredictor" / "connector"
-)
-
-
 @functools.cache
 def _java(name: str) -> str:
-    return (_JAVA / name).read_text(encoding="utf-8")
+    return connector_source(name)
 
 
 # ── the stand-in and the pool read the Java worker's own literals ─────────

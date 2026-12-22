@@ -14,13 +14,6 @@ from price_predictor.application.train import TrainModelUseCase
 from price_predictor.domain.entities import Card
 from price_predictor.domain.value_objects import ManaCost
 
-FIXTURES_DIR = Path(__file__).parents[1] / "fixtures"
-
-
-@pytest.fixture
-def fixtures_dir() -> Path:
-    return FIXTURES_DIR
-
 
 @pytest.mark.integration
 class TestEndToEnd:

@@ -15,15 +15,14 @@ from price_predictor.infrastructure.model_store import ModelNotFoundError
 
 
 @pytest.fixture
-def trained_model_path(tmp_path: Path) -> Path:
+def trained_model_path(fixtures_dir: Path, tmp_path: Path) -> Path:
     """Train a small model on fixture data and return the model path."""
-    fixtures = Path(__file__).parents[2] / "fixtures"
     use_case = TrainModelUseCase()
     result = use_case.execute(
         cards=CardDataPaths(
-            output_dir=fixtures / "converted_cards_training",
-            prices_path=fixtures / "allprices_sample.json",
-            printings_path=fixtures / "allprintings_sample.json",
+            output_dir=fixtures_dir / "converted_cards_training",
+            prices_path=fixtures_dir / "allprices_sample.json",
+            printings_path=fixtures_dir / "allprintings_sample.json",
         ),
         output_path=tmp_path,
         validation_fraction=0.2,
