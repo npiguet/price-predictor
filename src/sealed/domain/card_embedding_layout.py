@@ -26,6 +26,29 @@ from __future__ import annotations
 
 from price_predictor.domain.value_objects import WUBRG
 
+__all__ = [
+    "COLORLESS_PIP",
+    "COLOR_FLAGS",
+    "COLOR_PIPS",
+    "FEATURE_COUNT",
+    "GENERIC",
+    "IS_COLORLESS",
+    "IS_LAND",
+    "LOYALTY",
+    "MANA_PRODUCED",
+    "MANA_VALUE",
+    "PADDING",
+    "POWER",
+    "PRODUCES_COLORLESS",
+    "PRODUCES_COLORS",
+    "TOUGHNESS",
+    "X_COUNT",
+    "card_colors",
+    "is_land_embedding",
+    "pooled_vector_dim",
+    "total_dim",
+]
+
 FEATURE_COUNT = 32
 
 IS_LAND: int = 0

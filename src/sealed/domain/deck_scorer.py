@@ -9,6 +9,8 @@ import torch.nn as nn
 
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, total_dim
 
+__all__ = ["SAB", "DeckScorer", "ScorerConfig"]
+
 
 @dataclass
 class ScorerConfig:

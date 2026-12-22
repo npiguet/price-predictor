@@ -20,6 +20,12 @@ _PREFIX = "sealed.domain"
 
 #: Each entry's interface. Widening one is a decision: it is made here.
 _INTERFACES: dict[str, set[str]] = {
+    "card_embedding_layout": {
+        "COLORLESS_PIP", "COLOR_FLAGS", "COLOR_PIPS", "FEATURE_COUNT", "GENERIC",
+        "IS_COLORLESS", "IS_LAND", "LOYALTY", "MANA_PRODUCED", "MANA_VALUE", "PADDING",
+        "POWER", "PRODUCES_COLORLESS", "PRODUCES_COLORS", "TOUGHNESS", "X_COUNT",
+        "card_colors", "is_land_embedding", "pooled_vector_dim", "total_dim",
+    },
     "card_encoder": {
         "LABEL_HEAD_NAMES", "CardEncoder", "SealedEncoderConfig", "SealedEncoderModel",
         "parse_deterministic_features",
@@ -29,6 +35,11 @@ _INTERFACES: dict[str, set[str]] = {
         "DirectedRuleNeed",
     },
     "deck": {"BASIC_LAND_NAMES", "Deck", "GeneratedDeck", "SealedPool", "compute_basic_lands"},
+    "deck_picker": {
+        "DeckPicker", "DeckPickerConfig", "PickerArchitectureError", "pick_walk",
+        "walk_pick_indices",
+    },
+    "deck_scorer": {"SAB", "DeckScorer", "ScorerConfig"},
     "deck_search": {
         "COLOR_PAIRS_STRATEGY", "NONLAND_DECK_SIZE", "DeckSearch", "DeckSearchSettings",
     },
@@ -42,15 +53,19 @@ _INTERFACES: dict[str, set[str]] = {
 #: ``effects`` collectors import them alone.
 _TORCH_FREE: tuple[str, ...] = ("collection_settings", "deck", "match")
 
-_LAYER = BoundedFolder(_PREFIX, _INTERFACES, partial=True)
+#: The entries a file may import whole: the probe scripts read the slot constants
+#: as ``layout.POWER``.
+_WHOLE_MODULES = frozenset({"card_embedding_layout"})
+
+_LAYER = BoundedFolder(_PREFIX, _INTERFACES, _WHOLE_MODULES)
 
 #: The one adapter the domain reads through: the converted card format's parser,
 #: which ``price_predictor`` keeps in its infrastructure.
 _CONVERTED_CARD_PARSER = "price_predictor.infrastructure.converted_card_parser"
 
 
-def test_the_folder_re_exports_nothing():
-    assert set(_INTERFACES) <= _LAYER.entries()
+def test_the_folder_holds_only_the_declared_entries():
+    assert _LAYER.entries() == set(_INTERFACES)
     assert _LAYER.reexports_nothing(), "importing one entry must not load the others"
 
 

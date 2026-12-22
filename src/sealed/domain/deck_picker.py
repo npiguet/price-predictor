@@ -19,6 +19,14 @@ from sealed.domain.card_embedding_layout import is_land_embedding
 from sealed.domain.deck_scorer import SAB
 from sealed.domain.deck_search import NONLAND_DECK_SIZE
 
+__all__ = [
+    "DeckPicker",
+    "DeckPickerConfig",
+    "PickerArchitectureError",
+    "pick_walk",
+    "walk_pick_indices",
+]
+
 
 class PickerArchitectureError(ValueError):
     """Raised when picker architecture knobs are inconsistent (FR-033)."""

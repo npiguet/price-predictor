@@ -24,13 +24,13 @@ class BoundedFolder:
     each entry's declared ``__all__``. An entry is a package or a single
     module. The test folder named like the entry,
     ``tests/unit/<prefix as a path>/<entry>/``, is the one place outside it
-    that may reach its private modules. ``partial`` leaves the entries the
-    table does not list unchecked.
+    that may reach its private modules. ``whole_modules`` are the
+    entries another file may import as a module, ``from <prefix> import <entry>``.
     """
 
     prefix: str
     interfaces: Mapping[str, set[str]]
-    partial: bool = False
+    whole_modules: frozenset[str] = frozenset()
 
     @property
     def folder(self) -> Path:
@@ -103,22 +103,30 @@ class BoundedFolder:
         self, module: str, names: tuple[str, ...], owner: str | None,
     ) -> str | None:
         """Why an import from the folder reaches past an interface, or None."""
-        if module != self.prefix and not module.startswith(self.prefix + "."):
+        if module == self.prefix:
+            return self._whole_module_violation(names)
+        if not module.startswith(self.prefix + "."):
             return None
-        package, _, inside = module.removeprefix(self.prefix).lstrip(".").partition(".")
+        package, _, inside = module.removeprefix(self.prefix + ".").partition(".")
         if package == owner:
             return None
         if package not in self.interfaces:
-            return None if self.partial else (
-                f"imports {module}: name the package, "
-                f"as `from {self.prefix}.<package> import ...`"
-            )
+            return f"imports {module}, which declares no interface"
         if inside:
             return f"imports {module}, a module inside the package {package}"
         undeclared = sorted(set(names) - self.interfaces[package])
         if undeclared or not names:
             return f"imports {undeclared or 'the whole module'} from {package}, outside its __all__"
         return None
+
+    def _whole_module_violation(self, names: tuple[str, ...]) -> str | None:
+        """Why an import from the folder itself, naming whole entries, is refused, or None."""
+        if names and self.whole_modules.issuperset(names):
+            return None
+        return (
+            f"imports {', '.join(names) or 'the folder'} from {self.prefix}: name the "
+            f"package, as `from {self.prefix}.<package> import ...`"
+        )
 
     def _string_violations(self, tree: ast.Module, owner: str | None) -> list[str]:
         """The strings naming an attribute of a package that is not in its interface."""
