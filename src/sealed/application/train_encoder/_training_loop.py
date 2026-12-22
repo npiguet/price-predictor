@@ -24,7 +24,7 @@ from sealed.domain.card_encoder import SealedEncoderModel
 @dataclass
 class _BestCheckpoint:
     """Track best-by-validation-loss state through training. Mirrors the shape of
-    ``price_predictor.application.train_transformer._BestCheckpoint``.
+    ``price_predictor.application.price_transformer._training._BestCheckpoint``.
 
     Follow-up: when a third training entry point arrives, extract this to
     a shared utility (research.md "Third-instance check").

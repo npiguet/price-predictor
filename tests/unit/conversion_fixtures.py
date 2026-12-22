@@ -4,7 +4,7 @@ collection is tied to (``forge_runner.conversion_record``).
 
 The run.json is hand-built: a real conversion needs the Forge runtime and a
 minute of JVM, and the member it carries is pinned by the convert's own
-tests (``tests/unit/infrastructure/test_cli_convert_conversion.py``).
+tests (``tests/unit/price_predictor/infrastructure/command_line/test_cli_convert_conversion.py``).
 """
 
 from __future__ import annotations

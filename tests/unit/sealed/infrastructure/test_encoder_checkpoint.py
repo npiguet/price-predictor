@@ -11,8 +11,7 @@ import pytest
 import torch
 
 from price_predictor.domain.price_model import TransformerConfig
-from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
-from price_predictor.infrastructure.transformer_store import save_model
+from price_predictor.infrastructure.price_transformer import CardPriceTransformerModel, save_model
 from sealed.domain.card_encoder import SealedEncoderConfig, SealedEncoderModel
 from sealed.infrastructure.checkpoints import load_card_encoder, save_sealed_encoder
 

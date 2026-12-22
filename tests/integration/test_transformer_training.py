@@ -10,11 +10,14 @@ from torch.utils.data import DataLoader
 
 from cards.domain.printing_data import PrintingData
 from cards.domain.tokenizer import MtgTokenizer
-from price_predictor.application.training_sample import TrainingSample
+from price_predictor.application.priced_cards import TrainingSample
 from price_predictor.domain.price_model import TransformerConfig
-from price_predictor.infrastructure.transformer_dataset import TransformerTrainingDataset
-from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
-from price_predictor.infrastructure.transformer_store import load_model, save_model
+from price_predictor.infrastructure.price_transformer import (
+    CardPriceTransformerModel,
+    TransformerTrainingDataset,
+    load_model,
+    save_model,
+)
 
 FIXTURES_DIR = Path(__file__).parents[1] / "fixtures" / "converted_cards"
 _PD = PrintingData.defaults()

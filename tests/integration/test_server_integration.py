@@ -11,11 +11,10 @@ from fastapi.testclient import TestClient
 
 from cards.domain.converted_card import ConvertedCardText, parse_converted_text
 from cards.domain.printing_data import PrintingData
-from price_predictor.application.converted_card_dataset import CardDataPaths
-from price_predictor.application.predict import PredictPriceUseCase
-from price_predictor.application.train import TrainModelUseCase
-from price_predictor.infrastructure.model_store import load_model
-from price_predictor.infrastructure.server import create_app
+from price_predictor.application.priced_cards import CardDataPaths
+from price_predictor.application.sklearn_model import PredictPriceUseCase, TrainModelUseCase
+from price_predictor.infrastructure.prediction_service import create_app
+from price_predictor.infrastructure.sklearn_model_files import load_model
 
 FIXTURES_DIR = Path(__file__).parents[1] / "fixtures"
 

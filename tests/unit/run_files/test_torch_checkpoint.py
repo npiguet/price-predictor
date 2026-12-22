@@ -9,7 +9,7 @@ import pytest
 import torch
 
 from price_predictor.domain.price_model import TransformerConfig
-from price_predictor.infrastructure.transformer_store import load_model
+from price_predictor.infrastructure.price_transformer import load_model
 from run_files.torch_checkpoint import (
     MissingCheckpointEntry,
     exit_2_on_missing_entry,

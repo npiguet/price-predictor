@@ -258,7 +258,7 @@ class TestEffectRecords:
 class TestTheStopProtocol:
     """The worker reads its stop file and recycle time from two properties
     (``WorkerStop``), pinned to the Java names by
-    ``tests/unit/infrastructure/test_worker_stop_protocol.py``.
+    ``tests/unit/forge_runner/worker_pool/test_worker_stop_protocol.py``.
 
     One given a stop file has a process group of its own: the console's
     Ctrl-C must reach the supervisor alone, which asks each worker to stop at

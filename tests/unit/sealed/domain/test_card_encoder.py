@@ -29,7 +29,7 @@ def _make_tokenizer(vocab_size: int = 50, max_seq_len: int = 16):
 def _make_model(d_model: int = 8, vocab_size: int = 50, max_seq_len: int = 16):
     """Build a real CardPriceTransformerModel in eval mode."""
     from price_predictor.domain.price_model import TransformerConfig
-    from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
+    from price_predictor.infrastructure.price_transformer import CardPriceTransformerModel
 
     config = TransformerConfig(
         vocab_size=vocab_size,

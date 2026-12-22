@@ -20,7 +20,7 @@ from forge_runner.conversion_record._trees import (
     connector_digest,
     scripts_checkout,
 )
-from price_predictor.infrastructure import cli_corpus
+from price_predictor.infrastructure.command_line import _corpus as cli_corpus
 from tests.unit.conversion_fixtures import (
     FORGE_COMMIT,
     conversion_member,

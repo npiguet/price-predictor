@@ -8,7 +8,7 @@ recycle time: the command line refuses one under 300 s, so the supervisor is
 handed a short one directly, and
 for the status interval: the pool's periodic kill of its longest-running
 worker (``ForgeWorkerPool._kill_oldest_worker``, tested on stand-in workers in
-``tests/unit/infrastructure/test_worker_stop_protocol.py``) would end the one
+``tests/unit/forge_runner/worker_pool/test_worker_stop_protocol.py``) would end the one
 worker about when its recycle time comes, so the interval outlasts the run. The
 worker stops itself at its first game end past that time, printing the stop
 line; the pool starts its successor, a new JVM lifetime with a shard of its

@@ -15,7 +15,7 @@ from pathlib import Path
 #
 # specs/025-ability-effect-model-gen3/contracts/cli.md § Match worker stop
 # protocol. The Java side is WorkerStop, WorkerLoop and MatchWorkerMain; the
-# literals below are pinned to them by tests/unit/infrastructure/
+# literals below are pinned to them by tests/unit/forge_runner/worker_pool/
 # test_worker_stop_protocol.py.
 
 #: The ``-D`` property naming the file whose existence asks a match worker to

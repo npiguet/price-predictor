@@ -68,7 +68,7 @@ class TestVocabularyToDatasetPipeline:
 
         from cards.application.build_vocabulary import build_vocabulary
         from cards.infrastructure.vocabulary_file import load_tokenizer, save_vocabulary
-        from price_predictor.infrastructure.transformer_dataset import TransformerTrainingDataset
+        from price_predictor.infrastructure.price_transformer import TransformerTrainingDataset
 
         if not FIXTURE_CORPUS.exists():
             pytest.skip("Fixture corpus not found")
@@ -83,7 +83,7 @@ class TestVocabularyToDatasetPipeline:
 
         # Construct dataset
         from cards.domain.printing_data import PrintingData
-        from price_predictor.application.training_sample import TrainingSample
+        from price_predictor.application.priced_cards import TrainingSample
 
         pd = PrintingData.defaults()
         samples = [

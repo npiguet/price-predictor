@@ -129,8 +129,10 @@ def phase_b_setup(tmp_path: Path):
 
 def _save_tiny_price_encoder(encoder_dir: Path, d_model: int) -> TransformerConfig:
     """Save a tiny price encoder; return its config."""
-    from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
-    from price_predictor.infrastructure.transformer_store import save_model
+    from price_predictor.infrastructure.price_transformer import (
+        CardPriceTransformerModel,
+        save_model,
+    )
 
     encoder_cfg = TransformerConfig(
         d_model=d_model, n_layers=1, n_heads=2, ff_dim=32,

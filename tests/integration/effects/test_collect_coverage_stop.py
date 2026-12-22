@@ -54,7 +54,7 @@ _WORDING_CARDS = ("lightning bolt", "goblin piker")
 #: ``python -m effects``, its pool's status interval outlasting the run: the
 #: periodic kill of the longest-running worker
 #: (``ForgeWorkerPool._kill_oldest_worker``, tested on stand-in workers in
-#: ``tests/unit/infrastructure/test_worker_stop_protocol.py``) would cut a game
+#: ``tests/unit/forge_runner/worker_pool/test_worker_stop_protocol.py``) would cut a game
 #: of a round slower than a minute, and this module reads the round's end alone.
 _LAUNCHER = (
     "import runpy\n"

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import torch
 
-from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
+from price_predictor.infrastructure.price_transformer import CardPriceTransformerModel
 from sealed.application.train_scorer import TrainScorerConfig, train_scorer
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig
 from tests.unit.sealed.application.train_scorer.train_scorer_support import _tiny_transformer_config

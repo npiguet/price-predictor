@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from price_predictor.domain.price_model import TransformerConfig
-from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
+from price_predictor.infrastructure.price_transformer import CardPriceTransformerModel
 from sealed.application.playtest_scorer import ScorerPlaytestConfig, run_scorer_playtest
 from tests.unit.fake_process import FakeProcess
 from tests.unit.sealed.application.deck_building.card_trees import card_tree, pool_of

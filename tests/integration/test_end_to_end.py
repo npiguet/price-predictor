@@ -9,10 +9,12 @@ import pytest
 
 from cards.domain.converted_card import Card
 from cards.domain.mana_cost import ManaCost
-from price_predictor.application.converted_card_dataset import CardDataPaths
-from price_predictor.application.evaluate import EvaluateModelUseCase
-from price_predictor.application.predict import PredictPriceUseCase
-from price_predictor.application.train import TrainModelUseCase
+from price_predictor.application.priced_cards import CardDataPaths
+from price_predictor.application.sklearn_model import (
+    EvaluateModelUseCase,
+    PredictPriceUseCase,
+    TrainModelUseCase,
+)
 
 
 @pytest.mark.integration

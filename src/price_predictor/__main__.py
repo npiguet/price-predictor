@@ -3,7 +3,7 @@
 import logging
 import sys
 
-from price_predictor.infrastructure.cli import RUN_MANIFESTS, build_parser
+from price_predictor.infrastructure.command_line import RUN_MANIFESTS, build_parser
 from run_files.run_manifest import dispatch, tag_subcommands
 
 

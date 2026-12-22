@@ -238,9 +238,7 @@ class TestEncodeCardsScorerCheckpointHappyPath:
 
         from cards.infrastructure.vocabulary_file import save_vocabulary
         from price_predictor.domain.price_model import TransformerConfig
-        from price_predictor.infrastructure.transformer_model import (
-            CardPriceTransformerModel,
-        )
+        from price_predictor.infrastructure.price_transformer import CardPriceTransformerModel
         from tests.unit.sealed.checkpoint_files import save_scorer_checkpoint, tiny_scorer
         from tests.unit.sealed.commands import handler
 

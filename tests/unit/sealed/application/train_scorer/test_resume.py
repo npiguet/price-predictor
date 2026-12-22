@@ -12,7 +12,7 @@ import pytest
 import torch
 
 from price_predictor.domain.price_model import TransformerConfig
-from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
+from price_predictor.infrastructure.price_transformer import CardPriceTransformerModel
 from sealed.application.train_scorer import TrainScorerConfig
 from sealed.application.train_scorer._encoder_loading import _check_encoder_width
 from sealed.application.train_scorer._resume import (

@@ -171,7 +171,7 @@ def build_card_encoder(encoder_config: dict[str, Any], encoder_state: dict[str, 
         encoder = SealedEncoderModel(SealedEncoderConfig(**encoder_config))
     else:
         from price_predictor.domain.price_model import TransformerConfig
-        from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
+        from price_predictor.infrastructure.price_transformer import CardPriceTransformerModel
 
         encoder = CardPriceTransformerModel(TransformerConfig(**encoder_config))
     encoder.load_state_dict(encoder_state)
@@ -183,7 +183,7 @@ def _stored_card_encoder(path: Path) -> nn.Module:
     config_dict = raw.get("config")
     if isinstance(config_dict, dict) and _is_sealed(config_dict):
         return _sealed_encoder(raw, path)
-    from price_predictor.infrastructure.transformer_store import load_model
+    from price_predictor.infrastructure.price_transformer import load_model
 
     return load_model(path)[0]
 

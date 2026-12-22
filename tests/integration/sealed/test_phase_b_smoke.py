@@ -17,8 +17,7 @@ import pytest
 
 from cards.infrastructure.vocabulary_file import save_vocabulary
 from price_predictor.domain.price_model import TransformerConfig
-from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
-from price_predictor.infrastructure.transformer_store import save_model
+from price_predictor.infrastructure.price_transformer import CardPriceTransformerModel, save_model
 from sealed.application.train_scorer import TrainScorerConfig, train_scorer
 from sealed.domain.card_embedding_layout import FEATURE_COUNT, IS_LAND, total_dim
 from sealed.domain.deck_scorer import DeckScorer, ScorerConfig

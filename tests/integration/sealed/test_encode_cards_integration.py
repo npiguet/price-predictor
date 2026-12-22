@@ -38,7 +38,7 @@ def fixture_cards_dir(tmp_path):
 def encoder_artifacts(tmp_path):
     """Build a minimal real encoder and vocab, save them, return paths."""
     from price_predictor.domain.price_model import TransformerConfig
-    from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
+    from price_predictor.infrastructure.price_transformer import CardPriceTransformerModel
     from run_files.torch_checkpoint import save_checkpoint
 
     config = TransformerConfig(

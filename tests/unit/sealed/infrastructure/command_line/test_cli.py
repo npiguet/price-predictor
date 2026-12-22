@@ -207,7 +207,7 @@ def _write_phase_a_checkpoint_without(path: Path, entry: str) -> None:
 def _write_phase_b_checkpoint(path: Path) -> None:
     """Write a minimal Phase B checkpoint (with its card encoder)."""
     from price_predictor.domain.price_model import TransformerConfig
-    from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
+    from price_predictor.infrastructure.price_transformer import CardPriceTransformerModel
 
     encoder = CardPriceTransformerModel(TransformerConfig(
         d_model=64, n_layers=1, n_heads=2, ff_dim=64, max_seq_len=16, vocab_size=32,
