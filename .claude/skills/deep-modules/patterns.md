@@ -235,6 +235,15 @@ Anti-patterns, rejected in review: at the end.
 - **Symptom:** `MatchWorkerConnector().start(launch)`, `SealedEncoderStore().save_encoder(...)`:
   callers build an object with no state only to call one method.
 - **Fix:** a module-level function, or a method on the object it takes (`launch.start()`).
+- **Not a `@staticmethod`.** Java needs a class to hold a function; in Python the module is that
+  namespace, so a class holding stateless functions adds a second name for nothing. Moving the
+  method to `@staticmethod` keeps the class. The Google Python style guide forbids it outside an
+  API that requires it, and Jack Diederich's "Stop Writing Classes" (PyCon 2012) makes the same
+  case. A `@staticmethod` is acceptable only when a subclass overrides it or a framework looks it
+  up on the class.
+- **A `@classmethod` alternative constructor is fine:** a class method that returns an instance of
+  its own class (`CollectionCaps.from_args(args)`, like `dict.fromkeys` or
+  `datetime.fromtimestamp`) belongs to the class it builds.
 
 ## 21. Derive a list written twice
 
