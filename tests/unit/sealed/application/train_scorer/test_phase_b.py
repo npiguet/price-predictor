@@ -30,6 +30,7 @@ class TestPhaseBTraining:
             checkpoint_dir=ckpt_dir,
             scorer_checkpoint=phase_b_setup["phase_a_checkpoint"],
             encoder_checkpoint=phase_b_setup["encoder_checkpoint"],
+            vocab_path=phase_b_setup["vocab_path"],
             card_encoder_lr=1e-5,
             lr=1e-5,
             epochs=2,
@@ -51,6 +52,7 @@ class TestPhaseBTraining:
         assert loaded.card_encoder is not None
         assert loaded.training_config is not None
         assert loaded.training_config["card_encoder_lr"] == 1e-5
+        assert loaded.training_config["vocab_path"] == str(phase_b_setup["vocab_path"])
         assert loaded.training_config["scorer_checkpoint"] == str(
             phase_b_setup["phase_a_checkpoint"]
         )
@@ -73,6 +75,7 @@ class TestPhaseBTraining:
             outcomes_path=phase_b_setup["outcomes_file"], cards_path=phase_b_setup["cards_dir"],
             checkpoint_dir=run_dir, scorer_checkpoint=start,
             encoder_checkpoint=phase_b_setup["encoder_checkpoint"],
+            vocab_path=phase_b_setup["vocab_path"],
             card_encoder_lr=1e-5, lr=1e-5, epochs=1, batch_size=4,
         )
 
@@ -87,6 +90,7 @@ class TestPhaseBTraining:
             **recorded, "resume": run_dir / "latest_phaseB.pt", "scorer_checkpoint": None,
             **{name: Path(recorded[name]) for name in (
                 "outcomes_path", "cards_path", "checkpoint_dir", "encoder_checkpoint",
+                "vocab_path",
             )},
         })
         train_scorer(resumed)

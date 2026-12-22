@@ -63,7 +63,8 @@ def _add_scorer_path_flags(train_parser: argparse.ArgumentParser) -> None:
 
 
 def _add_scorer_start_flags(train_parser: argparse.ArgumentParser) -> None:
-    """What a run starts from: a resumed run, a Phase A scorer, an encoder."""
+    """What a run starts from: a resumed run, a Phase A scorer, an encoder
+    and its vocabulary."""
     train_parser.add_argument(
         "--resume",
         default=None,
@@ -93,6 +94,15 @@ def _add_scorer_start_flags(train_parser: argparse.ArgumentParser) -> None:
             "No effect on Phase A. Forbidden when explicitly passed alongside "
             "a Phase B --resume (the resumed checkpoint already carries "
             "fine-tuned encoder weights)."
+        ),
+    )
+    train_parser.add_argument(
+        "--vocab-path",
+        default=None,
+        help=(
+            "The vocabulary the card encoder was trained with (build-vocab "
+            "--vocab-path). Required to start a fresh Phase B run; inherited "
+            "from the checkpoint on a Phase B --resume; refused on Phase A."
         ),
     )
 
@@ -214,7 +224,7 @@ def load_checkpoint(path: Path) -> Any:
 
 _RESUMABLE_FLAG_NAMES: tuple[str, ...] = (
     "outcomes_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
-    "encoder_checkpoint",
+    "encoder_checkpoint", "vocab_path",
     "epochs", "batch_size", "lr",
     "n_layers", "n_heads", "n_seeds", "d_ff", "mlp_hidden", "dropout",
     "card_encoder_lr", "patience", "validation_fraction", "random_seed",
@@ -228,7 +238,7 @@ RESUMABLE_FLAGS = ResumableFlags(
     _RESUMABLE_FLAG_NAMES,
     paths=frozenset({
         "outcomes_path", "cards_path", "card_embeddings_path", "checkpoint_dir",
-        "encoder_checkpoint",
+        "encoder_checkpoint", "vocab_path",
     }),
     required_paths=("outcomes_path", "cards_path", "checkpoint_dir"),
     required_entries=("card_encoder_lr",),

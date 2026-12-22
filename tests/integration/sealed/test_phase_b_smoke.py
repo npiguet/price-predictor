@@ -135,6 +135,7 @@ def _phase_b_config(fixture: _Fixture, phase_a_best: Path, phase_b_dir: Path) ->
         checkpoint_dir=phase_b_dir,
         scorer_checkpoint=phase_a_best,
         encoder_checkpoint=fixture.encoder_dir / "latest.pt",
+        vocab_path=fixture.encoder_dir / "vocab.txt",
         epochs=2, batch_size=4, lr=1e-5, card_encoder_lr=1e-4, patience=10,
     )
 

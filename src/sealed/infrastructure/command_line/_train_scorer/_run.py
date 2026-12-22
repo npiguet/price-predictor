@@ -84,6 +84,7 @@ def run(args: argparse.Namespace) -> int:
         card_encoder_lr=float(resolved["card_encoder_lr"]),
         resumed_is_phase_b=None if checkpoint is None else checkpoint.phase == "B",
         encoder_checkpoint=resolved["encoder_checkpoint"],
+        vocab_path=resolved["vocab_path"],
     )
     phase_err = validate_phase(args, phase)
     if phase_err is not None:

@@ -59,6 +59,7 @@ class ScorerPhase:
     #: None without --resume.
     resumed_is_phase_b: bool | None
     encoder_checkpoint: Path | None
+    vocab_path: Path | None
 
     @property
     def requested_phase_b(self) -> bool:
@@ -157,6 +158,29 @@ def _phase_b_kickoff_without_encoder(
     return None
 
 
+def _vocabulary_on_phase_a(args: argparse.Namespace, phase: ScorerPhase) -> str | None:
+    if args.vocab_path is not None and not phase.requested_phase_b:
+        return (
+            "Error: --vocab-path has no effect on a Phase A run (no card is "
+            "tokenized). Drop the flag."
+        )
+    return None
+
+
+def _phase_b_without_vocabulary(args: argparse.Namespace, phase: ScorerPhase) -> str | None:
+    if not phase.requested_phase_b or phase.vocab_path is not None:
+        return None
+    if args.resume is None:
+        return (
+            "Error: --vocab-path is required to start a fresh Phase B run: it "
+            "names the vocabulary the encoder was trained with."
+        )
+    return (
+        f"Error: --resume {args.resume} records no vocabulary; pass --vocab-path "
+        "<the vocabulary its encoder was trained with>."
+    )
+
+
 #: The Phase A/B checks, in the order they refuse a run: each returns its
 #: refusal, or None.
 _PHASE_CHECKS = (
@@ -166,6 +190,8 @@ _PHASE_CHECKS = (
     _resumed_in_other_phase,
     _encoder_checkpoint_on_phase_b_resume,
     _phase_b_kickoff_without_encoder,
+    _vocabulary_on_phase_a,
+    _phase_b_without_vocabulary,
 )
 
 

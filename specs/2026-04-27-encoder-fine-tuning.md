@@ -69,6 +69,7 @@ group** (2 SAB layers + output projection + token embedding table) at
 |-------------------------|------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `--card-encoder-lr`        | `0`                                            | Learning rate for the encoder parameter group. `0` keeps the encoder out of the training graph (Phase A). Any non-zero value puts it in (Phase B).                                                                                       |
 | `--encoder-checkpoint`  | `models/price-predictor/transformer/latest.pt` | Source of encoder weights when starting a fresh Phase B run via `--scorer-checkpoint`. Forbidden if explicitly passed when resuming a Phase B checkpoint (which already carries encoder weights).                                        |
+| `--vocab-path`          | _(none)_                                       | The vocabulary the card encoder was trained with. Required to start a fresh Phase B run; on a Phase B `--resume` it defaults to the path the checkpoint records, and is required when the checkpoint records none. Forbidden on Phase A.   |
 | `--scorer-checkpoint`   | _(none)_                                       | Bootstrap scorer weights from a Phase A checkpoint to start a fresh Phase B run. Loads scorer weights only — `optimizer.state_dict`, `epoch`, `best_scorer_accuracy`, and `encoder.state_dict` are ignored.                                 |
 | `--encoder-chunk-size`  | `128`                                          | Phase B only: chunk the encoder forward pass over each step's unique cards into pieces of this size, with gradient checkpointing per chunk so peak activation memory is bounded by one chunk. Lower it on tight GPUs; raise it on roomy ones. |
 | `--max-grad-norm`       | `100.0`                                        | Per-parameter-group L2 norm cap applied between backward and optimizer step. Default is loose so clipping acts as a NaN-spike guard, not an effective LR throttle. The per-epoch report prints both mean and max pre-clip norm per group; if max stays well under the cap, clipping is rare and the configured LRs take effect as expected. |
@@ -180,6 +181,7 @@ Run with `--card-encoder-lr 0` (the default). Early stopping fires per the
 python -m sealed train-scorer \
     --scorer-checkpoint models/sealed/scorer/best_<phaseA>.pt \
     --encoder-checkpoint models/price-predictor/transformer/latest.pt \
+    --vocab-path models/price-predictor/transformer/vocab.txt \
     --card-encoder-lr 1e-7
 ```
 

@@ -165,6 +165,7 @@ def _train_args(**overrides) -> Namespace:
         "resume": None,
         "scorer_checkpoint": None,
         "encoder_checkpoint": None,
+        "vocab_path": None,
         "epochs": None,
         "batch_size": None,
         "lr": None,
@@ -437,6 +438,7 @@ class TestEncodeCardsMutualExclusivity:
             checkpoint_dir=ckpt_dir,
             scorer_checkpoint=phase_b_setup["phase_a_checkpoint"],
             encoder_checkpoint=phase_b_setup["encoder_checkpoint"],
+            vocab_path=phase_b_setup["vocab_path"],
             card_encoder_lr=1e-5, lr=1e-5, epochs=1, patience=10, batch_size=4,
         )
         train_scorer(config)

@@ -45,17 +45,18 @@ def _build_phase_b_encoder(
 ) -> tuple[torch.nn.Module, MtgTokenizer, int]:
     """Construct the Phase B encoder + tokenizer + max-seq-len.
 
-    On `--resume <phaseB>.pt`, the resumed checkpoint is self-contained — the
-    encoder is the one it carries, no dependency on the encoder file at
-    `config.encoder_checkpoint` being unchanged. Otherwise (`--scorer-checkpoint`
-    starting checkpoint), the encoder comes from `config.encoder_checkpoint`.
+    On `--resume <phaseB>.pt` the encoder is the one the resumed checkpoint
+    carries, and nothing is read at `config.encoder_checkpoint`. Otherwise
+    (`--scorer-checkpoint` starting checkpoint) it comes from there. The
+    vocabulary is the file `config.vocab_path` names: the flag's, or the one a
+    resumed checkpoint recorded.
     """
     from price_predictor.infrastructure.tokenizer_store import load_tokenizer
 
-    assert config.encoder_checkpoint is not None  # Phase B always names its encoder
+    assert config.vocab_path is not None  # Phase B always names its vocabulary
     encoder = resume.resumed.card_encoder if resume.resumed is not None else None
     if encoder is None:
+        assert config.encoder_checkpoint is not None  # and a fresh one its encoder
         encoder = load_card_encoder(config.encoder_checkpoint)
-    vocab_path = config.encoder_checkpoint.parent / "vocab.txt"
-    tokenizer = load_tokenizer(vocab_path)
+    tokenizer = load_tokenizer(config.vocab_path)
     return encoder, tokenizer, encoder.config.max_seq_len  # type: ignore[union-attr,return-value]

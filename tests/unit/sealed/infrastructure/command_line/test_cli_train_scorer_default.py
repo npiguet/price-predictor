@@ -73,7 +73,8 @@ class TestMissingEncoderGuard:
             "train-scorer",
             "--scorer-checkpoint", str(scorer_ckpt),
             "--card-encoder-lr", "1e-5",
-            "--encoder-checkpoint", str(explicit_missing), *_PATHS,
+            "--encoder-checkpoint", str(explicit_missing),
+            "--vocab-path", "vocab.txt", *_PATHS,
         ])
         rc = args.func(args)
         captured = capsys.readouterr()

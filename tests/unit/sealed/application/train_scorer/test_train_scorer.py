@@ -120,6 +120,7 @@ class TestEpochLoggingContract:
             checkpoint_dir=ckpt_dir,
             scorer_checkpoint=phase_b_setup["phase_a_checkpoint"],
             encoder_checkpoint=phase_b_setup["encoder_checkpoint"],
+            vocab_path=phase_b_setup["vocab_path"],
             card_encoder_lr=1e-5, lr=1e-5, epochs=2, patience=10, batch_size=4,
         )
         result = train_scorer(config)

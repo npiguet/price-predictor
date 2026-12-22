@@ -12,8 +12,8 @@ Rules to respect when running or changing `build-vocab`, `train-encoder`, `train
 
 ## Scorer and picker
 
-- `train-scorer` Phase A (the default, `--card-encoder-lr 0`) reads stored card embeddings and leaves the card encoder as it is. Phase B (`--card-encoder-lr` nonzero) fine-tunes the card encoder alongside the scorer and needs either `--scorer-checkpoint <phaseA>.pt` (fresh start, encoder from the then-required `--encoder-checkpoint`) or `--resume <phaseB>.pt`.
-- A Phase B checkpoint carries `encoder_state_dict` and `encoder_config`, so the file is self-contained.
+- `train-scorer` Phase A (the default, `--card-encoder-lr 0`) reads stored card embeddings and leaves the card encoder as it is. Phase B (`--card-encoder-lr` nonzero) fine-tunes the card encoder alongside the scorer and needs either `--scorer-checkpoint <phaseA>.pt` (fresh start, encoder from the then-required `--encoder-checkpoint` and its vocabulary from `--vocab-path`: another vocabulary gives the encoder wrong token ids with no error) or `--resume <phaseB>.pt`.
+- A Phase B checkpoint carries `encoder_state_dict` and `encoder_config`, so a resumed run reads no encoder file. Its vocabulary is read from the path the checkpoint records (`training_config["vocab_path"]`), or from `--vocab-path` when given; a Phase B checkpoint that records none is refused without the flag (exit 2).
 - Architecture flags configure a fresh run only. On `--resume`, `--scorer-checkpoint` or `--picker-checkpoint` they are forbidden; the architecture comes from the checkpoint.
 - A run's checkpoints record the architecture of the model saved in them (the architecture entries of `training_config`), and a scorer's best file is named for it. `RunCheckpoints` (`sealed.infrastructure.checkpoints`) reads both off the model, never off the trainer's config: on a start from a checkpoint that config holds the architecture flags' defaults, not the loaded model's architecture.
 - The best scorer checkpoint is selected by scorer accuracy; the best picker checkpoint by validation reward.

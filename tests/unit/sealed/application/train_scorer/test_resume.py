@@ -127,7 +127,7 @@ def _resumed_training_config(tmp_path: Path) -> dict:
     """The training flags the resumed Phase B checkpoint carries."""
     return {
         "lr": 2e-5, "card_encoder_lr": 1e-7, "patience": 10, "validation_fraction": 0.2,
-        "card_embeddings_path": None,
+        "card_embeddings_path": None, "vocab_path": "vocab.txt",
         "outcomes_path": "missing.txt", "cards_path": "cards",
         "checkpoint_dir": str(tmp_path / "out"),
     }
@@ -138,6 +138,7 @@ def _resume_args(ckpt: Path, *, lr: float | None) -> Namespace:
     return Namespace(
         outcomes_path=None, cards_path=None, card_embeddings_path=None, checkpoint_dir=None,
         resume=str(ckpt), scorer_checkpoint=None, encoder_checkpoint=None,
+        vocab_path=None,
         epochs=None, batch_size=None, lr=lr,
         n_layers=None, n_heads=None, n_seeds=None,
         d_ff=None, mlp_hidden=None, dropout=None,

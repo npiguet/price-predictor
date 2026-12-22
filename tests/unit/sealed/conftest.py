@@ -98,6 +98,8 @@ def phase_b_setup(tmp_path: Path):
     encoder_d_model = 16
     encoder_dir = tmp_path / "encoder"
     encoder_cfg = _save_tiny_price_encoder(encoder_dir, encoder_d_model)
+    vocab_path = tmp_path / "vocab" / "sealed-vocab.txt"
+    _write_vocabulary(vocab_path)
 
     cards_dir = tmp_path / "cards"
     card_dim = total_dim(encoder_d_model)
@@ -116,7 +118,7 @@ def phase_b_setup(tmp_path: Path):
 
     return {
         "encoder_checkpoint": encoder_dir / "latest.pt",
-        "vocab_path": encoder_dir / "vocab.txt",
+        "vocab_path": vocab_path,
         "cards_dir": cards_dir,
         "outcomes_file": outcomes,
         "phase_a_checkpoint": phase_a_path,
@@ -126,7 +128,7 @@ def phase_b_setup(tmp_path: Path):
 
 
 def _save_tiny_price_encoder(encoder_dir: Path, d_model: int) -> TransformerConfig:
-    """Save a tiny price encoder and a ``vocab.txt`` beside it; return its config."""
+    """Save a tiny price encoder; return its config."""
     from price_predictor.infrastructure.transformer_model import CardPriceTransformerModel
     from price_predictor.infrastructure.transformer_store import save_model
 
@@ -135,6 +137,12 @@ def _save_tiny_price_encoder(encoder_dir: Path, d_model: int) -> TransformerConf
         max_seq_len=32, vocab_size=64, dropout=0.0,
     )
     save_model(CardPriceTransformerModel(encoder_cfg), encoder_cfg, encoder_dir, version="v1")
+    return encoder_cfg
+
+
+def _write_vocabulary(path: Path) -> None:
+    """Write the encoder's vocabulary, away from it: ``build-vocab`` and
+    ``train-encoder`` each name their own output."""
     vocab = {"[PAD]": 0, "[UNK]": 1}
     extras = [
         "creature", "instant", "land", "sorcery", "type", "types", "mana",
@@ -142,8 +150,8 @@ def _save_tiny_price_encoder(encoder_dir: Path, d_model: int) -> TransformerConf
     ]
     for token in extras:
         vocab[token] = len(vocab)
-    save_vocabulary(vocab, encoder_dir / "vocab.txt")
-    return encoder_cfg
+    path.parent.mkdir()
+    save_vocabulary(vocab, path)
 
 
 def _write_phase_b_cards(cards_dir: Path, card_dim: int) -> list[str]:

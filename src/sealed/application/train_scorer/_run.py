@@ -32,6 +32,8 @@ class TrainScorerConfig:
     scorer_checkpoint: Path | None = None
     #: Where a fresh Phase B run takes its encoder weights; None on Phase A.
     encoder_checkpoint: Path | None = None
+    #: The vocabulary the card encoder was trained with; None on Phase A.
+    vocab_path: Path | None = None
     epochs: int = 100
     batch_size: int = 64
     lr: float = 1e-5

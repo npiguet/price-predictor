@@ -173,5 +173,16 @@ def test_a_resumed_scorer_s_manifest_sits_beside_the_checkpoints_it_writes(
     assert not (tmp_path / "moved").exists()
 
 
+@pytest.mark.parametrize("argv, vocabulary", [
+    (["--resume", "run/latest_phaseB.pt"], "recorded.txt"),
+    (["--resume", "run/latest_phaseB.pt", "--vocab-path", "given.txt"], "given.txt"),
+    (["--scorer-checkpoint", "a.pt", "--vocab-path", "given.txt"], "given.txt"),
+])
+def test_a_scorer_run_lists_the_vocabulary_it_reads(monkeypatch, argv, vocabulary):
+    _resuming(monkeypatch, {**_RECORDED, "vocab_path": "recorded.txt"})
+    args = build_parser().parse_args(["train-scorer", *argv])
+    assert vocabulary in map(str, RUN_MANIFESTS["train-scorer"].input_paths(args))
+
+
 def test_analysis_writes_none():
     assert RUN_MANIFESTS["analyze-generated-decks"] is READ_ONLY

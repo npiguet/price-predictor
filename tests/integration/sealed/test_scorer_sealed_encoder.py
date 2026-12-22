@@ -97,6 +97,7 @@ def test_train_scorer_with_attn_sealed_encoder(tmp_path: Path):
     cfg_b = TrainScorerConfig(
         outcomes_path=outcomes, cards_path=cards_dir, checkpoint_dir=phase_b_dir,
         scorer_checkpoint=phase_a_best, encoder_checkpoint=encoder_ckpt,
+        vocab_path=encoder_dir / "vocab.txt",
         epochs=1, batch_size=4, lr=1e-5, card_encoder_lr=1e-4, patience=5,
     )
     result_b = train_scorer(cfg_b)
