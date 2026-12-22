@@ -27,6 +27,41 @@ creates, moves or edits, callers and tests included, scores 10.0 under `cs revie
 commit, following the **codescene-refactoring** skill. A move or redesign that leaves a file below
 10.0 is not finished.
 
+## How a pass runs with the user
+
+Settled over the passes on `sealed` and `price_predictor`; start here instead of asking again.
+
+1. **Plan:** a planner reads this skill, `patterns.md` and **codescene-refactoring**, and writes
+   one plan file: the full proposed tree first, one line of meaning per entry, then interfaces,
+   bugs, slow tests and ordered steps.
+2. **Review:** an agent that did not write the plan checks it against the code: facts, missed
+   callers, every redesigned interface written out at its callers, and the layout by the listing
+   test (step 2). Correct the plan.
+3. **Approval:** show the user the tree, plus the decisions listed below. No file moves before
+   they approve. A later change to the approved tree goes back to them.
+4. **Implementation:** one agent at a time on the branch. Then check scores, ruff, tests and the
+   measured interface yourself before reporting.
+
+Agent models are the user's choice per pass.
+
+| Ask the user | Decide yourself, and report |
+|---|---|
+| The tree; a new or renamed top-level package | Which modules merge, private names, class shapes |
+| A new or changed command, flag, output field or file format | Internal renames, layer placement, moving tests |
+| Work outside the package the pass is about | How a bug is fixed when no user-visible choice is involved |
+
+Always, without asking:
+- Callers may change anywhere. No compatibility shims.
+- A bug found is fixed in its own commit, with a test that fails before and passes after.
+- Slow or heavy tests covering the touched code are fixed first, in their own commits, still
+  proving what they proved. Run a step's test files together in one pytest process, only those
+  covering the step, never the full suite.
+- The registry is updated at the end of the pass, rejected designs included.
+- Commit freely; push only when told.
+
+Report with a table of names before and after, the final tree, and what someone running the
+commands will notice.
+
 ## Procedure
 
 ### 1. Measure the interface as it is used
@@ -62,6 +97,16 @@ A package must pass four tests:
   `utils/`, `cli/` group by kind: each still leaks its format to whoever uses the result.
 - **It is not a pipeline step.** `load/`, `parse/`, `write/` (temporal decomposition) splits one
   format's knowledge across three packages. A file format's reader and writer go together.
+
+**The listing test.** Print the proposed tree without its descriptions and read it as an agent
+that must find, say, "where is a Forge JVM started?". The layout fails, and is redrawn before
+anyone sees it, when:
+- one listing mixes subjects (`append_only.py` beside `prediction_service.py`), so that only the
+  documentation says which entry belongs to what;
+- the parent's name is wrong for the content (the card format under `price_predictor/`): shared
+  code piles up in the base package because everyone may import it. Propose the right home, a new
+  top-level package included, in the first plan, with its cost beside the alternatives';
+- an entry is named after a mechanism, or needs its docstring to be understood.
 
 **A flat folder of many narrow modules** (a `domain/` of value types and models) hides little more
 once grouped, but as a flat list it doesn't say what the system does. Group it by business concept
