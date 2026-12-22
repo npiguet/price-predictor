@@ -63,10 +63,14 @@ class Builder:
     @classmethod
     def picking(cls, picker_checkpoint: Path, cards: ConvertedCards) -> Builder:
         """A builder that reads a deck off the ranking of the picker stored in
-        ``picker_checkpoint``, run on the GPU when there is one."""
+        ``picker_checkpoint``, run on the GPU when there is one.
+
+        A picker trained on card embeddings of another width than the stored
+        ones raises ``ValueError``."""
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         picker = load_picker(picker_checkpoint, device)
-        return cls(_PickWalk(picker, device, _WidthCheck(picker_checkpoint, cards)), cards)
+        _check_width(picker, picker_checkpoint, cards)
+        return cls(_PickWalk(picker, device), cards)
 
     def can_build(self, pool: Sequence[str]) -> bool:
         """Whether enough of the pool's cards have an embedding: 23, copies counted."""
@@ -128,35 +132,29 @@ class _Search:
         return f" (label={label}, temperature 0, restarts={settings.restarts})"
 
 
-@dataclass(frozen=True)
-class _WidthCheck:
-    """Refuses a picker trained on card embeddings of another width than the stored ones."""
-
-    picker_checkpoint: Path
-    cards: ConvertedCards
-
-    def check(self, embedding_dim: int, stored_width: int) -> None:
-        if embedding_dim != stored_width:
-            raise ValueError(
-                f"Picker checkpoint {self.picker_checkpoint} expects {embedding_dim}-wide card "
-                f"embeddings, but stored card embeddings under {self.cards.embeddings_dir} are "
-                f"{stored_width}-wide. Re-run `sealed encode-cards` with the "
-                "encoder this picker was trained on."
-            )
+def _check_width(picker: DeckPicker, checkpoint: Path, cards: ConvertedCards) -> None:
+    """Refuse a picker trained on card embeddings of another width than the stored ones."""
+    expected = picker.config.embedding_dim
+    stored = cards.embedding_width()
+    if stored is not None and stored != expected:
+        raise ValueError(
+            f"Picker checkpoint {checkpoint} expects {expected}-wide card "
+            f"embeddings, but stored card embeddings under {cards.embeddings_dir} are "
+            f"{stored}-wide. Re-run `sealed encode-cards` with the "
+            "encoder this picker was trained on."
+        )
 
 
 class _PickWalk:
     """One picker forward over the pools, zero-padded to the longest, then the
     pick walk over each pool's ranking."""
 
-    def __init__(self, picker: DeckPicker, device: torch.device, width: _WidthCheck) -> None:
+    def __init__(self, picker: DeckPicker, device: torch.device) -> None:
         self._picker = picker
         self._device = device
-        self._width = width
 
     def choose(self, pools: Sequence[_EmbeddablePool]) -> list[list[str]]:
         rows = [pool.rows for pool in pools]
-        self._width.check(self._picker.config.embedding_dim, rows[0][0].shape[0])
         logits = self._logits(rows)
         return [
             pick_walk(logits[i, : len(embeddings)], embeddings, pool.names)

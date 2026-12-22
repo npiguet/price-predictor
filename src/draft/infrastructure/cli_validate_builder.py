@@ -76,7 +76,7 @@ def run_validate_builder(args: argparse.Namespace) -> int:
     )
     try:
         diagnostic = run_validate(config)
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:

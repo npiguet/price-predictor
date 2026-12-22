@@ -88,6 +88,16 @@ def test_pick_decks_writes_a_labelled_deck_of_40_cards(one_pool):
     assert (label, set_code, len(cards.split("|"))) == ("gen-test", "RVR", 40)
 
 
+def test_a_picker_of_another_width_leaves_the_output_file_alone(one_pool, capsys):
+    _save_picker(one_pool, WIDTH + 16)
+    output = one_pool / "out" / "decks.txt"
+    output.parent.mkdir()
+    output.write_text("gen-1;RVR;kept\n", encoding="utf-8")
+    assert _run(one_pool, "pick-decks") == 2
+    assert f"expects {WIDTH + 16}-wide card embeddings" in capsys.readouterr().err
+    assert output.read_text(encoding="utf-8") == "gen-1;RVR;kept\n"
+
+
 @pytest.mark.parametrize("command", ["build-decks", "pick-decks"])
 def test_a_missing_checkpoint_exits_2_and_writes_nothing(one_pool, capsys, command):
     assert _run(one_pool, command) == 2

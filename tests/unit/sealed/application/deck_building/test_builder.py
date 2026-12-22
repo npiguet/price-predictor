@@ -11,6 +11,7 @@ import torch
 from sealed.application.deck_building import Builder
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 from sealed.domain.deck_search import DeckSearch, DeckSearchSettings
+from sealed.infrastructure.card_files import ConvertedCards
 from tests.unit.sealed.application.deck_building.card_trees import WIDTH, card_tree, pool_of
 from tests.unit.sealed.checkpoint_files import save_picker_checkpoint, tiny_scorer
 
@@ -112,12 +113,16 @@ def test_lands_a_picker_ranks_high_take_basics_places(monkeypatch, tmp_path):
     assert deck == [*nonlands[:23], *lands, *["Forest"] * 12]
 
 
+def test_a_tree_without_embeddings_refuses_no_picker(tmp_path):
+    cards = ConvertedCards(tmp_path)
+    assert not Builder.picking(_picker_file(tmp_path / "p.pt"), cards).can_build(pool_of("a"))
+
+
 def test_a_picker_of_another_width_is_refused(tmp_path):
-    pool = pool_of("a")
-    cards = card_tree(tmp_path / "cards", pool)
+    cards = card_tree(tmp_path / "cards", ["a1"])
     picker = _picker_file(tmp_path / "wide.pt", WIDTH + 16)
     with pytest.raises(ValueError) as refusal:
-        Builder.picking(picker, cards).build(pool)
+        Builder.picking(picker, cards)
     assert str(refusal.value) == (
         f"Picker checkpoint {picker} expects {WIDTH + 16}-wide card embeddings, but stored card "
         f"embeddings under {tmp_path / 'cards'} are {WIDTH}-wide. Re-run `sealed encode-cards` "

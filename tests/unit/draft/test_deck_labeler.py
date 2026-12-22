@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import numpy as np
 import pytest
 import torch
@@ -28,8 +26,6 @@ class _AnyCard:
     """Converted cards that know every name: a random embedding (IS_LAND=0, so
     a nonland card) and no card text."""
 
-    embeddings_dir = Path("cards")
-
     def __init__(self) -> None:
         self._tbl: dict[str, np.ndarray] = {}
 
@@ -39,6 +35,9 @@ class _AnyCard:
             v[-32] = 0.0  # IS_LAND flag off
             self._tbl[name] = v
         return self._tbl[name].copy()
+
+    def embedding_width(self) -> int:
+        return _DIM
 
     def text(self, name: str):
         return None

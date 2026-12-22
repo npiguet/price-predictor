@@ -211,7 +211,7 @@ def _execute_generate_draft_data(config) -> int:
     except MaxConsecutiveFaultsError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
