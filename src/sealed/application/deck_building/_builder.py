@@ -11,7 +11,7 @@ from typing import Protocol
 import numpy as np
 import torch
 
-from sealed.application.deck_assembly import assemble_full_deck, load_pool_embeddings
+from sealed.application.deck_building._assembly import assemble_full_deck, load_pool_embeddings
 from sealed.domain.deck_picker import DeckPicker, pick_walk
 from sealed.domain.deck_scorer import DeckScorer
 from sealed.domain.deck_search import NONLAND_DECK_SIZE, DeckSearch, DeckSearchSettings
@@ -36,6 +36,10 @@ class _Method(Protocol):
 
     def choose(self, pools: Sequence[_EmbeddablePool]) -> list[list[str]]:
         """The cards chosen from each of ``pools``, at least one."""
+        ...
+
+    def describe(self, label: str) -> str:
+        """What a run's start line says after its pool count, ``label`` included."""
         ...
 
 
@@ -89,10 +93,15 @@ class Builder:
         ]
 
     def _embeddable(self, pool: Sequence[str]) -> _EmbeddablePool | None:
-        embeddings, names = load_pool_embeddings(list(pool), self._cards)
+        embeddings, names = load_pool_embeddings(pool, self._cards)
         if len(names) < NONLAND_DECK_SIZE:
             return None
         return _EmbeddablePool(names, embeddings)
+
+
+def describe_method(builder: Builder, label: str) -> str:
+    """How ``builder`` builds, for the start line of a run that labels its decks ``label``."""
+    return builder._method.describe(label)
 
 
 class _Search:
@@ -107,6 +116,16 @@ class _Search:
             DeckSearch(self._scorer, pool.embeddings, self._settings).build(pool.names)
             for pool in pools
         ]
+
+    def describe(self, label: str) -> str:
+        settings = self._settings
+        if settings.temperature > 0:
+            return (
+                f" with simulated annealing (label={label}, T0={settings.temperature}, "
+                f"cooling={settings.cooling}, max_iter={settings.max_iterations}, "
+                f"restarts={settings.restarts})"
+            )
+        return f" (label={label}, temperature 0, restarts={settings.restarts})"
 
 
 @dataclass(frozen=True)
@@ -143,6 +162,9 @@ class _PickWalk:
             pick_walk(logits[i, : len(embeddings)], embeddings, pool.names)
             for i, (pool, embeddings) in enumerate(zip(pools, rows))
         ]
+
+    def describe(self, label: str) -> str:
+        return f" (label={label})"
 
     def _logits(self, rows: list[list[np.ndarray]]) -> torch.Tensor:
         longest = max(len(embeddings) for embeddings in rows)

@@ -92,8 +92,9 @@ class GeneratedDecksWriter:
         if refusal is not None:
             raise ValueError(refusal)
         path.parent.mkdir(parents=True, exist_ok=True)
-        self._path = path
-        self._label = label
+        #: The file written, and the deck label every line carries.
+        self.path = path
+        self.label = label
         self._mode = "a" if resume else "w"
         #: The decks a resumed file already held; 0 for a fresh one.
         self.already_written = count_complete_lines_and_truncate_partial(path) if resume else 0
@@ -101,7 +102,7 @@ class GeneratedDecksWriter:
 
     def __enter__(self) -> GeneratedDecksWriter:
         # buffering=1 is line buffering: every deck's newline flushes it to disk.
-        self._out = open(self._path, self._mode, buffering=1, encoding="utf-8")
+        self._out = open(self.path, self._mode, buffering=1, encoding="utf-8")
         return self
 
     def __exit__(self, *_exc: object) -> None:
@@ -112,7 +113,7 @@ class GeneratedDecksWriter:
         """Append one deck: ``LABEL;SET_CODE;Card1|...|CardN``, with ``rule``
         (the rule a steered deck is aimed at) as a fourth column when given."""
         assert self._out is not None
-        line = f"{self._label};{set_code};{'|'.join(cards)}"
+        line = f"{self.label};{set_code};{'|'.join(cards)}"
         self._out.write(f"{line};{rule}\n" if rule else f"{line}\n")
 
 

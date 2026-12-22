@@ -4,15 +4,25 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from sealed.domain.deck_search import COLOR_PAIRS_STRATEGY
+from sealed.domain.deck_search import COLOR_PAIRS_STRATEGY, DeckSearchSettings
 from sealed.infrastructure.command_line._paths import (
     _add_card_embeddings_path,
     _add_cards_path,
-    _card_embeddings_path,
+    converted_cards,
 )
-from sealed.infrastructure.corpus_files import deck_label
+from sealed.infrastructure.corpus_files import (
+    GeneratedDecksWriter,
+    deck_label,
+    read_generated_decks,
+    read_pools,
+)
+
+if TYPE_CHECKING:
+    from sealed.application.deck_building import Builder
 
 
 def _parse_restarts(value: str) -> int | str:
@@ -206,68 +216,66 @@ def _build_pick_decks_parser(subparsers) -> None:
 
 def run_build_decks(args: argparse.Namespace) -> int:
     """Execute the build-decks command."""
-    from sealed.application.build_decks import BuildDecksConfig, BuildDecksUseCase
-
-    config = BuildDecksConfig(
-        pools_path=Path(args.pools_path),
-        label=args.label,
-        checkpoint=Path(args.checkpoint),
-        cards_path=Path(args.cards_path),
-        card_embeddings_path=_card_embeddings_path(args),
-        output=Path(args.output),
-        sa_temperature=args.sa_temperature,
-        sa_cooling=args.sa_cooling,
-        sa_max_iterations=args.sa_max_iterations,
-        restarts=args.restarts,
-        print_decks=args.print_decks,
-        resume=args.resume,
-    )
-
-    try:
-        use_case = BuildDecksUseCase()
-        written = use_case.execute(config)
-    except FileNotFoundError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 2
-    except Exception as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 2
-
-    print(f"Wrote {written} decks to {config.output}")
-    return 0
+    return _exit_2_on_failure(_build_decks, args)
 
 
 def run_pick_decks(args: argparse.Namespace) -> int:
     """Execute the pick-decks command."""
-    from sealed.application.pick_decks import PickDecksConfig, PickDecksUseCase
+    return _exit_2_on_failure(_pick_decks, args)
 
-    config = PickDecksConfig(
-        pools_path=Path(args.pools_path),
-        picker_checkpoint=Path(args.picker_checkpoint),
-        cards_path=Path(args.cards_path),
-        card_embeddings_path=_card_embeddings_path(args),
-        label=args.label,
-        output=Path(args.output),
-        resume=args.resume,
-    )
 
+def _exit_2_on_failure(command: Callable[[argparse.Namespace], None], args) -> int:
     try:
-        written = PickDecksUseCase().execute(config)
-    except FileNotFoundError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 2
+        command(args)
     except Exception as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
-
-    print(f"Wrote {written} decks to {config.output}")
     return 0
+
+
+def _build_decks(args: argparse.Namespace) -> None:
+    import torch
+
+    from sealed.application.deck_building import Builder, format_decks_for_display, score_decks
+    from sealed.infrastructure.checkpoints import load_scorer
+
+    pools = read_pools(Path(args.pools_path))
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    scorer = load_scorer(Path(args.checkpoint), device)
+    cards = converted_cards(args)
+    built = _generate(args, Builder.searching(scorer, cards, _search_settings(args)), pools)
+    if args.print_decks and built:
+        print(format_decks_for_display(built, cards, score_decks(scorer, built, cards)))
+    print(f"Wrote {len(built)} decks to {Path(args.output)}")
+
+
+def _search_settings(args: argparse.Namespace) -> DeckSearchSettings:
+    return DeckSearchSettings(
+        temperature=args.sa_temperature, cooling=args.sa_cooling,
+        max_iterations=args.sa_max_iterations, restarts=args.restarts,
+    )
+
+
+def _pick_decks(args: argparse.Namespace) -> None:
+    from sealed.application.deck_building import Builder
+
+    pools = read_pools(Path(args.pools_path))
+    builder = Builder.picking(Path(args.picker_checkpoint), converted_cards(args))
+    built = _generate(args, builder, pools)
+    print(f"Wrote {len(built)} decks to {Path(args.output)}")
+
+
+def _generate(args: argparse.Namespace, builder: Builder, pools: list) -> list[list[str]]:
+    """The decks ``builder`` builds from ``pools``, written to ``--output``."""
+    from sealed.application.deck_building import generate_decks
+
+    decks = GeneratedDecksWriter(Path(args.output), args.label, resume=args.resume)
+    return generate_decks(builder, pools, decks)
 
 
 def run_analyze_generated_decks(args: argparse.Namespace) -> int:
     """Print composition stats over generated-decks files."""
     from sealed.application.analyze_generated_decks import analyze_decks
-    from sealed.infrastructure.corpus_files import read_generated_decks
 
     deck_paths: list[Path] = list(args.decks_files)
     all_decks = []

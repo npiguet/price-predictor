@@ -23,7 +23,7 @@ _PREFIX = "sealed.application"
 _INTERFACES: dict[str, set[str]] = {
     "analyze_generated_decks": {"analyze_decks"},
     "build_vocab": {"BuildVocabConfig", "EmptyCardsFolderError", "run"},
-    "deck_building": {"Builder", "format_decks_for_display", "score_decks"},
+    "deck_building": {"Builder", "format_decks_for_display", "generate_decks", "score_decks"},
     "encode_cards": {"encode_cards"},
     "match_outcomes": {"MatchOutcomeSupervisor", "MatchRunOptions"},
 }

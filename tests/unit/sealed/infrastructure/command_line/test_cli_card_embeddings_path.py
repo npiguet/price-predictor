@@ -20,16 +20,6 @@ _CACHE = "output/sealed/gen1/cache/2026-11-15-encoder"
 
 #: Each reader: its argv (without the flag) and the use case run.
 _READERS = {
-    "build-decks": (
-        ["build-decks", "--pools-path", "p.txt", "--label", "x", "--cards-path", _CARDS,
-         "--checkpoint", "s.pt", "--output", "d.txt"],
-        "sealed.application.build_decks.BuildDecksUseCase",
-    ),
-    "pick-decks": (
-        ["pick-decks", "--pools-path", "p.txt", "--label", "x", "--cards-path", _CARDS,
-         "--picker-checkpoint", "p.pt", "--output", "d.txt"],
-        "sealed.application.pick_decks.PickDecksUseCase",
-    ),
     "playtest-scorer": (
         ["playtest-scorer", "--checkpoint", "s.pt", "--cards-path", _CARDS],
         "sealed.application.playtest_scorer.ScorerPlaytestUseCase",
@@ -65,6 +55,37 @@ def test_a_reader_looks_for_the_embeddings_where_the_flag_says(monkeypatch, comm
 def test_unset_a_reader_looks_beside_the_cards(monkeypatch, command):
     argv, use_case = _READERS[command]
     assert _config_of(monkeypatch, argv, use_case).card_embeddings_path is None
+
+
+#: The commands that build decks: argv, and the builder each makes.
+_DECK_COMMANDS = {
+    "build-decks": (["--checkpoint", "s.pt"], "searching"),
+    "pick-decks": (["--picker-checkpoint", "p.pt"], "picking"),
+}
+
+
+@pytest.mark.parametrize("extra", [[], ["--card-embeddings-path", _CACHE]])
+@pytest.mark.parametrize("command", sorted(_DECK_COMMANDS))
+def test_a_builder_looks_for_the_embeddings_where_the_flag_says(
+    monkeypatch, tmp_path, command, extra,
+):
+    argv, method = _DECK_COMMANDS[command]
+    made_over = []
+    monkeypatch.setattr("sealed.infrastructure.checkpoints.load_scorer", lambda *_args: None)
+    monkeypatch.setattr(
+        f"sealed.application.deck_building.Builder.{method}",
+        lambda _model, cards, *_settings: made_over.append(cards),
+    )
+    monkeypatch.setattr("sealed.application.deck_building.generate_decks", lambda *_args: [])
+    pools = tmp_path / "pools.txt"
+    pools.write_text("RVR;a|b\n", encoding="utf-8")
+    args = build_parser().parse_args([
+        command, "--pools-path", str(pools), "--label", "x", "--cards-path", _CARDS,
+        "--output", str(tmp_path / "decks.txt"), *argv, *extra])
+    assert args.func(args) == 0
+    (cards,) = made_over
+    assert cards.cards_dir == Path(_CARDS)
+    assert cards.embeddings_dir == Path(_CACHE if extra else _CARDS)
 
 
 def test_train_picker_reads_the_embeddings_where_the_flag_says(monkeypatch, tmp_path):
