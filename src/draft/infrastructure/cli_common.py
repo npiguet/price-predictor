@@ -44,9 +44,9 @@ TRAINER_REQUIRED_PATHS: tuple[str, ...] = ("drafts_path", "cards_path", "checkpo
 
 
 def _load_agent_checkpoint(path: Path) -> Any:
-    from draft.infrastructure.draft_agent_store import DraftAgentStore
+    from draft.infrastructure.agent_checkpoints import load_checkpoint
 
-    return DraftAgentStore().load_checkpoint(path)
+    return load_checkpoint(path)
 
 
 def _resolve_resumable(

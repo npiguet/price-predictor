@@ -20,3 +20,11 @@ def test_lr_annealing_that_cannot_pre_empt_the_early_stop(command, capsys):
         [*command, *_FRESH, "--patience", "30", "--lr-decay-patience", "30"])
     assert args.func(args) == 2
     assert capsys.readouterr().err.startswith("Error: --lr-decay-patience")
+
+
+@pytest.mark.parametrize("flags", [
+    ["--resume", "x.pt", "--n-layers", "6"], ["--resume", "a.pt", "--checkpoint", "b.pt"],
+], ids=["an architecture beside a checkpoint", "two starts"])
+def test_flags_that_contradict_a_start(flags):
+    args = build_parser().parse_args(["train-draft-agent", *flags])
+    assert args.func(args) == 2

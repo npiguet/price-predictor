@@ -13,10 +13,10 @@ from draft.application.train_draft_agent.imitation import (
     TrainDraftAgentConfig,
     TrainDraftAgentUseCase,
 )
-from draft.domain.agent_model import DraftAgentModel, PickBatch
+from draft.domain.agent_model import PickBatch
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from draft.domain.pick_state import TYPE_PACK
-from draft.infrastructure.draft_agent_store import DraftAgentStore
+from draft.infrastructure.agent_checkpoints import load_agent
 from draft.infrastructure.drafts_corpus import append_record
 from tests.draft_checkpoints import unbeatable_best
 from tests.unit.draft.pick_states import pick_state
@@ -85,10 +85,7 @@ def test_train_draft_agent_smoke(tmp_path: Path, monkeypatch) -> None:
     assert result.best_path.exists()
 
     # The best checkpoint reloads and produces picks + critic on an unseen state.
-    loaded = DraftAgentStore().load_checkpoint(result.best_path)
-    model = DraftAgentModel(loaded.config)
-    model.load_state_dict(loaded.model_state_dict)
-    model.eval()
+    model = load_agent(result.best_path, "cpu")
     state = pick_state([TYPE_PACK] * 4)
     table = np.random.default_rng(0).standard_normal((4, _EMB_DIM)).astype(np.float32)
     with torch.no_grad():

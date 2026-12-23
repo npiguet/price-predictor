@@ -5,12 +5,16 @@ without a new best that decides it.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
-from typing import Protocol
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING, Protocol
 
 import torch
 
-__all__ = ["LearningRate", "TrainingProgress", "lr_floor"]
+if TYPE_CHECKING:
+    from draft.infrastructure.agent_checkpoints import AgentCheckpoint
+
+__all__ = ["LearningRate", "TrainingProgress", "inherited_decays", "lr_floor"]
 
 
 class _LrConfig(Protocol):
@@ -81,15 +85,27 @@ class LearningRate:
         return self.current
 
 
+def inherited_decays(checkpoint: AgentCheckpoint, lr: float) -> int:
+    """The decays a resumed run continues from: the checkpoint's, unless ``--lr`` names
+    another rate, which starts annealing again. An absent ``--lr`` resolves to the
+    recorded one."""
+    return checkpoint.lr_decay_count if checkpoint.training_config["lr"] == lr else 0
+
+
 @dataclass
 class TrainingProgress:
-    """The run's best validation loss, where it was reached, and the evals since."""
+    """A run's best validation loss, where it was reached, and the evals since."""
 
-    start_epoch: int
-    best_validation_loss: float
-    best_at: tuple[int, int]
+    start_epoch: int = 0
+    best_validation_loss: float = float("inf")
+    #: The best model's file; None while no eval of this run set a best.
+    best_path: Path | None = None
     evals_since_best: int = 0
-    improved: bool = False  # whether an eval of this run set the best
+    #: The epoch and step of the best eval.
+    best_at: tuple[int, int] = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.best_at = (self.start_epoch, 0)
 
     def record(self, loss: float, epoch: int, step: int) -> bool:
         """Count one eval's ``loss``; True when it is a new best."""
@@ -97,7 +113,6 @@ class TrainingProgress:
         if new_best:
             self.best_validation_loss = loss
             self.best_at = (epoch, step)
-            self.improved = True
             self.evals_since_best = 0
         else:
             self.evals_since_best += 1

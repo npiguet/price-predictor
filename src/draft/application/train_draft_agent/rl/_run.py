@@ -32,24 +32,19 @@ import torch
 
 from draft.application.progress_log import log
 from draft.application.train_draft_agent._examples import RANDOM_SEED
+from draft.application.train_draft_agent._schedule import TrainingProgress
 from draft.application.train_draft_agent.rl._behaviour_check import (
     _behaviour_anomaly_summary,
     report_behaviour_check,
 )
-from draft.application.train_draft_agent.rl._loop import (
-    RLCheckpointTargets,
-    RLTrainingData,
-    RLTrainingLoop,
-    TrainingProgress,
-)
+from draft.application.train_draft_agent.rl._loop import RLTrainingLoop
 from draft.application.train_draft_agent.rl._start import (
     build_learner,
-    checkpoint_targets,
     load_corpus,
-    start_run,
-    steps_per_epoch,
+    split_corpus,
+    start_models,
 )
-from draft.infrastructure.draft_agent_store import DraftAgentStore
+from draft.infrastructure.agent_checkpoints import RunCheckpoints
 from run_files.torch_training import select_device
 
 
@@ -110,30 +105,18 @@ class TrainDraftAgentRLUseCase:
         torch.manual_seed(RANDOM_SEED)
         np.random.seed(RANDOM_SEED)
         device = select_device()
-        store = DraftAgentStore()
 
         corpus = load_corpus(config)
-        start = start_run(config, store, corpus, device)
+        start = start_models(config, corpus, device)
+        data = split_corpus(config, corpus, start, device)
         report_behaviour_check(_behaviour_anomaly_summary(
-            start.models.reference, corpus.examples, start.source, config,
+            start.models.reference, corpus.examples, data.source, config,
         ))
-        n_steps = steps_per_epoch(config, start)
-        learner = build_learner(config, start, n_steps)
-        targets = checkpoint_targets(config, store, start.resume.generation)
-        validation_examples = sorted(start.validation_examples, key=lambda ex: ex.n_tokens)
-        data = RLTrainingData(
-            start.training_examples, validation_examples, corpus.trajectories,
-            start.source, n_steps,
-        )
-
-        resume = start.resume
-        progress = TrainingProgress(
-            start_epoch=resume.start_epoch,
-            best_validation_loss=resume.best_validation_loss,
-            best_at=(resume.start_epoch, 0),
-        )
-        RLTrainingLoop(config, learner, data, targets).run(progress)
-        return _finish(progress, targets)
+        learner = build_learner(config, start, data.n_steps)
+        checkpoints = RunCheckpoints(
+            config, start.models.model, learner.optimizer, start.critic_scale)
+        RLTrainingLoop(config, learner, data, checkpoints).run(start.progress)
+        return _finish(start.progress, start.generation)
 
     @staticmethod
     def _validate_config(config: TrainDraftAgentRLConfig) -> None:
@@ -172,16 +155,13 @@ def _check_lr_decay(config: TrainDraftAgentRLConfig) -> None:
         raise ValueError("--lr-decay-patience must be < --patience")
 
 
-def _finish(
-    progress: TrainingProgress, targets: RLCheckpointTargets,
-) -> TrainDraftAgentRLResult:
+def _finish(progress: TrainingProgress, generation: int) -> TrainDraftAgentRLResult:
     best_epoch, best_step = progress.best_at
-    best_path = targets.best_path if progress.improved else None
     log(
         f"Done. Best validation_loss={progress.best_validation_loss:.4f} at epoch {best_epoch} "
-        f"step {best_step}; best checkpoint: {best_path or 'none written by this run'} "
-        f"(generation {targets.generation})"
+        f"step {best_step}; best checkpoint: {progress.best_path or 'none written by this run'} "
+        f"(generation {generation})"
     )
     return TrainDraftAgentRLResult(
-        progress.best_validation_loss, best_epoch, best_path, targets.generation,
+        progress.best_validation_loss, best_epoch, progress.best_path, generation,
     )

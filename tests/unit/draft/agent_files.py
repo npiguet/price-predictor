@@ -2,25 +2,39 @@
 
 from __future__ import annotations
 
+from dataclasses import make_dataclass
 from pathlib import Path
+from typing import Any
 
 import torch
 
-from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
-from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
+from draft.domain.agent_model import CriticScale, DraftAgentConfig, DraftAgentModel
+from draft.infrastructure.agent_checkpoints import RunCheckpoints
 
 
-def save_agent(tmp_path: Path, *, lr: float, decay_count: int) -> Path:
-    """An agent saved by a run at ``lr`` that had decayed it ``decay_count`` times."""
-    cfg = DraftAgentConfig(embedding_dim=8, packs=3, P=15)
-    model = DraftAgentModel(cfg)
-    opt = torch.optim.AdamW(model.parameters(), lr=lr)
-    path = tmp_path / "agent.pt"
-    DraftAgentStore().save_checkpoint(
-        DraftAgentSnapshot(
-            model, opt, epoch=2, best_validation_loss=0.5, config=cfg, critic_mean=0.0,
-            critic_std=1.0, training_config={"lr": lr}, lr_decay_count=decay_count,
-        ),
-        path,
-    )
-    return path
+def small_agent(seed: int = 0, **architecture: Any) -> DraftAgentModel:
+    """A one-layer agent for cards of width 8, its weights drawn from ``seed``."""
+    torch.manual_seed(seed)
+    shape = {"embedding_dim": 8, "packs": 3, "P": 15, "n_layers": 1, "n_heads": 2, **architecture}
+    return DraftAgentModel(DraftAgentConfig(**shape))
+
+
+def run_checkpoints(
+    directory: Path, model: DraftAgentModel, critic_scale: CriticScale = CriticScale(0.0, 1.0),
+    **recorded: Any,
+) -> RunCheckpoints:
+    """The checkpoints of a run that trained ``model`` under the flags ``recorded``."""
+    flags = {"lr": 1e-3, **recorded, "checkpoint_dir": directory}
+    config = make_dataclass("Config", flags)(**flags)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=flags["lr"])
+    return RunCheckpoints(config, model, optimizer, critic_scale)
+
+
+def save_agent(directory: Path, model: DraftAgentModel | None = None) -> Path:
+    """An imitation-trained agent's checkpoint in ``directory``."""
+    return run_checkpoints(directory, model or small_agent()).save_latest(0, 0.5, 0)
+
+
+def stored(path: Path) -> dict[str, Any]:
+    """What the checkpoint at ``path`` holds, as the file has it."""
+    return torch.load(path, map_location="cpu", weights_only=True)

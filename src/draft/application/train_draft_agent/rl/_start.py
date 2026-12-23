@@ -1,13 +1,12 @@
 """The start of a gen-2 RL run: the corpora read into examples and learner
-trajectories, the policy, critic and KL reference loaded and the corpus split, the
-optimizer with its LR and coefficient schedules, and the checkpoint paths.
+trajectories, the policy, critic and KL reference, the corpus split, and the optimizer
+with its learning rate and coefficient schedules.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import asdict, dataclass
-from datetime import datetime
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -15,18 +14,26 @@ import numpy as np
 import torch
 
 from draft.application.progress_log import log
-from draft.application.train_draft_agent._examples import BatchSource, split_draft_disjoint
-from draft.application.train_draft_agent._schedule import LearningRate
+from draft.application.train_draft_agent._examples import (
+    BatchSource,
+    require_embedding_width,
+    split_draft_disjoint,
+)
+from draft.application.train_draft_agent._schedule import (
+    LearningRate,
+    TrainingProgress,
+    inherited_decays,
+)
 from draft.application.train_draft_agent.rl._coefficients import _CoefSchedule
 from draft.application.train_draft_agent.rl._examples import (
     RLExample,
     _Loader,
 )
-from draft.application.train_draft_agent.rl._loop import RLCheckpointTargets, RLLearner
+from draft.application.train_draft_agent.rl._loop import RLLearner, RLTrainingData
 from draft.application.train_draft_agent.rl._loss import PolicyPair
-from draft.application.train_draft_agent.rl._model_setup import _Resume, _resume_or_build
+from draft.domain.agent_model import CriticScale
 from draft.domain.draft_record import DraftRecord
-from draft.infrastructure.draft_agent_store import DraftAgentStore
+from draft.infrastructure.agent_checkpoints import load_checkpoint
 from draft.infrastructure.drafts_corpus import read_records
 from sealed.infrastructure.card_files import ConvertedCards
 
@@ -98,27 +105,50 @@ def _usable_width(
 
 @dataclass(frozen=True)
 class RLStart:
-    """The loaded checkpoint, the models on the device, what batches are built from
-    (the reference's critic standardization), and the training set and the
-    validation set, draft-disjoint."""
+    """The policy and critic a run trains beside their frozen KL reference, both on the
+    device, the critic standardization they were trained with, their training generation,
+    and where the run starts: from zero, or where the ``--resume`` checkpoint left off."""
 
-    resume: _Resume
     models: PolicyPair
-    source: BatchSource
-    training_examples: list[RLExample]
-    validation_examples: list[RLExample]
+    critic_scale: CriticScale
+    generation: int
+    progress: TrainingProgress = field(default_factory=TrainingProgress)
+    #: The resumed optimizer's; None starts a fresh one.
+    optimizer_state: dict[str, Any] | None = None
+    decays_taken: int = 0
 
 
-def start_run(
-    config: TrainDraftAgentRLConfig, store: DraftAgentStore, corpus: RLCorpus,
-    device: torch.device,
+def start_models(
+    config: TrainDraftAgentRLConfig, corpus: RLCorpus, device: torch.device,
 ) -> RLStart:
-    """Load the models, split the corpus (refusing an empty training set) and log
-    the run's shape."""
-    resume = _resume_or_build(config, store, corpus.embedding_dim, corpus.embeddings_dir)
-    scale = resume.critic_scale
-    models = PolicyPair(resume.model.to(device), resume.reference.to(device))
-    source = BatchSource(corpus.table, scale, device)
+    """Load policy and critic from ``--checkpoint`` or ``--resume``.
+
+    The KL reference is a frozen copy of the weights the run starts from: the reference
+    πₖ, or the resumed-from weights (research D7).
+    """
+    path = config.resume if config.resume is not None else config.checkpoint
+    assert path is not None  # the config was validated: exactly one is given
+    checkpoint = load_checkpoint(path)
+    require_embedding_width(checkpoint.config, corpus.embedding_dim, corpus.embeddings_dir)
+    # Built in this order: each build draws from the torch RNG.
+    models = PolicyPair(checkpoint.model.to(device), checkpoint.frozen_copy().to(device))
+    if config.resume is None:
+        return RLStart(models, checkpoint.critic_scale, checkpoint.generation + 1)
+    return RLStart(
+        models, checkpoint.critic_scale,
+        # The same run goes on, so it keeps its generation; an imitation checkpoint
+        # resumed here becomes the first RL one.
+        max(2, checkpoint.generation),
+        TrainingProgress(checkpoint.next_epoch, checkpoint.best_validation_loss),
+        checkpoint.optimizer_state, inherited_decays(checkpoint, config.lr),
+    )
+
+
+def split_corpus(
+    config: TrainDraftAgentRLConfig, corpus: RLCorpus, start: RLStart, device: torch.device,
+) -> RLTrainingData:
+    """Split the corpus draft-disjoint (refusing an empty training set) and log the run's
+    shape."""
     training_ids, validation_ids = split_draft_disjoint(
         (ex.draft_index for ex in corpus.examples), config.validation_fraction,
     )
@@ -128,53 +158,35 @@ def start_run(
         raise ValueError(
             "Empty training set; need more drafts or a smaller --validation-fraction"
         )
+    scale = start.critic_scale
     log(
         f"Examples: {len(training_examples)} training + "
         f"{len(validation_examples)} validation; "
         f"{len(corpus.trajectories)} learner trajectories "
         f"(embedding_dim={corpus.embedding_dim}, packs={corpus.max_packs}, "
         f"P={corpus.max_pack_size}); critic mean={scale.mean:.4f} std={scale.std:.4f}; "
-        f"generation {resume.generation}; device {device}"
+        f"generation {start.generation}; device {device}"
     )
-    return RLStart(resume, models, source, training_examples, validation_examples)
-
-
-def steps_per_epoch(config: TrainDraftAgentRLConfig, start: RLStart) -> int:
-    return max(1, math.ceil(len(start.training_examples) / config.batch_size))
+    return RLTrainingData(
+        training_examples,
+        # Sorted by length, so the batches of an eval need little padding.
+        sorted(validation_examples, key=lambda ex: ex.n_tokens),
+        corpus.trajectories, BatchSource(corpus.table, scale, device),
+        n_steps=math.ceil(len(training_examples) / config.batch_size),
+    )
 
 
 def build_learner(config: TrainDraftAgentRLConfig, start: RLStart, n_steps: int) -> RLLearner:
-    """The optimizer (restored on ``--resume``), its learning rate,
-    and the entropy and KL coefficient schedules."""
-    resume = start.resume
+    """The optimizer (restored on ``--resume``), its learning rate, and the entropy and KL
+    coefficient schedules."""
     model = start.models.model
     optimizer = torch.optim.AdamW([{"params": list(model.parameters()), "lr": config.lr}])
-    if resume.optimizer_state:
-        optimizer.load_state_dict(resume.optimizer_state)
+    if start.optimizer_state is not None:
+        optimizer.load_state_dict(start.optimizer_state)
     rate = LearningRate(
         optimizer, config, warmup_steps=n_steps * config.warmup_frac,
-        decays_taken=resume.lr_decay_count,
+        decays_taken=start.decays_taken,
     )
     entropy_sched = _CoefSchedule(config.entropy_coef, config.entropy_decay_after)
     kl_sched = _CoefSchedule(config.kl_coef, config.entropy_decay_after)
-    return RLLearner(start.models, optimizer, rate, entropy_sched, kl_sched)
-
-
-def checkpoint_targets(
-    config: TrainDraftAgentRLConfig, store: DraftAgentStore, generation: int,
-) -> RLCheckpointTargets:
-    """Create ``--checkpoint-dir``; ``latest.pt`` and this run's timestamped best there."""
-    out_dir = config.checkpoint_dir
-    out_dir.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    training_config = {k: _recorded(v) for k, v in asdict(config).items()}
-    return RLCheckpointTargets(
-        store, out_dir / "latest.pt", out_dir / f"{timestamp}.pt", training_config, generation,
-    )
-
-
-def _recorded(value: Any) -> Any:
-    """A config value as the checkpoint's ``training_config`` records it."""
-    if isinstance(value, Path):
-        return str(value)
-    return list(value) if isinstance(value, tuple) else value
+    return RLLearner(start.models, optimizer, rate, entropy_sched, kl_sched, start.generation)

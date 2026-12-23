@@ -25,20 +25,15 @@ import torch
 
 from draft.application.progress_log import log
 from draft.application.train_draft_agent._examples import RANDOM_SEED
-from draft.application.train_draft_agent.imitation._loop import (
-    CheckpointTargets,
-    ImitationTrainingLoop,
-    TrainingData,
-    TrainingProgress,
-)
+from draft.application.train_draft_agent._schedule import TrainingProgress
+from draft.application.train_draft_agent.imitation._loop import ImitationTrainingLoop
 from draft.application.train_draft_agent.imitation._start import (
     build_learner,
-    checkpoint_targets,
     load_corpus,
     start_model,
-    steps_per_epoch,
+    training_data,
 )
-from draft.infrastructure.draft_agent_store import DraftAgentStore
+from draft.infrastructure.agent_checkpoints import RunCheckpoints
 from run_files.torch_training import select_device
 
 
@@ -107,33 +102,22 @@ class TrainDraftAgentUseCase:
         torch.manual_seed(RANDOM_SEED)
         np.random.seed(RANDOM_SEED)
         device = select_device()
-        store = DraftAgentStore()
         _validate_lr_decay(config)
 
         corpus = load_corpus(config)
-        resume, source = start_model(config, store, corpus, device)
-        n_steps = steps_per_epoch(config, corpus)
-        learner = build_learner(config, resume, n_steps, device)
-        targets = checkpoint_targets(config, store)
-        # Sort the validation set once by length so eval batches are
-        # low-padding (cheap eval).
-        validation_examples = sorted(corpus.validation_examples, key=lambda ex: ex.n_tokens)
-        data = TrainingData(corpus.training_examples, validation_examples, source, n_steps)
-
-        progress = TrainingProgress(
-            start_epoch=resume.start_epoch,
-            best_validation_loss=resume.best_validation_loss,
-            best_at=(resume.start_epoch, 0),
-        )
-        ImitationTrainingLoop(config, learner, data, targets).run(progress)
-        return _finish(progress, targets)
+        start = start_model(config, corpus)
+        data = training_data(config, corpus, start.critic_scale, device)
+        learner = build_learner(config, start, data.n_steps, device)
+        checkpoints = RunCheckpoints(
+            config, learner.model, learner.optimizer, start.critic_scale)
+        ImitationTrainingLoop(config, learner, data, checkpoints).run(start.progress)
+        return _finish(start.progress)
 
 
-def _finish(progress: TrainingProgress, targets: CheckpointTargets) -> TrainDraftAgentResult:
+def _finish(progress: TrainingProgress) -> TrainDraftAgentResult:
     best_epoch, best_step = progress.best_at
-    best_path = targets.best_path if progress.improved else None
     log(
         f"Done. Best validation_loss={progress.best_validation_loss:.4f} at epoch {best_epoch} "
-        f"step {best_step}; best checkpoint: {best_path or 'none written by this run'}"
+        f"step {best_step}; best checkpoint: {progress.best_path or 'none written by this run'}"
     )
-    return TrainDraftAgentResult(progress.best_validation_loss, best_epoch, best_path)
+    return TrainDraftAgentResult(progress.best_validation_loss, best_epoch, progress.best_path)

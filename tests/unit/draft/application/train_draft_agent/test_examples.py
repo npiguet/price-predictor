@@ -1,4 +1,4 @@
-"""Length-bucketed batching groups similar-length examples (perf, FR-036)."""
+"""What the trainers share of their examples: length buckets (perf, FR-036) and the split."""
 
 from __future__ import annotations
 
@@ -6,7 +6,10 @@ import random
 
 import numpy as np
 
-from draft.application.train_draft_agent._examples import length_bucketed_batches
+from draft.application.train_draft_agent._examples import (
+    length_bucketed_batches,
+    split_draft_disjoint,
+)
 from draft.application.train_draft_agent.imitation._examples import DraftExample
 from draft.domain.pick_state import TYPE_PACK
 from tests.unit.draft.pick_states import pick_state
@@ -48,3 +51,13 @@ def test_deterministic_with_seed() -> None:
     b = length_bucketed_batches(examples, 8, random.Random(42))
     assert [[e.n_tokens for e in batch] for batch in a] == \
            [[e.n_tokens for e in batch] for batch in b]
+
+
+def test_the_split_puts_a_whole_draft_on_one_side():
+    """10 drafts of three examples: a fifth of the drafts is held out, the same at every call."""
+    draft_indices = [draft for draft in range(10) for _ in range(3)]
+    training, validation = split_draft_disjoint(draft_indices, 0.2)
+    assert training | validation == set(range(10))
+    assert not training & validation
+    assert len(validation) == 2
+    assert split_draft_disjoint(draft_indices, 0.2) == (training, validation)

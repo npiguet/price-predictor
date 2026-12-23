@@ -8,7 +8,6 @@ from __future__ import annotations
 import random
 import time
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import torch
@@ -35,7 +34,7 @@ from draft.application.train_draft_agent.rl._loss import (
     _compute_loss,
 )
 from draft.application.train_draft_agent.rl._validation import _validate, _ValidationReport
-from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
+from draft.infrastructure.agent_checkpoints import RunCheckpoints
 from run_files.torch_training import clip_per_group
 
 if TYPE_CHECKING:
@@ -52,10 +51,25 @@ class RLLearner:
     rate: LearningRate
     entropy_sched: _CoefSchedule
     kl_sched: _CoefSchedule
+    #: The training generation of the model: its checkpoints carry it.
+    generation: int
 
     def loss_settings(self, config: TrainDraftAgentRLConfig) -> LossSettings:
         """The loss weights at this point of the run."""
         return LossSettings(config, self.entropy_sched.coef, self.kl_sched.coef)
+
+    def metadata(self, config: TrainDraftAgentRLConfig) -> dict[str, Any]:
+        """What makes a checkpoint self-describing for the next RL cycle."""
+        return {
+            "generation": self.generation,
+            "reference_checkpoint": str(config.resume or config.checkpoint),
+            "algorithm": "reinforce+gae",
+            "gae_lambda": config.gae_lambda,
+            "kl_coef": config.kl_coef,
+            "entropy_coef": config.entropy_coef,
+            "value_weight": config.value_weight,
+            "rollout_temperature": float(config.rollout_temperature or 1.0),
+        }
 
 
 @dataclass(frozen=True)
@@ -69,18 +83,6 @@ class RLTrainingData:
     trajectories: list[list[RLExample]]
     source: BatchSource
     n_steps: int
-
-
-@dataclass(frozen=True)
-class RLCheckpointTargets:
-    """Where the run's checkpoints go: the store, ``latest.pt``, the best
-    checkpoint's path, and the config and generation recorded in each."""
-
-    store: DraftAgentStore
-    latest_path: Path
-    best_path: Path
-    training_config: dict[str, Any]
-    generation: int
 
 
 class _StepLog:
@@ -106,20 +108,6 @@ class _StepLog:
             self._last_log = now
 
 
-def _rl_metadata(config: TrainDraftAgentRLConfig, generation: int) -> dict[str, Any]:
-    """What makes a checkpoint self-describing for the next RL cycle."""
-    return {
-        "generation": generation,
-        "reference_checkpoint": str(config.resume or config.checkpoint),
-        "algorithm": "reinforce+gae",
-        "gae_lambda": config.gae_lambda,
-        "kl_coef": config.kl_coef,
-        "entropy_coef": config.entropy_coef,
-        "value_weight": config.value_weight,
-        "rollout_temperature": float(config.rollout_temperature or 1.0),
-    }
-
-
 class RLTrainingLoop:
     """Runs the epochs of one gen-2 RL run."""
 
@@ -128,12 +116,13 @@ class RLTrainingLoop:
         config: TrainDraftAgentRLConfig,
         learner: RLLearner,
         data: RLTrainingData,
-        targets: RLCheckpointTargets,
+        checkpoints: RunCheckpoints,
     ) -> None:
         self._config = config
         self._learner = learner
         self._data = data
-        self._targets = targets
+        self._checkpoints = checkpoints
+        self._metadata = learner.metadata(config)
         self._rng = random.Random(RANDOM_SEED)
         self._evals_per_epoch = max(1, config.evals_per_epoch)
         self._eval_interval = max(1, data.n_steps // self._evals_per_epoch)
@@ -200,9 +189,7 @@ class RLTrainingLoop:
         learner.kl_sched.update(-report.loss)
         new_best = progress.record(report.loss, epoch, step)
         self._apply_plateau(progress)
-        self._save(self._targets.latest_path, epoch, progress)
-        if new_best:
-            self._save(self._targets.best_path, epoch, progress)
+        self._save(epoch, new_best, progress)
         return self._early_stop(progress)
 
     def _log_eval(self, epoch: int, step: int, report: _ValidationReport) -> None:
@@ -222,20 +209,12 @@ class RLTrainingLoop:
             log(f"  LR decay #{rate.decays_taken} -> {new_lr:.2e}")
             progress.evals_since_best = 0
 
-    def _save(self, path: Path, epoch: int, progress: TrainingProgress) -> None:
-        learner = self._learner
-        model = learner.models.model
-        scale = self._data.source.critic_scale
-        targets = self._targets
-        targets.store.save_checkpoint(
-            DraftAgentSnapshot(
-                model, learner.optimizer, epoch, progress.best_validation_loss, model.config,
-                critic_mean=scale.mean, critic_std=scale.std,
-                training_config=targets.training_config, lr_decay_count=learner.rate.decays_taken,
-                rl_metadata=_rl_metadata(self._config, targets.generation),
-            ),
-            path,
-        )
+    def _save(self, epoch: int, new_best: bool, progress: TrainingProgress) -> None:
+        decays = self._learner.rate.decays_taken
+        state = (epoch, progress.best_validation_loss, decays, self._metadata)
+        self._checkpoints.save_latest(*state)
+        if new_best:
+            progress.best_path = self._checkpoints.save_best(*state)
 
     def _early_stop(self, progress: TrainingProgress) -> bool:
         stop = progress.evals_since_best >= self._config.patience

@@ -418,14 +418,12 @@ def load_agent(path: Path, device=None):
 
     A checkpoint missing an entry the draft agent requires ends the probe with
     exit 2 and the message naming it."""
-    import torch
-
-    from draft.infrastructure.draft_agent_store import DraftAgentStore
+    from draft.infrastructure import agent_checkpoints
     from run_files.torch_checkpoint import exit_2_on_missing_entry
+    from run_files.torch_training import select_device
 
-    device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
     with exit_2_on_missing_entry():
-        model = DraftAgentStore().load_model(path, device)
+        model = agent_checkpoints.load_agent(path, device or select_device())
     return model, model.config
 
 

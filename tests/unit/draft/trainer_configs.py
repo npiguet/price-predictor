@@ -33,8 +33,8 @@ def trainer_config(monkeypatch, argv: list[str], training_config: dict[str, Any]
     ``training_config``."""
     handed: list[Any] = []
     monkeypatch.setattr(
-        "draft.infrastructure.draft_agent_store.DraftAgentStore.load_checkpoint",
-        lambda _self, _path: SimpleNamespace(training_config=training_config),
+        "draft.infrastructure.agent_checkpoints.load_checkpoint",
+        lambda _path: SimpleNamespace(training_config=training_config),
     )
     monkeypatch.setattr(
         f"{_USE_CASES[argv[0]]}.execute", lambda _self, config: handed.append(config),

@@ -15,14 +15,12 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-import torch
 
 from draft.application.train_draft_agent.online import (
     TrainDraftAgentOnlineConfig,
     TrainDraftAgentOnlineUseCase,
 )
-from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
-from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
+from tests.unit.draft.agent_files import save_agent, small_agent
 
 EMB_DIM = 8
 LEARNER = "gen-3"
@@ -50,19 +48,7 @@ def cards_path(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def base_checkpoint(tmp_path: Path) -> Path:
-    config = DraftAgentConfig(
-        embedding_dim=EMB_DIM, packs=3, P=4, n_layers=1, n_heads=1,
-    )
-    model = DraftAgentModel(config)
-    optimizer = torch.optim.AdamW(model.parameters())
-    path = tmp_path / "gen1.pt"
-    DraftAgentStore().save_checkpoint(
-        DraftAgentSnapshot(
-            model, optimizer, 0, 0.0, config, critic_mean=0.0, critic_std=1.0, training_config={},
-        ),
-        path,
-    )
-    return path
+    return save_agent(tmp_path / "gen1", small_agent(P=4))
 
 
 @dataclass(frozen=True)

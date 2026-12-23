@@ -12,6 +12,7 @@ from draft_probes import probe_lib as pl
 
 from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from draft.domain.pick_state import TYPE_PACK, TYPE_POOL, RawPickState
+from tests.unit.draft.agent_files import save_agent, small_agent
 
 
 def _sample(n_pool: int) -> pl.PickSample:
@@ -61,7 +62,8 @@ def test_a_checkpoint_without_training_config_ends_the_probe_with_exit_2(tmp_pat
     cfg = DraftAgentConfig(embedding_dim=8, packs=3, P=15)
     path = tmp_path / "old.pt"
     save_checkpoint(path, {
-        "model_state_dict": DraftAgentModel(cfg).state_dict(), "epoch": 1,
+        "model_state_dict": DraftAgentModel(cfg).state_dict(), "optimizer_state_dict": {},
+        "epoch": 1,
         "best_validation_loss": 0.7, "critic_mean": 0.0, "critic_std": 1.0,
         "lr_decay_count": 0,
     }, cfg)
@@ -69,3 +71,9 @@ def test_a_checkpoint_without_training_config_ends_the_probe_with_exit_2(tmp_pat
         pl.load_agent(path, "cpu")
     assert exit_.value.code == 2
     assert "'training_config'" in capsys.readouterr().err
+
+
+def test_the_probes_load_an_agent_a_trainer_saved(tmp_path: Path):
+    model, config = pl.load_agent(save_agent(tmp_path, small_agent()), "cpu")
+    assert not model.training
+    assert config == small_agent().config

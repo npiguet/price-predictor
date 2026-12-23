@@ -5,13 +5,18 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from draft.application.train_draft_agent.imitation import TrainDraftAgentConfig
-from draft.application.train_draft_agent.imitation._model_setup import CorpusShape, _resume_or_build
 from draft.application.train_draft_agent.imitation._run import _validate_lr_decay
-from draft.infrastructure.draft_agent_store import DraftAgentStore
-from tests.unit.draft.agent_files import save_agent
+from draft.application.train_draft_agent.imitation._start import (
+    CorpusShape,
+    PreparedCorpus,
+    start_model,
+)
+from draft.domain.agent_model import CriticScale
+from tests.unit.draft.agent_files import run_checkpoints, small_agent
 
 
 def _config(**kwargs) -> TrainDraftAgentConfig:
@@ -42,17 +47,15 @@ def test_validate_lr_decay_rejects_bad_combos(kwargs: dict) -> None:
         _validate_lr_decay(_config(**kwargs))
 
 
-def test_resume_inherits_decay_count_when_lr_unchanged(tmp_path: Path) -> None:
-    path = save_agent(tmp_path, lr=3e-5, decay_count=2)
-    cfg = _config(resume=path, lr=3e-5)  # same base LR
-    resume, _ = _resume_or_build(
-        cfg, DraftAgentStore(), CorpusShape(8, 3, 15, tmp_path / "cache"))
-    assert resume.lr_decay_count == 2
+@pytest.mark.parametrize(("lr", "decays"), [(3e-5, 2), (1e-6, 0)])
+def test_a_resume_continues_annealing_unless_the_lr_is_overridden(tmp_path, lr, decays):
+    saved = run_checkpoints(tmp_path, small_agent(), lr=3e-5).save_latest(2, 0.5, 2)
+    corpus = PreparedCorpus(
+        [], [], np.zeros((0, 8)), CorpusShape(8, 3, 15, tmp_path / "cache"), CriticScale(9.0, 9.0))
 
+    start = start_model(_config(resume=saved, lr=lr), corpus)
 
-def test_resume_resets_decay_count_on_explicit_lr_override(tmp_path: Path) -> None:
-    path = save_agent(tmp_path, lr=3e-5, decay_count=2)
-    cfg = _config(resume=path, lr=1e-6)  # different base LR
-    resume, _ = _resume_or_build(
-        cfg, DraftAgentStore(), CorpusShape(8, 3, 15, tmp_path / "cache"))
-    assert resume.lr_decay_count == 0
+    assert start.decays_taken == decays
+    assert (start.progress.start_epoch, start.progress.best_validation_loss) == (3, 0.5)
+    assert start.optimizer_state is not None
+    assert start.critic_scale == CriticScale(0.0, 1.0), "the checkpoint's, not the corpus's"

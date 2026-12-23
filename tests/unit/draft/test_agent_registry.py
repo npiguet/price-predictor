@@ -13,10 +13,7 @@ from draft.application.agent_registry import (
     BuildOptions,
     parse_agent_checkpoints,
 )
-from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
-from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
-
-EMB_DIM = 8
+from tests.unit.draft.agent_files import save_agent, small_agent
 
 
 class _FakeLocator:
@@ -29,18 +26,7 @@ def _options(**kwargs) -> BuildOptions:
 
 
 def _save(tmp_path, name, *, packs=3, P=15):
-    config = DraftAgentConfig(embedding_dim=EMB_DIM, packs=packs, P=P, n_layers=1, n_heads=1)
-    model = DraftAgentModel(config)
-    optimizer = torch.optim.AdamW(model.parameters())
-    path = tmp_path / name
-    DraftAgentStore().save_checkpoint(
-        DraftAgentSnapshot(
-            model, optimizer, epoch=0, best_validation_loss=0.0, config=config, critic_mean=0.0,
-            critic_std=1.0, training_config={},
-        ),
-        path,
-    )
-    return path
+    return save_agent(tmp_path / name, small_agent(packs=packs, P=P))
 
 
 # ── LABEL=PATH parsing ────────────────────────────────────────────────────────
@@ -105,9 +91,7 @@ def _preloaded_service(*, packs=3, P=15):
     """A live-model service, as the online trainer's learner supplies."""
     from draft.application.agent_pick_service import AgentPickService
 
-    config = DraftAgentConfig(embedding_dim=EMB_DIM, packs=packs, P=P, n_layers=1, n_heads=1)
-    model = DraftAgentModel(config)
-    model.eval()
+    model = small_agent(packs=packs, P=P).eval()
     return AgentPickService.from_model(model, _FakeLocator(), device=torch.device("cpu"))
 
 
@@ -176,9 +160,7 @@ def test_build_level_pick_mode_never_overrides_a_preloaded_service() -> None:
     """
     from draft.application.agent_pick_service import AgentPickService, Picking
 
-    config = DraftAgentConfig(embedding_dim=EMB_DIM, packs=3, P=15, n_layers=1, n_heads=1)
-    model = DraftAgentModel(config)
-    model.eval()
+    model = small_agent().eval()
     learner = AgentPickService.from_model(
         model, _FakeLocator(), device=torch.device("cpu"),
         picking=Picking("sample", temperature=3.0, seed=42),

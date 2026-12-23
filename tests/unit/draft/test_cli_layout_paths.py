@@ -65,22 +65,20 @@ class TestTheOfflineTrainersCheckpointDirectory:
 
     def test_a_resume_s_manifest_follows_the_directory_the_run_writes(self, tmp_path, monkeypatch):
         """The resumed checkpoint's recorded directory, as the trainer resolves it."""
-        from draft.infrastructure.draft_agent_store import DraftAgentStore
-
         class _Loaded:
             training_config = {"checkpoint_dir": _RUN}
 
-        monkeypatch.setattr(DraftAgentStore, "load_checkpoint", lambda _self, _path: _Loaded())
+        monkeypatch.setattr(
+            "draft.infrastructure.agent_checkpoints.load_checkpoint", lambda _path: _Loaded())
         args = _args("train-draft-agent", "--resume", str(tmp_path / "elsewhere.pt"))
         assert cli.RUN_MANIFESTS["train-draft-agent"].run_dir(args) == Path(_RUN)
 
     def test_a_resume_lists_the_input_paths_its_checkpoint_recorded(self, tmp_path, monkeypatch):
-        from draft.infrastructure.draft_agent_store import DraftAgentStore
-
         class _Loaded:
             training_config = {"drafts_path": "d.jsonl", "cards_path": "cards", "lr": 1e-4}
 
-        monkeypatch.setattr(DraftAgentStore, "load_checkpoint", lambda _self, _path: _Loaded())
+        monkeypatch.setattr(
+            "draft.infrastructure.agent_checkpoints.load_checkpoint", lambda _path: _Loaded())
         args = _args("train-draft-agent", "--resume", str(tmp_path / "r.pt"),
                      "--cards-path", "given-cards")
         inputs = cli.RUN_MANIFESTS["train-draft-agent"].input_paths(args)
@@ -88,12 +86,11 @@ class TestTheOfflineTrainersCheckpointDirectory:
         assert Path("given-cards") in inputs and Path("cards") not in inputs, "a flag wins"
 
     def test_a_resume_of_a_run_that_recorded_none_keeps_no_manifest(self, tmp_path, monkeypatch):
-        from draft.infrastructure.draft_agent_store import DraftAgentStore
-
         class _Loaded:
             training_config = {"lr": 1e-4}
 
-        monkeypatch.setattr(DraftAgentStore, "load_checkpoint", lambda _self, _path: _Loaded())
+        monkeypatch.setattr(
+            "draft.infrastructure.agent_checkpoints.load_checkpoint", lambda _path: _Loaded())
         args = _args("train-draft-agent-rl", "--resume", str(tmp_path / "old.pt"))
         assert cli.RUN_MANIFESTS["train-draft-agent-rl"].run_dir(args) is None
 
@@ -144,36 +141,6 @@ class TestTheOnlineTrainersRunDirectory:
         generation = TrainDraftAgentOnlineUseCase._generation_config(config, 2.0)
         assert generation.worker_log_dir == Path(_RUN) / "logs"
         assert generation.card_embeddings_path == Path(_CACHE)
-
-    def test_its_checkpoints_are_written_in_the_config_s_directory(self, tmp_path):
-        """``_snapshot`` and ``_write_best`` name files in ``checkpoint_dir``."""
-        import draft.application.train_draft_agent.online._run as online
-        from draft.application.train_draft_agent.online._checkpoints import (
-            CheckpointSource,
-            CheckpointStamp,
-        )
-
-        written = []
-        config = online.TrainDraftAgentOnlineConfig(
-            scorer_checkpoint=Path("s.pt"), cards_path=Path("cards"),
-            output_path=Path("d.jsonl"), checkpoint_dir=tmp_path / "run",
-            worker_log_dir=tmp_path / "run" / "logs",
-        )
-        source = CheckpointSource(
-            store=None, model=None, optimizer=None, config=config,
-            starting_checkpoint=None, generation=0,
-        )
-        stamp = CheckpointStamp(rounds=1)
-        original = online._write_checkpoint
-        try:
-            online._write_checkpoint = lambda _source, _stamp, path: written.append(path)
-            online.TrainDraftAgentOnlineUseCase._snapshot(source, stamp)
-            online.TrainDraftAgentOnlineUseCase._write_best(
-                source, stamp, round_index=0, margin=None)
-        finally:
-            online._write_checkpoint = original
-        assert [path.parent for path in written] == [tmp_path / "run"] * 2
-        assert written[1].name.startswith("best_")
 
 
 # --------------------------------------------------------------------------- #

@@ -16,11 +16,11 @@ import pytest
 import torch
 
 from draft.application.train_draft_agent.rl import TrainDraftAgentRLConfig, TrainDraftAgentRLUseCase
-from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.agent_model import CriticScale, DraftAgentConfig, DraftAgentModel
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
-from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 from draft.infrastructure.drafts_corpus import append_record
 from tests.draft_checkpoints import unbeatable_best
+from tests.unit.draft.agent_files import run_checkpoints, stored
 
 pytestmark = pytest.mark.integration
 
@@ -62,15 +62,8 @@ def config(tmp_path: Path) -> TrainDraftAgentRLConfig:
     """One epoch over six tiny drafts from a tiny gen-1 reference checkpoint."""
     cfg = DraftAgentConfig(embedding_dim=DIM, packs=1, P=4)
     model = DraftAgentModel(cfg)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
-    ref_path = tmp_path / "gen1.pt"
-    DraftAgentStore().save_checkpoint(
-        DraftAgentSnapshot(
-            model, optimizer, epoch=0, best_validation_loss=0.0, config=cfg, critic_mean=1.5,
-            critic_std=1.0, training_config={},
-        ),
-        ref_path,
-    )
+    ref_path = run_checkpoints(
+        tmp_path / "reference", model, CriticScale(1.5, 1.0)).save_latest(0, 0.0, 0)
 
     corpus = tmp_path / "drafts-gen1.jsonl"
     _write_embeddings(tmp_path / "cards", _write_corpus(corpus, n_drafts=6))
@@ -96,13 +89,12 @@ def test_rl_training_writes_gen2_checkpoint(config: TrainDraftAgentRLConfig) -> 
     assert result.best_path is not None
     assert np.isfinite(result.best_validation_loss)
 
-    loaded = DraftAgentStore().load_checkpoint(result.best_path)
-    assert loaded.rl_metadata is not None
-    assert loaded.rl_metadata["generation"] == 2
-    assert loaded.rl_metadata["algorithm"] == "reinforce+gae"
-    assert loaded.rl_metadata["rollout_temperature"] == 1.0
+    loaded = stored(result.best_path)
+    assert loaded["rl_metadata"]["generation"] == 2
+    assert loaded["rl_metadata"]["algorithm"] == "reinforce+gae"
+    assert loaded["rl_metadata"]["rollout_temperature"] == 1.0
     # Critic standardization is inherited from the reference (research D7).
-    assert loaded.critic_mean == 1.5
+    assert loaded["critic_mean"] == 1.5
     # latest.pt is also written.
     assert (config.checkpoint_dir / "latest.pt").exists()
 

@@ -8,8 +8,7 @@ import torch
 
 from draft.application.agent_pick_service import AgentPickService, PickFault, Picking
 from draft.application.generate_draft_data import PickRequest
-from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
-from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
+from tests.unit.draft.agent_files import save_agent, small_agent
 
 EMB_DIM = 8
 P = 4
@@ -28,18 +27,7 @@ class _FakeLocator:
 
 
 def _checkpoint(tmp_path):
-    config = DraftAgentConfig(embedding_dim=EMB_DIM, packs=3, P=P, n_layers=1, n_heads=1)
-    model = DraftAgentModel(config)
-    optimizer = torch.optim.AdamW(model.parameters())
-    path = tmp_path / "agent.pt"
-    DraftAgentStore().save_checkpoint(
-        DraftAgentSnapshot(
-            model, optimizer, epoch=0, best_validation_loss=0.0, config=config, critic_mean=0.0,
-            critic_std=1.0, training_config={},
-        ),
-        path,
-    )
-    return path
+    return save_agent(tmp_path, small_agent(P=P))
 
 
 def _request(pack, *, pick_number=1):
@@ -83,11 +71,7 @@ def test_pick_number_beyond_checkpoint_capacity_is_a_fault(tmp_path) -> None:
 # (contracts/rollout-stream.md § 2, research D3, spec 021 FR-012)
 
 def _live_model():
-    config = DraftAgentConfig(embedding_dim=EMB_DIM, packs=3, P=P, n_layers=1, n_heads=1)
-    torch.manual_seed(0)
-    model = DraftAgentModel(config)
-    model.eval()
-    return model
+    return small_agent(P=P, n_heads=1).eval()
 
 
 def _from_model(model, locator, **overrides):
@@ -103,14 +87,10 @@ def test_from_model_picks_like_the_path_loading_constructor(tmp_path) -> None:
     path = _checkpoint(tmp_path)
 
     loaded = AgentPickService(path, locator, device=torch.device("cpu"))
-    ckpt = DraftAgentStore().load_checkpoint(path)
-    model = DraftAgentModel(ckpt.config)
-    model.load_state_dict(ckpt.model_state_dict)
-    model.eval()
-    wrapped = _from_model(model, locator)
+    wrapped = _from_model(small_agent(P=P).eval(), locator)
 
     assert wrapped.pick(_request(pack)) == loaded.pick(_request(pack))
-    assert wrapped.config.embedding_dim == ckpt.config.embedding_dim
+    assert wrapped.config == loaded.config
 
 
 def test_from_model_sees_a_weight_change_on_the_very_next_pick() -> None:

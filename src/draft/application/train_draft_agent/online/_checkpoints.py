@@ -1,42 +1,19 @@
-"""The gen-3 checkpoint payload: gen-1 format, the critic carried through, and the
-self-describing ``rl_metadata`` (data-model §8, FR-027/FR-028).
+"""The checkpoints an online run leaves: ``latest.pt`` every round, a best on every new
+best anchor margin and a snapshot every ``--snapshot-every`` rounds, each recording the
+run it came from (data-model §8, FR-027/FR-028).
 """
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import torch
-
-from draft.domain.agent_model import DraftAgentModel
-from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
+from draft.application.progress_log import log
+from draft.application.train_draft_agent.online._round_report import _fmt_margin
+from draft.infrastructure.agent_checkpoints import RunCheckpoints
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent.online._run import TrainDraftAgentOnlineConfig
-
-
-# --------------------------------------------------------------------------- #
-# Checkpoint payload (data-model §8, FR-027/FR-028)
-# --------------------------------------------------------------------------- #
-
-def _stringify(value: Any) -> Any:
-    """Recursively render Paths as strings so the config survives torch.save."""
-    if isinstance(value, Path):
-        return str(value)
-    if isinstance(value, dict):
-        return {key: _stringify(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_stringify(item) for item in value]
-    return value
-
-
-def base_generation(rl_metadata: dict[str, Any] | None) -> int:
-    """The starting checkpoint's lineage counter (gen-1 checkpoints carry none)."""
-    if not rl_metadata:
-        return 1
-    return int(rl_metadata.get("generation", 1))
 
 
 def build_rl_metadata(
@@ -66,42 +43,45 @@ def build_rl_metadata(
     }
 
 
-@dataclass(frozen=True)
-class CheckpointSource:
-    """What every checkpoint of one run is written from: the store, the live model
-    and its optimizer, the run's config, the starting checkpoint and its lineage counter."""
+class OnlineCheckpoints:
+    """Writes one run's checkpoints and names the last of each kind.
 
-    store: DraftAgentStore
-    model: DraftAgentModel
-    optimizer: torch.optim.Optimizer
-    config: TrainDraftAgentOnlineConfig
-    starting_checkpoint: Any
-    generation: int
-
-
-@dataclass(frozen=True)
-class CheckpointStamp:
-    """How far the run had got when a checkpoint is written: the rounds completed
-    and the LR decays taken."""
-
-    rounds: int
-    lr_decay_count: int = 0
-
-
-def _write_checkpoint(source: CheckpointSource, stamp: CheckpointStamp, path: Path) -> None:
-    """Write one gen-1-format checkpoint carrying the critic head unchanged.
-
-    ``best_validation_loss`` is ``inf`` because no validation set exists (FR-026), and
-    ``critic_mean``/``critic_std`` are copied verbatim from the starting checkpoint so the
-    (untrained) critic still de-standardizes to raw scorer-score space.
+    ``generation`` is the starting checkpoint's lineage counter. No file has a best
+    validation loss, because no validation set exists (FR-026).
     """
-    starting_checkpoint, config = source.starting_checkpoint, source.config
-    source.store.save_checkpoint(
-        DraftAgentSnapshot(
-            source.model, source.optimizer, stamp.rounds, float("inf"), starting_checkpoint.config,
-            critic_mean=starting_checkpoint.critic_mean, critic_std=starting_checkpoint.critic_std,
-            training_config=_stringify(asdict(config)), lr_decay_count=stamp.lr_decay_count,
-            rl_metadata=build_rl_metadata(config, source.generation, stamp.lr_decay_count),
-        ),
-        path,
-    )
+
+    def __init__(
+        self, files: RunCheckpoints, config: TrainDraftAgentOnlineConfig, generation: int,
+    ) -> None:
+        self._files = files
+        self._config = config
+        self._generation = generation
+        self.latest_path = files.latest_path
+        self.snapshot_path: Path | None = None
+        self.best_path: Path | None = None
+
+    def after_round(self, rounds: int, lr_decays: int, new_best_margin: float | None) -> None:
+        """Save the run after its ``rounds``-th round; ``new_best_margin`` is None when
+        the round set no best.
+
+        Every best has a file of its own: the margin lags the policy by about half the
+        window, so the best weights may be a few rounds earlier and the history is worth
+        keeping (FR-033).
+        """
+        metadata = self._metadata(lr_decays)
+        self._files.save_latest(rounds, float("inf"), lr_decays, metadata)
+        log(f"saved {self.latest_path} (round {rounds - 1})")
+        if new_best_margin is not None:
+            self.best_path = self._files.save_snapshot(rounds, lr_decays, metadata, best=True)
+            log(f"best {self.best_path} (round {rounds - 1}, "
+                f"margin {_fmt_margin(new_best_margin)})")
+        if rounds % self._config.snapshot_every == 0:
+            self.snapshot(rounds, lr_decays)
+
+    def snapshot(self, rounds: int, lr_decays: int) -> None:
+        self.snapshot_path = self._files.save_snapshot(
+            rounds, lr_decays, self._metadata(lr_decays))
+        log(f"snapshot {self.snapshot_path} (round {rounds})")
+
+    def _metadata(self, lr_decays: int) -> dict[str, Any]:
+        return build_rl_metadata(self._config, self._generation, lr_decays)

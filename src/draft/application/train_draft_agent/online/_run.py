@@ -26,7 +26,6 @@ from __future__ import annotations
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -34,12 +33,7 @@ from draft.application.progress_log import log
 from draft.application.train_draft_agent._schedule import LearningRate
 from draft.application.train_draft_agent.online._advantages import assign_advantages
 from draft.application.train_draft_agent.online._anchor_window import AnchorWindow
-from draft.application.train_draft_agent.online._checkpoints import (
-    CheckpointSource,
-    CheckpointStamp,
-    _write_checkpoint,
-    base_generation,
-)
+from draft.application.train_draft_agent.online._checkpoints import OnlineCheckpoints
 from draft.application.train_draft_agent.online._diagnostics import (
     SweepPolicies,
     SweepSettings,
@@ -48,7 +42,6 @@ from draft.application.train_draft_agent.online._diagnostics import (
 from draft.application.train_draft_agent.online._round_loader import RoundBatch, RoundLoader
 from draft.application.train_draft_agent.online._round_report import (
     RoundDiagnostics,
-    _fmt_margin,
     format_round_lines,
 )
 from draft.application.train_draft_agent.online._run_report import (
@@ -71,6 +64,7 @@ from draft.application.train_draft_agent.online._update import (
     run_update_pass,
 )
 from draft.domain.draft_record import DraftRecord
+from draft.infrastructure.agent_checkpoints import RunCheckpoints
 
 
 @dataclass(kw_only=True)
@@ -177,10 +171,9 @@ class _OnlineRun:
     policies: SweepPolicies
     learner: Learner
     loader: RoundLoader
-    checkpoints: CheckpointSource
+    checkpoints: OnlineCheckpoints
     field: _DraftField
     window: AnchorWindow
-    latest_path: Path
     records: Iterator[DraftRecord]
     update_settings: UpdateSettings
     sweep_settings: SweepSettings
@@ -189,13 +182,11 @@ class _OnlineRun:
 
 @dataclass
 class _RunTally:
-    """The loop's running counts and the checkpoints it has written so far."""
+    """The loop's running counts."""
 
     rounds: int = 0
     total_drafts: int = 0
     total_picks: int = 0
-    snapshot_path: Path | None = None
-    best_path: Path | None = None
 
 
 class TrainDraftAgentOnlineUseCase:
@@ -241,7 +232,7 @@ class TrainDraftAgentOnlineUseCase:
             config.cards_path, card_embeddings_path=config.card_embeddings_path,
         )
         loader = RoundLoader(locator)
-        generation = base_generation(loaded.starting_checkpoint.rl_metadata)
+        generation = loaded.starting_checkpoint.generation
         learner = build_optimisation(config, loaded.policies.model)
         field = self._build_field(config, loaded, locator, seeded.temperature)
         startup = ResolvedStartup(
@@ -253,16 +244,15 @@ class TrainDraftAgentOnlineUseCase:
 
         window = AnchorWindow(config.anchor_window, config.learner_label, seeded.anchor)
         config.output_path.parent.mkdir(parents=True, exist_ok=True)
-        config.checkpoint_dir.mkdir(parents=True, exist_ok=True)
         return _OnlineRun(
             config=config, seeded=seeded, policies=loaded.policies, learner=learner,
             loader=loader,
-            checkpoints=CheckpointSource(
-                store=loaded.store, model=learner.model, optimizer=learner.optimizer,
-                config=config, starting_checkpoint=loaded.starting_checkpoint,
-                generation=generation,
+            checkpoints=OnlineCheckpoints(
+                RunCheckpoints(config, learner.model, learner.optimizer,
+                               loaded.starting_checkpoint.critic_scale),
+                config, generation,
             ),
-            field=field, window=window, latest_path=config.checkpoint_dir / "latest.pt",
+            field=field, window=window,
             records=self._launch(field),
             update_settings=UpdateSettings(
                 temperature=seeded.temperature, batch_size=config.batch_size,
@@ -366,7 +356,10 @@ class TrainDraftAgentOnlineUseCase:
         diag = self._train_round(run, tally, fresh, gen_seconds)
         is_best = self._report_round(run, diag, tally.rounds)
         tally.rounds += 1
-        self._save_round(run, tally, is_best)
+        run.checkpoints.after_round(
+            tally.rounds, run.learner.rate.decays_taken,
+            new_best_margin=run.window.best_margin if is_best else None,
+        )
         if self._run_control_stops(run):
             return False
         return not run.field.supervisor._shutdown.is_set()
@@ -454,19 +447,6 @@ class TrainDraftAgentOnlineUseCase:
             log(line)
         return is_best
 
-    def _save_round(self, run: _OnlineRun, tally: _RunTally, is_best: bool) -> None:
-        """``latest.pt`` every round, a best on a new best margin, a snapshot every N rounds."""
-        stamp = CheckpointStamp(rounds=tally.rounds, lr_decay_count=run.learner.rate.decays_taken)
-        _write_checkpoint(run.checkpoints, stamp, run.latest_path)
-        log(f"saved {run.latest_path} (round {tally.rounds - 1})")
-        if is_best:
-            tally.best_path = self._write_best(
-                run.checkpoints, stamp,
-                round_index=tally.rounds - 1, margin=run.window.best_margin,
-            )
-        if tally.rounds % run.config.snapshot_every == 0:
-            tally.snapshot_path = self._snapshot(run.checkpoints, stamp)
-
     @staticmethod
     def _run_control_stops(run: _OnlineRun) -> bool:
         """Anneal on a stalled margin, or stop when patience runs out; ``True`` to stop.
@@ -494,42 +474,17 @@ class TrainDraftAgentOnlineUseCase:
 
     def _close(self, run: _OnlineRun, tally: _RunTally) -> None:
         """The final snapshot and the closing summary, on every termination path."""
-        tally.snapshot_path = self._snapshot(
-            run.checkpoints,
-            CheckpointStamp(rounds=tally.rounds, lr_decay_count=run.learner.rate.decays_taken),
-        )
+        checkpoints = run.checkpoints
+        checkpoints.snapshot(tally.rounds, run.learner.rate.decays_taken)
         outcome = RunOutcome(
             rounds=tally.rounds, total_drafts=tally.total_drafts,
-            learner_picks=tally.total_picks, latest_path=run.latest_path,
-            snapshot_path=tally.snapshot_path, best_path=tally.best_path,
+            learner_picks=tally.total_picks, latest_path=checkpoints.latest_path,
+            snapshot_path=checkpoints.snapshot_path, best_path=checkpoints.best_path,
         )
         for line in format_final_summary(
             outcome, elapsed=time.monotonic() - run.start_time, window=run.window,
         ):
             log(line)
-
-    @staticmethod
-    def _snapshot(source: CheckpointSource, stamp: CheckpointStamp) -> Path:
-        path = source.config.checkpoint_dir / f"{datetime.now().strftime('%Y%m%d_%H%M%S')}.pt"
-        _write_checkpoint(source, stamp, path)
-        log(f"snapshot {path} (round {stamp.rounds})")
-        return path
-
-    @staticmethod
-    def _write_best(
-        source: CheckpointSource, stamp: CheckpointStamp, *, round_index: int,
-        margin: float | None,
-    ) -> Path:
-        """Write ``best_{timestamp}.pt`` for a new best anchor margin (FR-033).
-
-        A fresh file per best rather than one rolling ``best.pt``: the margin
-        lags the policy by about half the window, so the genuinely best weights
-        may be a few rounds earlier and the history is worth keeping.
-        """
-        path = source.config.checkpoint_dir / f"best_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pt"
-        _write_checkpoint(source, stamp, path)
-        log(f"best {path} (round {round_index}, margin {_fmt_margin(margin)})")
-        return path
 
 
 def _stop_reason(config: TrainDraftAgentOnlineConfig, rate: LearningRate) -> str:

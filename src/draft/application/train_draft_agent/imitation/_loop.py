@@ -8,8 +8,7 @@ from __future__ import annotations
 import random
 import time
 from dataclasses import dataclass
-from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import torch
 
@@ -24,7 +23,7 @@ from draft.application.train_draft_agent.imitation._examples import DraftExample
 from draft.application.train_draft_agent.imitation._loss import _collate, _compute_loss
 from draft.application.train_draft_agent.imitation._validation import _validate, _ValidationReport
 from draft.domain.agent_model import DraftAgentModel
-from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
+from draft.infrastructure.agent_checkpoints import RunCheckpoints
 from run_files.torch_training import clip_per_group
 
 if TYPE_CHECKING:
@@ -51,17 +50,6 @@ class TrainingData:
     validation_examples: list[DraftExample]
     source: BatchSource
     n_steps: int
-
-
-@dataclass(frozen=True)
-class CheckpointTargets:
-    """Where the run's checkpoints go: the store, ``latest.pt``, the best
-    checkpoint's path and the config recorded in each."""
-
-    store: DraftAgentStore
-    latest_path: Path
-    best_path: Path
-    training_config: dict[str, Any]
 
 
 @dataclass
@@ -148,12 +136,12 @@ class ImitationTrainingLoop:
         config: TrainDraftAgentConfig,
         learner: Learner,
         data: TrainingData,
-        targets: CheckpointTargets,
+        checkpoints: RunCheckpoints,
     ) -> None:
         self._config = config
         self._learner = learner
         self._data = data
-        self._targets = targets
+        self._checkpoints = checkpoints
         self._rng = random.Random(RANDOM_SEED)
         self._evals_per_epoch = max(1, config.evals_per_epoch)
         self._eval_interval = max(1, data.n_steps // self._evals_per_epoch)
@@ -220,9 +208,7 @@ class ImitationTrainingLoop:
         self._log_eval(point, report)
         new_best = progress.record(report.loss, point.epoch, point.step)
         self._apply_plateau(progress)
-        self._save(self._targets.latest_path, point.epoch, progress)
-        if new_best:
-            self._save(self._targets.best_path, point.epoch, progress)
+        self._save(point.epoch, new_best, progress)
         self._learner.model.train()  # _validate switched to eval mode
         return self._early_stop(progress)
 
@@ -267,18 +253,11 @@ class ImitationTrainingLoop:
             )
             progress.evals_since_best = 0
 
-    def _save(self, path: Path, epoch: int, progress: TrainingProgress) -> None:
-        learner = self._learner
-        scale = self._data.source.critic_scale
-        self._targets.store.save_checkpoint(
-            DraftAgentSnapshot(
-                learner.model, learner.optimizer, epoch, progress.best_validation_loss,
-                learner.model.config, critic_mean=scale.mean, critic_std=scale.std,
-                training_config=self._targets.training_config,
-                lr_decay_count=learner.rate.decays_taken,
-            ),
-            path,
-        )
+    def _save(self, epoch: int, new_best: bool, progress: TrainingProgress) -> None:
+        state = (epoch, progress.best_validation_loss, self._learner.rate.decays_taken)
+        self._checkpoints.save_latest(*state)
+        if new_best:
+            progress.best_path = self._checkpoints.save_best(*state)
 
     def _early_stop(self, progress: TrainingProgress) -> bool:
         stop = progress.evals_since_best >= self._config.patience

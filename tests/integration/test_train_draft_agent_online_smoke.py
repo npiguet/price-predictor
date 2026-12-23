@@ -29,9 +29,9 @@ from draft.application.train_draft_agent.online import (
     TrainDraftAgentOnlineConfig,
     TrainDraftAgentOnlineUseCase,
 )
-from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
-from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
+from draft.domain.agent_model import CriticScale
 from draft.infrastructure.drafts_corpus import read_records
+from tests.unit.draft.agent_files import run_checkpoints, small_agent, stored
 
 pytestmark = pytest.mark.integration
 
@@ -121,19 +121,9 @@ def cards_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="module")
 def base_checkpoint(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    config = DraftAgentConfig(
-        embedding_dim=EMB_DIM, packs=PACKS, P=PACK_SIZE, n_layers=1, n_heads=1,
-    )
-    model = DraftAgentModel(config)
-    optimizer = torch.optim.AdamW(model.parameters())
-    path = tmp_path_factory.mktemp("base") / "gen1.pt"
-    DraftAgentStore().save_checkpoint(
-        DraftAgentSnapshot(
-            model, optimizer, 0, 0.0, config, critic_mean=2.5, critic_std=1.5, training_config={},
-        ),
-        path,
-    )
-    return path
+    model = small_agent(P=PACK_SIZE)
+    return run_checkpoints(
+        tmp_path_factory.mktemp("base"), model, CriticScale(2.5, 1.5)).save_latest(0, 0.0, 0)
 
 
 @dataclass(frozen=True)
@@ -240,21 +230,20 @@ def test_latest_checkpoint_is_a_loadable_gen3_agent(run) -> None:
     latest = checkpoint_dir / "latest.pt"
     assert latest.exists()
 
-    ckpt = DraftAgentStore().load_checkpoint(latest)
-    assert ckpt.rl_metadata is not None
-    assert ckpt.rl_metadata["algorithm"] == "online-grpo"
-    assert ckpt.rl_metadata["generation"] == 2
-    assert ckpt.rl_metadata["rollout_temperature"] == 2.0
+    ckpt = stored(latest)
+    assert ckpt["rl_metadata"]["algorithm"] == "online-grpo"
+    assert ckpt["rl_metadata"]["generation"] == 2
+    assert ckpt["rl_metadata"]["rollout_temperature"] == 2.0
     # The whole field is recorded, not just the learner's own temperature, so a
     # checkpoint states the conditions its margins were measured under (FR-027).
-    assert ckpt.rl_metadata["agent_temperatures"] == {LEARNER: 2.0}
-    assert ckpt.rl_metadata["drafts_per_round"] == DRAFTS_PER_ROUND
+    assert ckpt["rl_metadata"]["agent_temperatures"] == {LEARNER: 2.0}
+    assert ckpt["rl_metadata"]["drafts_per_round"] == DRAFTS_PER_ROUND
     # No validation set exists, and the critic standardization is carried through.
-    assert ckpt.best_validation_loss == float("inf")
-    assert ckpt.critic_mean == 2.5
-    assert ckpt.critic_std == 1.5
+    assert ckpt["best_validation_loss"] == float("inf")
+    assert ckpt["critic_mean"] == 2.5
+    assert ckpt["critic_std"] == 1.5
     # Gen-1 payload shape: the critic head is still there.
-    assert any(k.startswith("critic_head") for k in ckpt.model_state_dict)
+    assert any(k.startswith("critic_head") for k in ckpt["model_state_dict"])
 
 
 def test_a_run_end_snapshot_is_written(run) -> None:
@@ -348,8 +337,8 @@ def test_best_checkpoint_is_written_once_the_window_fills(
 
     bests = list(checkpoint_dir.glob("best_*.pt"))
     assert bests, "a best checkpoint is written once the window is full"
-    ckpt = DraftAgentStore().load_checkpoint(bests[0])
-    assert ckpt.rl_metadata["algorithm"] == "online-grpo"
+    ckpt = stored(bests[0])
+    assert ckpt["rl_metadata"]["algorithm"] == "online-grpo"
     assert "best checkpoint   :" in out
     assert "best models" in out or "best " in out
 

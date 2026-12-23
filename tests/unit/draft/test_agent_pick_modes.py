@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 import numpy as np
-import torch
 
 from draft.application.agent_pick_service import AgentPickService, Picking
 from draft.application.agent_registry import AgentRegistry, BuildOptions
 from draft.application.generate_draft_data import PickRequest
-from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from draft.infrastructure.cli import build_parser
 from draft.infrastructure.cli_generate_draft_data import run_generate_draft_data
-from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
+from tests.unit.draft.agent_files import save_agent, small_agent
 
 EMB_DIM = 8
 P = 6
@@ -30,19 +28,7 @@ class _FakeLocator:
 
 
 def _checkpoint(tmp_path, name, *, init_seed=0):
-    torch.manual_seed(init_seed)
-    config = DraftAgentConfig(embedding_dim=EMB_DIM, packs=3, P=P, n_layers=1, n_heads=1)
-    model = DraftAgentModel(config)
-    optimizer = torch.optim.AdamW(model.parameters())
-    path = tmp_path / name
-    DraftAgentStore().save_checkpoint(
-        DraftAgentSnapshot(
-            model, optimizer, epoch=0, best_validation_loss=0.0, config=config, critic_mean=0.0,
-            critic_std=1.0, training_config={},
-        ),
-        path,
-    )
-    return path
+    return save_agent(tmp_path / name, small_agent(init_seed, P=P, n_heads=1))
 
 
 def _requests():

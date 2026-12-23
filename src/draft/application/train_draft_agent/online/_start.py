@@ -24,11 +24,12 @@ from draft.application.train_draft_agent.online._config_validation import (
 from draft.application.train_draft_agent.online._diagnostics import SweepPolicies
 from draft.application.train_draft_agent.online._update import Learner
 from draft.domain.agent_model import DraftAgentModel
-from draft.infrastructure.draft_agent_store import DraftAgentStore
+from draft.infrastructure.agent_checkpoints import load_checkpoint
 from run_files.torch_training import select_device
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent.online._run import TrainDraftAgentOnlineConfig
+    from draft.infrastructure.agent_checkpoints import AgentCheckpoint
 
 
 @dataclass(frozen=True)
@@ -53,11 +54,10 @@ def seed_run(config: TrainDraftAgentOnlineConfig) -> SeededRun:
 
 @dataclass(frozen=True)
 class LoadedLearner:
-    """The learner's starting checkpoint and the store that read it, the embedding width
-    it was checked against, the device, and the policies built from it."""
+    """The learner's starting checkpoint, the embedding width it was checked against, the
+    device, and the policies built from it."""
 
-    store: DraftAgentStore
-    starting_checkpoint: Any
+    starting_checkpoint: AgentCheckpoint
     embedding_dim: int
     device: torch.device
     policies: SweepPolicies
@@ -65,45 +65,22 @@ class LoadedLearner:
 
 def load_learner(config: TrainDraftAgentOnlineConfig) -> LoadedLearner:
     """Load the learner: the model the loop optimises AND the model that drafts."""
-    store = DraftAgentStore()
-    starting_checkpoint = store.load_checkpoint(config.learner_checkpoint)
-    embedding_dim = check_embedding_width(starting_checkpoint.config, config)
+    checkpoint = load_checkpoint(config.learner_checkpoint)
+    embedding_dim = check_embedding_width(checkpoint.config, config)
     device = select_device()
     return LoadedLearner(
-        store=store, starting_checkpoint=starting_checkpoint,
-        embedding_dim=embedding_dim, device=device,
-        policies=_load_policies(starting_checkpoint, device),
+        checkpoint, embedding_dim, device,
+        # Built in this order: each build draws from the torch RNG.
+        SweepPolicies(
+            model=checkpoint.model.to(device).eval(),
+            # πₖ, reloaded before every update.
+            prev_model=checkpoint.frozen_copy().to(device),
+            # π₀ for the cumulative KL: the learner's own starting checkpoint. Not the
+            # anchor, a different checkpoint whenever --learner and --frozen differ
+            # (research D17).
+            init_model=checkpoint.frozen_copy().to(device),
+        ),
     )
-
-
-def _load_policies(starting_checkpoint: Any, device: torch.device) -> SweepPolicies:
-    """The live model, πₖ and π₀, built in that order."""
-    model = DraftAgentModel(starting_checkpoint.config)
-    model.load_state_dict(starting_checkpoint.model_state_dict)
-    model.to(device)
-    model.eval()
-    # πₖ for the movement diagnostics: resident, never in train mode.
-    prev_model = _reference_model(starting_checkpoint.config, device, state=None)
-    # π₀ for the cumulative-KL diagnostic: the learner's own starting checkpoint,
-    # frozen for the whole run. Not the anchor — that is a different
-    # checkpoint whenever --learner and --frozen differ (research D17).
-    init_model = _reference_model(
-        starting_checkpoint.config, device, state=starting_checkpoint.model_state_dict)
-    return SweepPolicies(prev_model=prev_model, model=model, init_model=init_model)
-
-
-def _reference_model(
-    model_config: Any, device: torch.device, *, state: dict[str, Any] | None,
-) -> DraftAgentModel:
-    """A model that is only ever forwarded: in ``eval()``, with no gradients."""
-    reference = DraftAgentModel(model_config)
-    if state is not None:
-        reference.load_state_dict(state)
-    reference.to(device)
-    reference.eval()
-    for parameter in reference.parameters():
-        parameter.requires_grad_(False)
-    return reference
 
 
 def build_optimisation(
