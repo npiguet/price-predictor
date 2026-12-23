@@ -8,28 +8,21 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from draft.application.train_draft_agent.imitation._loss import BatchSource
+from draft.application.train_draft_agent._examples import BatchSource
 from draft.application.train_draft_agent.rl import TrainDraftAgentRLConfig
 from draft.application.train_draft_agent.rl._behaviour_check import _behaviour_anomaly_summary
 from draft.application.train_draft_agent.rl._examples import RLExample
-from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.agent_model import CriticScale, DraftAgentConfig, DraftAgentModel
 from draft.domain.pick_state import TYPE_PACK, TYPE_POOL
+from tests.unit.draft.pick_states import pick_state
 
 DIM = 8  # concat_width 8+4+4+8 = 24 is divisible by the default 8 heads
 
 
 def _ex(learner: bool, action_token: int = 0) -> RLExample:
-    types = [TYPE_PACK, TYPE_PACK, TYPE_POOL]
-    n = len(types)
     return RLExample(
+        pick_state([TYPE_PACK, TYPE_PACK, TYPE_POOL], action_token),
         draft_index=0,
-        card_idx=np.arange(n, dtype=np.int32),
-        type_idx=np.array(types, dtype=np.int8),
-        packs_ago=np.zeros(n, dtype=np.int8),
-        pick_ago=np.zeros(n, dtype=np.int8),
-        pack_number=1,
-        pick_number=1,
-        action_token=action_token,
         learner_active=learner,
         critic_active=True,
         reward=1.0,
@@ -49,7 +42,7 @@ def test_summary_counts_only_learner_picks() -> None:
     table = np.random.default_rng(0).standard_normal((6, DIM)).astype(np.float32)
     examples = [_ex(True), _ex(True), _ex(False)]  # 2 learner, 1 not
     summary = _behaviour_anomaly_summary(
-        ref, examples, BatchSource(table, 0.0, 1.0, torch.device("cpu")), _config(),
+        ref, examples, BatchSource(table, CriticScale(0.0, 1.0), torch.device("cpu")), _config(),
     )
     assert summary.n_learner == 2
     assert 0.0 <= summary.frac_below_floor <= 1.0
@@ -63,7 +56,8 @@ def test_summary_handles_no_learner_picks() -> None:
     ref = DraftAgentModel(DraftAgentConfig(embedding_dim=DIM, packs=1, P=4))
     table = np.random.default_rng(0).standard_normal((6, DIM)).astype(np.float32)
     summary = _behaviour_anomaly_summary(
-        ref, [_ex(False)], BatchSource(table, 0.0, 1.0, torch.device("cpu")), _config(),
+        ref, [_ex(False)],
+        BatchSource(table, CriticScale(0.0, 1.0), torch.device("cpu")), _config(),
     )
     assert summary.n_learner == 0
     assert summary.n_total == 0
@@ -81,7 +75,7 @@ def test_summary_subsamples_large_corpora() -> None:
     n_total = _ANOMALY_SAMPLE_FLOOR + 500   # just above the floor
     summary = _behaviour_anomaly_summary(
         ref, [_ex(True) for _ in range(n_total)],
-        BatchSource(table, 0.0, 1.0, torch.device("cpu")), _config(),
+        BatchSource(table, CriticScale(0.0, 1.0), torch.device("cpu")), _config(),
     )
     assert summary.n_total == n_total
     assert summary.n_learner == _ANOMALY_SAMPLE_FLOOR   # capped at the floor

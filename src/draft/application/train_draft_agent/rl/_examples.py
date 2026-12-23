@@ -1,11 +1,10 @@
 """Gen-2 RL training states: one ``(draft, seat, pack, pick)`` example per pick,
 the corpus loader that builds them and the learner drafters' trajectories over a
-shared embedding table (FR-013, FR-015), and the draft-disjoint split (FR-035).
+shared embedding table (FR-013, FR-015).
 """
 
 from __future__ import annotations
 
-import random
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -17,21 +16,13 @@ from draft.domain.draft_record import DraftGeometry, DraftRecord, leave_one_out_
 from draft.domain.pick_state import RawPickState, iter_seat_pick_states
 from sealed.infrastructure.card_files import CardEmbeddingTable, ConvertedCards
 
-RANDOM_SEED = 42  # hardcoded; governs init and the draft-disjoint split.
-
 
 @dataclass(slots=True)
 class RLExample:
     """One ``(draft, seat, pack, pick)`` RL training state (data-model §3)."""
 
+    state: RawPickState       # the action is its action_position, or -1
     draft_index: int
-    card_idx: np.ndarray
-    type_idx: np.ndarray
-    packs_ago: np.ndarray
-    pick_ago: np.ndarray
-    pack_number: int
-    pick_number: int
-    action_token: int        # absolute index of the taken PACK token, or -1
     learner_active: bool      # feeds policy-grad + entropy + KL
     critic_active: bool       # feeds critic MSE
     reward: float             # raw (pre-standardization) terminal pod-relative R
@@ -40,7 +31,7 @@ class RLExample:
 
     @property
     def n_tokens(self) -> int:
-        return int(self.card_idx.shape[0])
+        return self.state.n_tokens
 
 
 @dataclass(frozen=True)
@@ -140,29 +131,9 @@ class _Loader:
 
 def _example(state: RawPickState, labels: _DrafterLabels) -> RLExample:
     return RLExample(
+        state=state,
         draft_index=labels.draft_index,
-        card_idx=state.card_idx,
-        type_idx=state.type_idx,
-        packs_ago=state.packs_ago,
-        pick_ago=state.pick_ago,
-        pack_number=state.pack_number,
-        pick_number=state.pick_number,
-        action_token=state.action_position,
         learner_active=labels.learner and state.action_position >= 0,
         critic_active=True,
         reward=labels.reward,
     )
-
-
-def split_draft_disjoint(
-    examples: list[RLExample], validation_fraction: float, seed: int = RANDOM_SEED,
-) -> tuple[set[int], set[int]]:
-    """Partition draft indices into the training set's and the validation set's,
-    so a draft is entirely in one of them (FR-035)."""
-    ids = sorted({ex.draft_index for ex in examples})
-    rng = random.Random(seed)
-    rng.shuffle(ids)
-    n_validation = int(len(ids) * validation_fraction)
-    validation_ids = set(ids[:n_validation])
-    training_ids = {i for i in ids if i not in validation_ids}
-    return training_ids, validation_ids

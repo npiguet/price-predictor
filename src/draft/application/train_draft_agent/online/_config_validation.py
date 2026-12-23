@@ -338,7 +338,7 @@ def check_embedding_width(
     ingesting it; an online run has no corpus at startup, so the stored
     embeddings are asked for it directly, *before* the Forge worker launches.
     """
-    from draft.application.train_draft_agent.imitation._model_setup import _check_dims
+    from draft.application.train_draft_agent._examples import require_embedding_width
     from sealed.infrastructure.card_files import ConvertedCards
 
     cards = ConvertedCards(config.cards_path, card_embeddings_path=config.card_embeddings_path)
@@ -349,5 +349,5 @@ def check_embedding_width(
             "`python -m sealed encode-cards` with the encoder this agent was "
             "trained on"
         )
-    _check_dims(agent_config, width, cards.embeddings_dir)
+    require_embedding_width(agent_config, width, cards.embeddings_dir)
     return width

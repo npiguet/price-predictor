@@ -99,7 +99,7 @@ def test_a_pick_whose_taken_card_is_unembeddable_is_dropped() -> None:
     loader = RoundLoader(_FakeLocator())
     batch = loader.build([record], "gen-3")
 
-    assert all(ex.action_token >= 0 for ex in batch.examples)
+    assert all(ex.state.action_position >= 0 for ex in batch.examples)
     # Seat 0 lost exactly its first pick; seat 2 kept both.
     assert len(batch.examples) == (_PACK_SIZE - 1) + _PACK_SIZE
 
@@ -109,8 +109,8 @@ def test_every_example_action_token_points_at_a_pack_position() -> None:
     batch = loader.build([_record(_default_drafters())], "gen-3")
 
     for ex in batch.examples:
-        assert 0 <= ex.action_token < ex.n_tokens
-        assert ex.type_idx[ex.action_token] == TYPE_PACK
+        assert 0 <= ex.state.action_position < ex.n_tokens
+        assert ex.state.type_idx[ex.state.action_position] == TYPE_PACK
 
 
 # Cards one learner drafter actually sees: both cards of its own booster at pick 1,
@@ -129,7 +129,7 @@ def test_table_covers_only_this_rounds_cards() -> None:
     assert batch.table.shape == (_LEARNER_DRAFTERS * _CARDS_SEEN_PER_DRAFTER, _DIM)
     assert batch.table.shape[0] < _POD * _PACK_SIZE  # strictly less than every card
     assert batch.table.dtype == np.float32
-    max_row = max(int(ex.card_idx.max()) for ex in batch.examples)
+    max_row = max(int(ex.state.card_idx.max()) for ex in batch.examples)
     assert max_row < batch.table.shape[0]
 
 

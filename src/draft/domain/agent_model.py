@@ -15,16 +15,24 @@ FR-028).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from draft.domain.pick_state import NUM_TYPES
+from draft.domain.pick_state import NUM_TYPES, TYPE_PACK, RawPickState
 from sealed.domain.deck_scorer import SAB
 
-__all__ = ["DraftAgentArchitectureError", "DraftAgentConfig", "DraftAgentModel"]
+__all__ = [
+    "CriticScale",
+    "DraftAgentArchitectureError",
+    "DraftAgentConfig",
+    "DraftAgentModel",
+    "PickBatch",
+]
 
 
 class DraftAgentArchitectureError(ValueError):
@@ -79,6 +87,71 @@ class DraftAgentConfig:
         return self.embedding_dim + NUM_TYPES + self.d_packs_ago + self.d_pick_ago
 
 
+@dataclass(frozen=True)
+class CriticScale:
+    """The mean and standard deviation of the rewards the critic learned from: its
+    head predicts a reward standardized by them."""
+
+    mean: float
+    std: float
+
+    def standardize(self, reward):
+        """A raw reward, or an array of them, on the critic's scale."""
+        return (reward - self.mean) / self.std
+
+
+@dataclass(frozen=True)
+class PickBatch:
+    """Pick states as the model reads them: ``B`` states padded with zeros to the
+    longest, ``N`` tokens, on one device. The numbers of a pack and a pick are 1-based.
+    """
+
+    card_emb: torch.Tensor     # (B, N, embedding_dim) float32, the frozen card embeddings
+    type_idx: torch.Tensor     # (B, N) int64, TYPE_*
+    packs_ago: torch.Tensor    # (B, N) int64
+    pick_ago: torch.Tensor     # (B, N) int64
+    card_mask: torch.Tensor    # (B, N) bool, True = a card, False = padding
+    pack_number: torch.Tensor  # (B,) int64
+    pick_number: torch.Tensor  # (B,) int64
+
+    @property
+    def pack_mask(self) -> torch.Tensor:
+        """``(B, N)`` bool: the cards of the current pack, the ones that can be picked."""
+        return (self.type_idx == TYPE_PACK) & self.card_mask
+
+    @classmethod
+    def padded(
+        cls, states: Sequence[RawPickState], table: np.ndarray | torch.Tensor,
+        device: torch.device,
+    ) -> PickBatch:
+        """The batch of ``states`` on ``device``. ``table`` is the embedding matrix
+        their ``card_idx`` are rows of: an array, or a tensor already on ``device``."""
+        lengths = np.array([state.n_tokens for state in states])
+        mask = np.arange(lengths.max())[None, :] < lengths[:, None]
+
+        def tokens(field: str) -> np.ndarray:
+            rows = np.zeros(mask.shape, dtype=np.int64)
+            rows[mask] = np.concatenate([getattr(state, field) for state in states])
+            return rows
+
+        def placed(array: np.ndarray) -> torch.Tensor:
+            return torch.from_numpy(array).to(device)
+
+        card_mask = placed(mask)
+        rows = tokens("card_idx")
+        card_emb = (
+            placed(table[rows]) if isinstance(table, np.ndarray) else table[placed(rows)])
+        return cls(
+            card_emb=card_emb.masked_fill_(~card_mask.unsqueeze(-1), 0.0),
+            type_idx=placed(tokens("type_idx")),
+            packs_ago=placed(tokens("packs_ago")),
+            pick_ago=placed(tokens("pick_ago")),
+            card_mask=card_mask,
+            pack_number=torch.tensor([state.pack_number for state in states], device=device),
+            pick_number=torch.tensor([state.pick_number for state in states], device=device),
+        )
+
+
 class DraftAgentModel(nn.Module):
     """SAB trunk over [CONTEXT, cards…] with a policy head and a critic head."""
 
@@ -107,62 +180,43 @@ class DraftAgentModel(nn.Module):
         self.policy_head = nn.Linear(d_model, 1)
         self.critic_head = nn.Linear(d_model, 1)
 
-    def forward(
-        self, card_emb: torch.Tensor, *state: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
+    def forward(self, batch: PickBatch) -> tuple[torch.Tensor, torch.Tensor]:
         """Return ``(policy_logits (B, N), critic (B,))``.
 
-        ``card_emb`` is the ``(B, N, embedding_dim)`` frozen card embeddings;
-        ``state`` is the six other inputs, positionally, in this order:
-
-        - ``type_idx``    ``(B, N)`` long, TYPE_* indices
-        - ``packs_ago``   ``(B, N)`` long
-        - ``pick_ago``    ``(B, N)`` long
-        - ``card_mask``   ``(B, N)`` bool, True = real card
-        - ``pack_number`` ``(B,)`` long, 1-based
-        - ``pick_number`` ``(B,)`` long, 1-based
-
-        ``policy_logits`` is meaningful only at ``PACK`` positions; the caller
-        masks the rest before softmax/CE. ``critic`` reads the ``CONTEXT`` token.
+        ``policy_logits`` is meaningful only at ``PACK`` positions
+        (:attr:`PickBatch.pack_mask`); the caller masks the rest before
+        softmax/CE. ``critic`` reads the ``CONTEXT`` token.
         """
-        x = self.forward_features(card_emb, *state)
+        x = self.forward_features(batch)
         critic = self.critic_head(x[:, 0, :]).squeeze(-1)        # (B,)
         policy_logits = self.policy_head(x[:, 1:, :]).squeeze(-1)  # (B, N)
         return policy_logits, critic
 
-    def forward_features(self, card_emb: torch.Tensor, *state: torch.Tensor) -> torch.Tensor:
+    def forward_features(self, batch: PickBatch) -> torch.Tensor:
         """The trunk's output, ``(B, 1+N, d_model)``: the ``CONTEXT`` token at
         position 0, then the card tokens; the front half of :meth:`forward`,
-        which reads its two heads off it.
-
-        ``state`` is :meth:`forward`'s other six inputs, in its order:
-        ``type_idx, packs_ago, pick_ago, card_mask, pack_number, pick_number``.
-        """
-        type_idx, packs_ago, pick_ago, card_mask, pack_number, pick_number = state
-        card_tok = self._card_tokens(card_emb, type_idx, packs_ago, pick_ago)
+        which reads its two heads off it."""
+        card_tok = self._card_tokens(batch)
         context_tok = (
-            self.pack_number_embed(pack_number) + self.pick_number_embed(pick_number)
+            self.pack_number_embed(batch.pack_number) + self.pick_number_embed(batch.pick_number)
         ).unsqueeze(1)  # (B, 1, d_model)
 
         x = torch.cat([context_tok, card_tok], dim=1)  # (B, 1+N, d_model)
 
         # key_padding_mask: True = ignore. CONTEXT (col 0) is always real.
         ctx_real = torch.zeros(x.size(0), 1, dtype=torch.bool, device=x.device)
-        attn_padding_mask = torch.cat([ctx_real, ~card_mask], dim=1)
+        attn_padding_mask = torch.cat([ctx_real, ~batch.card_mask], dim=1)
         for sab in self.sab_layers:
             x = sab(x, attn_padding_mask=attn_padding_mask)
         return x
 
-    def _card_tokens(
-        self, card_emb: torch.Tensor, type_idx: torch.Tensor,
-        packs_ago: torch.Tensor, pick_ago: torch.Tensor,
-    ) -> torch.Tensor:
+    def _card_tokens(self, batch: PickBatch) -> torch.Tensor:
         """Each card's vector, type one-hot and recency embeddings, projected
         to ``(B, N, d_model)``."""
-        type_onehot = F.one_hot(type_idx, NUM_TYPES).to(card_emb.dtype)
+        type_onehot = F.one_hot(batch.type_idx, NUM_TYPES).to(batch.card_emb.dtype)
         card_feat = torch.cat(
-            [card_emb, type_onehot, self.packs_ago_embed(packs_ago),
-             self.pick_ago_embed(pick_ago)],
+            [batch.card_emb, type_onehot, self.packs_ago_embed(batch.packs_ago),
+             self.pick_ago_embed(batch.pick_ago)],
             dim=-1,
         )
         return self.input_projection(card_feat)

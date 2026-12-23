@@ -88,15 +88,7 @@ class RoundLoader:
             batch.dropped_drafters += dropped
             for drafter_idx, reward in surviving:
                 drafter_examples = [
-                    OnlineExample(
-                        card_idx=state.card_idx,
-                        type_idx=state.type_idx,
-                        packs_ago=state.packs_ago,
-                        pick_ago=state.pick_ago,
-                        pack_number=state.pack_number,
-                        pick_number=state.pick_number,
-                        action_token=state.action_position,
-                    )
+                    OnlineExample(state)
                     for state in iter_seat_pick_states(
                         geo, record.boosters, drafter_idx, self._table.row,
                     )

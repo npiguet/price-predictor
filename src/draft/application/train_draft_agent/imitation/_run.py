@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from draft.application.train_draft_agent.imitation._examples import RANDOM_SEED
+from draft.application.train_draft_agent._examples import RANDOM_SEED
 from draft.application.train_draft_agent.imitation._log import _log
 from draft.application.train_draft_agent.imitation._loop import (
     CheckpointTargets,

@@ -429,33 +429,6 @@ def load_agent(path: Path, device=None):
     return model, model.config
 
 
-# The per-token arrays of a state, in the order the model reads them.
-TOKEN_FIELDS = ("card_idx", "type_idx", "packs_ago", "pick_ago")
-
-
-def _pad_rows(rows: Sequence[np.ndarray], width: int) -> np.ndarray:
-    out = np.zeros((len(rows), width), dtype=np.int64)
-    for i, row in enumerate(rows):
-        out[i, :row.shape[0]] = row
-    return out
-
-
-def pad_batch(states: Sequence[RawPickState]) -> tuple[np.ndarray, ...]:
-    """A batch of states as the model's int64 inputs, padded to its longest state.
-
-    ``(card_idx, type_idx, packs_ago, pick_ago, mask, pack_number, pick_number)``:
-    the four token arrays zero-padded to ``(batch, longest)``, the boolean mask
-    true on each state's own tokens, and the two clock numbers, one per state.
-    """
-    lengths = np.array([int(st.card_idx.shape[0]) for st in states])
-    width = int(lengths.max())
-    tokens = [_pad_rows([getattr(st, field) for st in states], width) for field in TOKEN_FIELDS]
-    mask = np.arange(width)[None, :] < lengths[:, None]
-    pack_number = np.array([st.pack_number for st in states], dtype=np.int64)
-    pick_number = np.array([st.pick_number for st in states], dtype=np.int64)
-    return (*tokens, mask, pack_number, pick_number)
-
-
 class PolicyRunner:
     """Batched policy forward passes over :class:`PickSample` states."""
 
@@ -515,7 +488,7 @@ class PolicyRunner:
         """
         states = [intervention(s) if intervention is not None else s.state
                   for s in samples]
-        order = sorted(range(len(states)), key=lambda i: int(states[i].card_idx.shape[0]))
+        order = sorted(range(len(states)), key=lambda i: states[i].n_tokens)
         out: list = [None] * len(states)
         for start in range(0, len(order), self._batch_size):
             batch = order[start:start + self._batch_size]
@@ -523,23 +496,21 @@ class PolicyRunner:
                 out[i] = result
         return out
 
-    def _inputs(self, states):
-        """The padded batch on the device: card embeddings, then the other inputs."""
-        tensors = [self._torch.from_numpy(a).to(self._device) for a in pad_batch(states)]
-        return self._embedding_matrix()[tensors[0]], tensors[1:]
+    def _batch(self, states):
+        from draft.domain.agent_model import PickBatch
+
+        return PickBatch.padded(states, self._embedding_matrix(), self._device)
 
     def _contexts(self, states) -> list[np.ndarray]:
         """Per-state CONTEXT-token outputs of the trunk."""
         with self._torch.no_grad():
-            card_emb, inputs = self._inputs(states)
-            context = self._model.forward_features(card_emb, *inputs)[:, 0, :]
+            context = self._model.forward_features(self._batch(states))[:, 0, :]
         return list(context.float().cpu().numpy())
 
     def _pack_logits(self, states) -> list[np.ndarray]:
         """Per-state policy logits at the PACK positions."""
         with self._torch.no_grad():
-            card_emb, inputs = self._inputs(states)
-            logits, _ = self._model(card_emb, *inputs)
+            logits, _ = self._model(self._batch(states))
         logits = logits.float().cpu().numpy()
         return [logits[i, np.flatnonzero(st.type_idx == TYPE_PACK)]
                 for i, st in enumerate(states)]

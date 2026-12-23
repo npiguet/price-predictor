@@ -21,6 +21,7 @@ from draft.application.train_draft_agent.online._examples import OnlineExample
 from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from draft.domain.pick_state import TYPE_PACK, TYPE_POOL
+from tests.unit.draft.pick_states import pick_state
 
 _DIM = 8
 
@@ -32,15 +33,8 @@ def _config() -> DraftAgentConfig:
 
 
 def _example(*, n_pool: int = 2, n_pack: int = 3, action_offset: int = 0) -> OnlineExample:
-    n = n_pool + n_pack
     return OnlineExample(
-        card_idx=np.arange(n, dtype=np.int32),
-        type_idx=np.array([TYPE_POOL] * n_pool + [TYPE_PACK] * n_pack, dtype=np.int8),
-        packs_ago=np.zeros(n, dtype=np.int8),
-        pick_ago=np.zeros(n, dtype=np.int8),
-        pack_number=1,
-        pick_number=1,
-        action_token=n_pool + action_offset,
+        pick_state([TYPE_POOL] * n_pool + [TYPE_PACK] * n_pack, n_pool + action_offset),
         advantage=0.0,
     )
 
@@ -123,12 +117,9 @@ def test_off_argmax_rate_counts_picks_that_missed_the_argmax() -> None:
     for ex in examples:
         batch = _collate([ex], table, device)
         with torch.no_grad():
-            logits, _ = prev(
-                batch.card_emb, batch.type_idx, batch.packs_ago, batch.pick_ago,
-                batch.card_mask, batch.pack_number, batch.pick_number,
-            )
-        masked = logits.masked_fill(~batch.pack_mask, float("-inf"))
-        if int(masked.argmax(dim=-1).item()) != ex.action_token:
+            logits, _ = prev(batch.picks)
+        masked = logits.masked_fill(~batch.picks.pack_mask, float("-inf"))
+        if int(masked.argmax(dim=-1).item()) != ex.state.action_position:
             off += 1
     assert diag.off_argmax_rate == off / len(examples)
 
@@ -145,12 +136,9 @@ def test_off_argmax_rate_is_zero_when_every_action_is_the_argmax() -> None:
         ex = _example(action_offset=offset)
         batch = _collate([ex], table, device)
         with torch.no_grad():
-            logits, _ = prev(
-                batch.card_emb, batch.type_idx, batch.packs_ago, batch.pick_ago,
-                batch.card_mask, batch.pack_number, batch.pick_number,
-            )
-        masked = logits.masked_fill(~batch.pack_mask, float("-inf"))
-        ex.action_token = int(masked.argmax(dim=-1).item())
+            logits, _ = prev(batch.picks)
+        masked = logits.masked_fill(~batch.picks.pack_mask, float("-inf"))
+        ex.state.action_position = int(masked.argmax(dim=-1).item())
         examples.append(ex)
 
     diag = diagnostics_sweep(
@@ -176,11 +164,8 @@ def test_mean_logp_averages_the_taken_actions_under_the_generating_policy() -> N
 
     batch = _collate(examples, table, device)
     with torch.no_grad():
-        logits, _ = prev(
-            batch.card_emb, batch.type_idx, batch.packs_ago, batch.pick_ago,
-            batch.card_mask, batch.pack_number, batch.pick_number,
-        )
-        logp = masked_log_softmax(logits, batch.pack_mask)
+        logits, _ = prev(batch.picks)
+        logp = masked_log_softmax(logits, batch.picks.pack_mask)
         expected = float(
             logp.gather(1, batch.action_token.unsqueeze(1)).squeeze(1).mean()
         )

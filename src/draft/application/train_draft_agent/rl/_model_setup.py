@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
+from draft.application.train_draft_agent._examples import require_embedding_width
+from draft.domain.agent_model import CriticScale, DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentStore, LoadedDraftAgentCheckpoint
 
 if TYPE_CHECKING:
@@ -24,19 +25,8 @@ class _Resume:
     best_validation_loss: float
     optimizer_state: dict[str, Any] | None
     lr_decay_count: int
-    critic_mean: float
-    critic_std: float
+    critic_scale: CriticScale
     generation: int
-
-
-def _check_dims(ckpt_config: DraftAgentConfig, embedding_dim: int, cards_path: Path) -> None:
-    if ckpt_config.embedding_dim != embedding_dim:
-        raise ValueError(
-            f"Checkpoint expects {ckpt_config.embedding_dim}-wide card "
-            f"embeddings, but stored card embeddings under {cards_path} are "
-            f"{embedding_dim}-wide. Re-run `sealed encode-cards` with the "
-            "encoder this agent was trained on."
-        )
 
 
 def _resume_or_build(
@@ -52,7 +42,7 @@ def _resume_or_build(
     source = config.resume if config.resume is not None else config.checkpoint
     assert source is not None  # CLI guarantees exactly one
     ckpt = store.load_checkpoint(source)
-    _check_dims(ckpt.config, embedding_dim, embeddings_dir)
+    require_embedding_width(ckpt.config, embedding_dim, embeddings_dir)
     model = DraftAgentModel(ckpt.config)
     model.load_state_dict(ckpt.model_state_dict)
     reference = DraftAgentModel(ckpt.config)
@@ -78,7 +68,7 @@ def _resume_or_build(
         generation = ref_gen + 1
     return _Resume(
         model, reference, start_epoch, best, opt_state, decay,
-        ckpt.critic_mean, ckpt.critic_std, generation,
+        CriticScale(ckpt.critic_mean, ckpt.critic_std), generation,
     )
 
 

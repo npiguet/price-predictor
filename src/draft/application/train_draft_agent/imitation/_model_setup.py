@@ -10,7 +10,8 @@ from typing import TYPE_CHECKING, Any
 
 import torch
 
-from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
+from draft.application.train_draft_agent._examples import require_embedding_width
+from draft.domain.agent_model import CriticScale, DraftAgentConfig, DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentStore, LoadedDraftAgentCheckpoint
 
 if TYPE_CHECKING:
@@ -44,13 +45,14 @@ class CorpusShape:
 
 def _resume_or_build(
     config: TrainDraftAgentConfig, store: DraftAgentStore, shape: CorpusShape,
-) -> tuple[_Resume, float, float]:
-    """Return (resume bundle, critic_mean, critic_std) — stats from checkpoint when loading."""
+) -> tuple[_Resume, CriticScale | None]:
+    """The start, and the critic scale of the checkpoint it was loaded from (None for a
+    fresh model, which takes its corpus's)."""
     if config.resume is not None:
         return _resume(config, store, shape)
     if config.checkpoint is not None:
         return _start_from_checkpoint(config, store, shape)
-    return _Resume(_fresh_model(config, shape), 0, float("inf"), None), 0.0, 1.0
+    return _Resume(_fresh_model(config, shape), 0, float("inf"), None), None
 
 
 def _load_checked(
@@ -58,7 +60,7 @@ def _load_checked(
 ) -> tuple[LoadedDraftAgentCheckpoint, DraftAgentModel]:
     """The checkpoint at ``path``, width-checked, and the model it holds."""
     ckpt = store.load_checkpoint(path)
-    _check_dims(ckpt.config, shape.embedding_dim, shape.embeddings_dir)
+    require_embedding_width(ckpt.config, shape.embedding_dim, shape.embeddings_dir)
     model = DraftAgentModel(ckpt.config)
     model.load_state_dict(ckpt.model_state_dict)
     return ckpt, model
@@ -66,7 +68,7 @@ def _load_checked(
 
 def _resume(
     config: TrainDraftAgentConfig, store: DraftAgentStore, shape: CorpusShape,
-) -> tuple[_Resume, float, float]:
+) -> tuple[_Resume, CriticScale]:
     """``--resume``: the run continues from the epoch after the checkpoint's."""
     ckpt, model = _load_checked(config.resume, store, shape)
     # Inherit the annealing position unless --lr was explicitly overridden
@@ -79,18 +81,18 @@ def _resume(
     return (
         _Resume(model, ckpt.epoch + 1, ckpt.best_validation_loss,
                 ckpt.optimizer_state_dict or None, decay_count),
-        ckpt.critic_mean, ckpt.critic_std,
+        CriticScale(ckpt.critic_mean, ckpt.critic_std),
     )
 
 
 def _start_from_checkpoint(
     config: TrainDraftAgentConfig, store: DraftAgentStore, shape: CorpusShape,
-) -> tuple[_Resume, float, float]:
+) -> tuple[_Resume, CriticScale]:
     """``--checkpoint``: the checkpoint's weights, a fresh optimizer from epoch 0."""
     ckpt, model = _load_checked(config.checkpoint, store, shape)
     return (
         _Resume(model, 0, float("inf"), None),
-        ckpt.critic_mean, ckpt.critic_std,
+        CriticScale(ckpt.critic_mean, ckpt.critic_std),
     )
 
 
@@ -106,15 +108,3 @@ def _fresh_model(config: TrainDraftAgentConfig, shape: CorpusShape) -> DraftAgen
         dropout=config.dropout,
     )
     return DraftAgentModel(agent_config)
-
-
-def _check_dims(
-    ckpt_config: DraftAgentConfig, embedding_dim: int, cards_path: Path,
-) -> None:
-    if ckpt_config.embedding_dim != embedding_dim:
-        raise ValueError(
-            f"Checkpoint expects {ckpt_config.embedding_dim}-wide card "
-            f"embeddings, but stored card embeddings under {cards_path} are "
-            f"{embedding_dim}-wide. Re-run `sealed encode-cards` with the "
-            "encoder this agent was trained on."
-        )

@@ -15,14 +15,22 @@ pick). Strict single-pick synchrony makes batching inapplicable (plan §Perf).
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from draft.domain.pick_state import TYPE_PACK, OnlineDraftStateTracker
+import numpy as np
 
-if TYPE_CHECKING:  # avoid a runtime import cycle with generate_draft_data
+from draft.domain.pick_state import (
+    TYPE_PACK,
+    DraftState,
+    OnlineDraftStateTracker,
+    RawPickState,
+)
+
+if TYPE_CHECKING:  # the first avoids an import cycle, the second loading torch
     from draft.application.generate_draft_data import PickRequest
+    from draft.domain.agent_model import PickBatch
 
 
 class PickFault(Exception):
@@ -51,42 +59,17 @@ class Picking:
             raise ValueError(f"unknown pick mode {self.mode!r}")
 
 
-@dataclass(slots=True)
-class _EmbeddedState:
-    """The embeddable tokens of one state, as the policy forward reads them."""
-
-    embs: list = field(default_factory=list)
-    type_ids: list[int] = field(default_factory=list)
-    packs_ago: list[int] = field(default_factory=list)
-    pick_ago: list[int] = field(default_factory=list)
-    pack_positions: list[tuple[int, str]] = field(default_factory=list)  # (row, card name)
-
-    def add(self, card, emb) -> None:
-        import numpy as np
-
-        if card.token_type == TYPE_PACK:
-            self.pack_positions.append((len(self.embs), card.name))
-        self.embs.append(np.asarray(emb, dtype=np.float32))
-        self.type_ids.append(card.token_type)
-        self.packs_ago.append(card.packs_ago)
-        self.pick_ago.append(card.pick_ago)
-
-    def model_inputs(self, state, dim: int, torch, device) -> tuple:
-        """The forward's seven inputs for this one-example batch."""
-        import numpy as np
-
-        n = len(self.embs)
-        card_emb = torch.from_numpy(np.stack(self.embs).reshape(1, n, dim)).to(device)
-
-        def long_row(values: list[int]):
-            return torch.tensor([values], dtype=torch.long, device=device)
-
-        return (
-            card_emb, long_row(self.type_ids), long_row(self.packs_ago), long_row(self.pick_ago),
-            torch.ones((1, n), dtype=torch.bool, device=device),
-            torch.tensor([state.pack_number], dtype=torch.long, device=device),
-            torch.tensor([state.pick_number], dtype=torch.long, device=device),
-        )
+def _table_state(state: DraftState, cards: list) -> RawPickState:
+    """``state`` with only ``cards``, each the row of its place in the list."""
+    return RawPickState(
+        card_idx=np.arange(len(cards)),
+        type_idx=np.array([card.token_type for card in cards]),
+        packs_ago=np.array([card.packs_ago for card in cards]),
+        pick_ago=np.array([card.pick_ago for card in cards]),
+        pack_number=state.pack_number,
+        pick_number=state.pick_number,
+        action_position=-1,  # what the policy is asked for
+    )
 
 
 class AgentPickService:
@@ -202,25 +185,30 @@ class AgentPickService:
         tracker.commit(chosen)
         return chosen
 
-    def _embed(self, state) -> _EmbeddedState:
-        embedded = _EmbeddedState()
-        for card in state.cards:
-            emb = self._locator.embedding(card.name)
-            if emb is not None:  # dropping individual un-embeddable cards is normal
-                embedded.add(card, emb)
-        if not embedded.pack_positions:
-            raise PickFault("every legal action is un-embeddable")
-        return embedded
-
-    def _select(self, state) -> str:
+    def _select(self, state: DraftState) -> str:
         torch = self._torch
-        embedded = self._embed(state)
-        inputs = embedded.model_inputs(state, self._config.embedding_dim, torch, self._device)
+        batch, pack_cards = self._embed(state)
         with torch.no_grad():
-            policy_logits, _ = self._model(*inputs)
-        rows = [row for row, _ in embedded.pack_positions]
+            policy_logits, _ = self._model(batch)
+        rows = [row for row, _ in pack_cards]
         pack_logits = policy_logits[0, rows].cpu()  # single device→host sync
-        return embedded.pack_positions[self._choose(pack_logits)][1]
+        return pack_cards[self._choose(pack_logits)][1]
+
+    def _embed(self, state: DraftState) -> tuple[PickBatch, list[tuple[int, str]]]:
+        """The state as the model reads it, and the ``(token, card name)`` of every
+        card that can be picked. A card without an embedding is no token, as in
+        training."""
+        from draft.domain.agent_model import PickBatch
+
+        embedded = [(card, self._locator.embedding(card.name)) for card in state.cards]
+        embedded = [(card, vector) for card, vector in embedded if vector is not None]
+        pack_cards = [
+            (i, card.name) for i, (card, _) in enumerate(embedded) if card.token_type == TYPE_PACK]
+        if not pack_cards:
+            raise PickFault("every legal action is un-embeddable")
+        raw = _table_state(state, [card for card, _ in embedded])
+        table = np.stack([vector for _, vector in embedded]).astype(np.float32)
+        return PickBatch.padded([raw], table, self._device), pack_cards
 
     def _choose(self, pack_logits) -> int:
         """The index into ``pack_logits`` the picking mode takes."""

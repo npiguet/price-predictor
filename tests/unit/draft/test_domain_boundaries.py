@@ -21,7 +21,10 @@ _PREFIX = "draft.domain"
 #: Each entry's interface. Widening one is a decision: it is made here.
 _INTERFACES: dict[str, set[str]] = {
     "agent_mix": {"FORGE_BUILTINS", "AgentMixError", "format_agent_mix", "parse_agent_mix"},
-    "agent_model": {"DraftAgentArchitectureError", "DraftAgentConfig", "DraftAgentModel"},
+    "agent_model": {
+        "CriticScale", "DraftAgentArchitectureError", "DraftAgentConfig", "DraftAgentModel",
+        "PickBatch",
+    },
     "draft_record": {
         "Booster", "DraftGeometry", "DraftRecord", "Drafter", "leave_one_out_rewards",
     },

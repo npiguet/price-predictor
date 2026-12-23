@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import torch
 
+from draft.application.train_draft_agent._examples import BatchSource, split_draft_disjoint
 from draft.application.train_draft_agent._schedule import (
     _make_scheduler,
     _PlateauLR,
@@ -21,16 +22,15 @@ from draft.application.train_draft_agent.imitation._examples import (
     DraftExample,
     _Loader,
     critic_standardization,
-    split_draft_disjoint,
 )
 from draft.application.train_draft_agent.imitation._log import _log
 from draft.application.train_draft_agent.imitation._loop import CheckpointTargets, Learner
-from draft.application.train_draft_agent.imitation._loss import BatchSource
 from draft.application.train_draft_agent.imitation._model_setup import (
     CorpusShape,
     _Resume,
     _resume_or_build,
 )
+from draft.domain.agent_model import CriticScale
 from draft.infrastructure.draft_agent_store import DraftAgentStore
 from draft.infrastructure.draft_record_io import read_records
 from sealed.infrastructure.card_files import ConvertedCards
@@ -49,8 +49,7 @@ class PreparedCorpus:
     validation_examples: list[DraftExample]
     table: np.ndarray
     shape: CorpusShape
-    mean: float
-    std: float
+    critic_scale: CriticScale
 
 
 def load_corpus(config: TrainDraftAgentConfig) -> PreparedCorpus:
@@ -58,24 +57,26 @@ def load_corpus(config: TrainDraftAgentConfig) -> PreparedCorpus:
     cards = ConvertedCards(config.cards_path, card_embeddings_path=config.card_embeddings_path)
     loader, examples = _convert_records(config, cards)
     table = loader.table()  # shared (num_unique_cards, dim) embedding table
-    training_examples, validation_examples = split_draft_disjoint(
-        examples, config.validation_fraction,
+    training_ids, validation_ids = split_draft_disjoint(
+        (ex.draft_index for ex in examples), config.validation_fraction,
     )
+    training_examples = [ex for ex in examples if ex.draft_index in training_ids]
+    validation_examples = [ex for ex in examples if ex.draft_index in validation_ids]
     if not training_examples:
         raise ValueError(
             "Empty training set; need more drafts or a smaller --validation-fraction"
         )
-    mean, std = critic_standardization(training_examples)
+    scale = critic_standardization(training_examples)
     _log(
         f"Examples: {len(training_examples)} training + "
         f"{len(validation_examples)} validation "
         f"(embedding_dim={loader.embedding_dim}, packs={loader.max_packs}, "
-        f"P={loader.max_pack_size}); critic mean={mean:.4f} std={std:.4f}"
+        f"P={loader.max_pack_size}); critic mean={scale.mean:.4f} std={scale.std:.4f}"
     )
     shape = CorpusShape(
         loader.embedding_dim, loader.max_packs, loader.max_pack_size, cards.embeddings_dir,
     )
-    return PreparedCorpus(training_examples, validation_examples, table, shape, mean, std)
+    return PreparedCorpus(training_examples, validation_examples, table, shape, scale)
 
 
 def _convert_records(
@@ -105,11 +106,8 @@ def start_model(
 ) -> tuple[_Resume, BatchSource]:
     """The fresh, resumed or starting-checkpoint model, and what its batches are built
     from; a loaded checkpoint's stored standardization replaces the corpus's."""
-    resume, ck_mean, ck_std = _resume_or_build(config, store, corpus.shape)
-    mean, std = corpus.mean, corpus.std
-    if config.resume is not None or config.checkpoint is not None:
-        mean, std = ck_mean, ck_std  # reuse stored standardization on reload
-    return resume, BatchSource(corpus.table, mean, std, device)
+    resume, stored_scale = _resume_or_build(config, store, corpus.shape)
+    return resume, BatchSource(corpus.table, stored_scale or corpus.critic_scale, device)
 
 
 def steps_per_epoch(config: TrainDraftAgentConfig, corpus: PreparedCorpus) -> int:

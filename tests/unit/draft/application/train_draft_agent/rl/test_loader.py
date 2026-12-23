@@ -55,7 +55,7 @@ def test_learner_trajectory_and_activation() -> None:
     assert len(trajectories) == 1             # only the learner drafter
     assert len(trajectories[0]) == 4          # one per pick
     # Trajectory is ordered by (pack, pick).
-    assert [e.pick_number for e in trajectories[0]] == [1, 2, 3, 4]
+    assert [e.state.pick_number for e in trajectories[0]] == [1, 2, 3, 4]
 
     learner = [e for e in examples if e.learner_active]
     assert len(learner) == 4                  # only seat0's picks feed policy grad

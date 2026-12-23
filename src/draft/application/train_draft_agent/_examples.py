@@ -1,16 +1,26 @@
-"""Corpus-shaping helpers shared by every draft-agent trainer.
+"""What sits between a drafts corpus and a minibatch and that the imitation (gen-1),
+offline-RL (gen-2) and online GRPO (gen-3) trainers all need identically.
 
-The pieces that sit *between* a ``DraftRecord`` and a minibatch and that the
-imitation (gen-1), offline-RL (gen-2), and online GRPO (gen-3) trainers all need
-identically. ``length_bucketed_batches`` is generic over the example type: it
-only requires an ``n_tokens`` attribute.
+Every trainer has its own example class, which holds a pick's
+:class:`~draft.domain.pick_state.RawPickState` beside what that trainer learns
+from it. ``length_bucketed_batches`` only requires an ``n_tokens`` attribute of it.
 """
 
 from __future__ import annotations
 
 import random
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol, TypeVar
+
+import numpy as np
+import torch
+
+from draft.domain.agent_model import CriticScale, DraftAgentConfig
+
+#: Hardcoded (FR-035): governs init, the shuffles and the draft-disjoint split.
+RANDOM_SEED = 42
 
 _MISSING_SAMPLE_SIZE = 20
 
@@ -52,3 +62,42 @@ def length_bucketed_batches(
             batches.append(chunk[b:b + batch_size])
     rng.shuffle(batches)
     return batches
+
+
+@dataclass(frozen=True)
+class BatchSource:
+    """What every batch of one offline run is built from: the shared embedding table,
+    the critic targets' standardization and the device."""
+
+    table: np.ndarray
+    critic_scale: CriticScale
+    device: torch.device
+
+
+def split_draft_disjoint(
+    draft_indices: Iterable[int], validation_fraction: float,
+) -> tuple[set[int], set[int]]:
+    """Partition draft indices into the training set's and the validation set's,
+    so a draft is entirely in one of them.
+
+    The distinct indices are shuffled with :data:`RANDOM_SEED` and the first
+    ``validation_fraction`` form the validation set (FR-035).
+    """
+    ids = sorted(set(draft_indices))
+    random.Random(RANDOM_SEED).shuffle(ids)
+    n_validation = int(len(ids) * validation_fraction)
+    return set(ids[n_validation:]), set(ids[:n_validation])
+
+
+def require_embedding_width(
+    model_config: DraftAgentConfig, width: int, cards_path: Path,
+) -> None:
+    """Refuse (``ValueError``) a checkpoint trained on card embeddings of another
+    width than the stored ones, read under ``cards_path``."""
+    if model_config.embedding_dim != width:
+        raise ValueError(
+            f"Checkpoint expects {model_config.embedding_dim}-wide card "
+            f"embeddings, but stored card embeddings under {cards_path} are "
+            f"{width}-wide. Re-run `sealed encode-cards` with the "
+            "encoder this agent was trained on."
+        )

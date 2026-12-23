@@ -13,16 +13,19 @@ from typing import TYPE_CHECKING, Any
 
 import torch
 
-from draft.application.train_draft_agent._examples import length_bucketed_batches
+from draft.application.train_draft_agent._examples import (
+    RANDOM_SEED,
+    BatchSource,
+    length_bucketed_batches,
+)
 from draft.application.train_draft_agent._schedule import _maybe_decay, _PlateauLR
-from draft.application.train_draft_agent.imitation._loss import BatchSource
 from draft.application.train_draft_agent.rl._advantage_refresh import (
     AdvantageRefresh,
     CriticPass,
     _precompute_advantages,
 )
 from draft.application.train_draft_agent.rl._coefficients import _CoefSchedule
-from draft.application.train_draft_agent.rl._examples import RANDOM_SEED, RLExample
+from draft.application.train_draft_agent.rl._examples import RLExample
 from draft.application.train_draft_agent.rl._log import _STEP_LOG_INTERVAL, _fmt_dur, _log
 from draft.application.train_draft_agent.rl._loss import (
     LossSettings,
@@ -245,12 +248,12 @@ class RLTrainingLoop:
     def _save(self, path: Path, epoch: int, progress: RLTrainingProgress) -> None:
         learner = self._learner
         model = learner.models.model
-        source = self._data.source
+        scale = self._data.source.critic_scale
         targets = self._targets
         targets.store.save_checkpoint(
             DraftAgentSnapshot(
                 model, learner.optimizer, epoch, progress.best_validation_loss, model.config,
-                critic_mean=source.mean, critic_std=source.std,
+                critic_mean=scale.mean, critic_std=scale.std,
                 training_config=targets.training_config, lr_decay_count=learner.plateau.decay_count,
                 rl_metadata=_rl_metadata(self._config, targets.generation),
             ),

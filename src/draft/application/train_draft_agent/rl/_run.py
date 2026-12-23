@@ -30,12 +30,12 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from draft.application.train_draft_agent._examples import RANDOM_SEED
 from draft.application.train_draft_agent.imitation._model_setup import _select_device
 from draft.application.train_draft_agent.rl._behaviour_check import (
     _behaviour_anomaly_summary,
     report_behaviour_check,
 )
-from draft.application.train_draft_agent.rl._examples import RANDOM_SEED
 from draft.application.train_draft_agent.rl._log import _log
 from draft.application.train_draft_agent.rl._loop import (
     RLCheckpointTargets,

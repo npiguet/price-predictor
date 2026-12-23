@@ -12,10 +12,10 @@ from typing import TYPE_CHECKING
 import numpy as np
 import torch
 
-from draft.application.train_draft_agent.imitation._loss import BatchSource
-from draft.application.train_draft_agent.rl._examples import RANDOM_SEED, RLExample
+from draft.application.train_draft_agent._examples import RANDOM_SEED, BatchSource
+from draft.application.train_draft_agent.rl._examples import RLExample
 from draft.application.train_draft_agent.rl._log import _log
-from draft.application.train_draft_agent.rl._loss import _collate, _forward_logits_critic
+from draft.application.train_draft_agent.rl._loss import _collate
 from draft.domain.agent_model import DraftAgentModel
 from run_files.torch_training import masked_log_softmax
 
@@ -67,8 +67,8 @@ def _behaviour_anomaly_summary(
             idxs = order[s:s + config.batch_size]
             chunk = [learner[i] for i in idxs]
             batch = _collate(chunk, source)
-            ref_logits, _ = _forward_logits_critic(reference, batch)
-            logp = masked_log_softmax(ref_logits / temp, batch.pack_mask)
+            ref_logits, _ = reference(batch.picks)
+            logp = masked_log_softmax(ref_logits / temp, batch.picks.pack_mask)
             idx = batch.action_token.clamp(min=0).unsqueeze(1)
             logp_action = logp.gather(1, idx).squeeze(1).cpu().numpy()
             logp_sum += float(logp_action.sum())

@@ -5,31 +5,24 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-from draft.application.train_draft_agent.imitation._loss import BatchSource
+from draft.application.train_draft_agent._examples import BatchSource
 from draft.application.train_draft_agent.rl._advantage_refresh import (
     AdvantageRefresh,
     CriticPass,
     _precompute_advantages,
 )
 from draft.application.train_draft_agent.rl._examples import RLExample
-from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.agent_model import CriticScale, DraftAgentConfig, DraftAgentModel
 from draft.domain.pick_state import TYPE_PACK, TYPE_POOL
+from tests.unit.draft.pick_states import pick_state
 
 DIM = 8  # concat_width 24 divisible by the default 8 heads
 
 
 def _ex(reward: float) -> RLExample:
-    types = [TYPE_PACK, TYPE_PACK, TYPE_POOL]
-    n = len(types)
     return RLExample(
+        pick_state([TYPE_PACK, TYPE_PACK, TYPE_POOL]),
         draft_index=0,
-        card_idx=np.array([0, 1, 2], dtype=np.int32),
-        type_idx=np.array(types, dtype=np.int8),
-        packs_ago=np.zeros(n, dtype=np.int8),
-        pick_ago=np.zeros(n, dtype=np.int8),
-        pack_number=1,
-        pick_number=1,
-        action_token=0,
         learner_active=True,
         critic_active=True,
         reward=reward,
@@ -37,7 +30,7 @@ def _ex(reward: float) -> RLExample:
 
 
 def _refresh(table: np.ndarray) -> AdvantageRefresh:
-    source = BatchSource(table, mean=0.0, std=1.0, device=torch.device("cpu"))
+    source = BatchSource(table, CriticScale(0.0, 1.0), torch.device("cpu"))
     return AdvantageRefresh(CriticPass(source, batch_size=4), gae_lambda=0.95)
 
 

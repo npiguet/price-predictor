@@ -11,11 +11,11 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 
-from draft.application.train_draft_agent.imitation._loss import BatchSource
+from draft.application.train_draft_agent._examples import BatchSource
 from draft.application.train_draft_agent.rl._advantages import gae_advantages
 from draft.application.train_draft_agent.rl._examples import RLExample
 from draft.application.train_draft_agent.rl._log import _STEP_LOG_INTERVAL, _fmt_dur, _log
-from draft.application.train_draft_agent.rl._loss import _collate, _forward_logits_critic
+from draft.application.train_draft_agent.rl._loss import _collate
 from draft.domain.agent_model import DraftAgentModel
 
 _GAMMA = 1.0  # draft reward is terminal, so the return is R (research D2).
@@ -99,7 +99,7 @@ def _record_values(
     for j, ex in enumerate(chunk):
         ex.value = float(vals[j])
     rewards = np.asarray([ex.reward for ex in chunk], dtype=np.float64)
-    approx.add((rewards - source.mean) / source.std - vals.astype(np.float64))
+    approx.add(source.critic_scale.standardize(rewards) - vals.astype(np.float64))
 
 
 def _critic_values(
@@ -120,7 +120,7 @@ def _critic_values(
         for s in range(0, len(order), batch_size):
             chunk = [examples[i] for i in order[s:s + batch_size]]
             batch = _collate(chunk, critic_pass.source)
-            _, critic = _forward_logits_critic(model, batch)
+            _, critic = model(batch.picks)
             vals = critic.cpu().numpy()  # one device→host transfer per batch
             _record_values(chunk, vals, critic_pass.source, approx)
             progress.after_batch(s + batch_size, approx)
@@ -150,7 +150,7 @@ def _precompute_advantages(
     adv_chunks: list[np.ndarray] = []
     for traj in trajectories:
         values = np.asarray([ex.value for ex in traj], dtype=np.float64)
-        reward_std = (traj[0].reward - source.mean) / source.std
+        reward_std = source.critic_scale.standardize(traj[0].reward)
         adv = gae_advantages(values, reward_std, refresh.gae_lambda, _GAMMA)
         for ex, a in zip(traj, adv):
             ex.advantage = float(a)

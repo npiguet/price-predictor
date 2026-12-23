@@ -14,17 +14,16 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import torch
 
+from draft.application.train_draft_agent._examples import BatchSource, split_draft_disjoint
 from draft.application.train_draft_agent._schedule import (
     _make_scheduler,
     _PlateauLR,
     _reapply_resume_lr,
 )
-from draft.application.train_draft_agent.imitation._loss import BatchSource
 from draft.application.train_draft_agent.rl._coefficients import _CoefSchedule
 from draft.application.train_draft_agent.rl._examples import (
     RLExample,
     _Loader,
-    split_draft_disjoint,
 )
 from draft.application.train_draft_agent.rl._log import _log
 from draft.application.train_draft_agent.rl._loop import RLCheckpointTargets, RLLearner
@@ -121,11 +120,11 @@ def start_run(
     """Load the models, split the corpus (refusing an empty training set) and log
     the run's shape."""
     resume = _resume_or_build(config, store, corpus.embedding_dim, corpus.embeddings_dir)
-    mean, std = resume.critic_mean, resume.critic_std
+    scale = resume.critic_scale
     models = PolicyPair(resume.model.to(device), resume.reference.to(device))
-    source = BatchSource(corpus.table, mean, std, device)
+    source = BatchSource(corpus.table, scale, device)
     training_ids, validation_ids = split_draft_disjoint(
-        corpus.examples, config.validation_fraction,
+        (ex.draft_index for ex in corpus.examples), config.validation_fraction,
     )
     training_examples = [ex for ex in corpus.examples if ex.draft_index in training_ids]
     validation_examples = [ex for ex in corpus.examples if ex.draft_index in validation_ids]
@@ -138,7 +137,7 @@ def start_run(
         f"{len(validation_examples)} validation; "
         f"{len(corpus.trajectories)} learner trajectories "
         f"(embedding_dim={corpus.embedding_dim}, packs={corpus.max_packs}, "
-        f"P={corpus.max_pack_size}); critic mean={mean:.4f} std={std:.4f}; "
+        f"P={corpus.max_pack_size}); critic mean={scale.mean:.4f} std={scale.std:.4f}; "
         f"generation {resume.generation}; device {device}"
     )
     return RLStart(resume, models, source, training_examples, validation_examples)

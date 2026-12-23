@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import torch
 
 from draft.application.train_draft_agent._examples import length_bucketed_batches
-from draft.application.train_draft_agent.online._examples import _Batch, _collate, _forward
+from draft.application.train_draft_agent.online._examples import _Batch, _collate
 from draft.application.train_draft_agent.online._round_loader import RoundBatch
 from draft.domain.agent_model import DraftAgentModel
 from run_files.torch_training import clip_per_group, masked_log_softmax
@@ -29,8 +29,8 @@ def _compute_loss(
     discarded, so it receives no gradient and is carried through the run
     unchanged (FR-027).
     """
-    policy_logits, _critic = _forward(model, batch)
-    logp = masked_log_softmax(policy_logits / temperature, batch.pack_mask)
+    policy_logits, _critic = model(batch.picks)
+    logp = masked_log_softmax(policy_logits / temperature, batch.picks.pack_mask)
     taken = logp.gather(1, batch.action_token.unsqueeze(1)).squeeze(1)
     loss = -(batch.advantage * taken).mean()
     return loss, policy_logits

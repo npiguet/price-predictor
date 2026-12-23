@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 import torch
 
-from draft.application.train_draft_agent.imitation._loss import BatchSource
+from draft.application.train_draft_agent._examples import BatchSource
 from draft.application.train_draft_agent.rl._examples import RLExample
 from draft.application.train_draft_agent.rl._loss import (
     LossSettings,

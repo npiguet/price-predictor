@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 
-from draft.application.train_draft_agent.online._examples import OnlineExample, _collate, _forward
+from draft.application.train_draft_agent.online._examples import OnlineExample, _collate
 from draft.domain.agent_model import DraftAgentModel
 from run_files.torch_training import kl_divergence, masked_log_softmax, policy_entropy
 
@@ -89,27 +89,27 @@ def diagnostics_sweep(
         for start in range(0, n, batch_size):
             chunk = examples[start:start + batch_size]
             batch = _collate(chunk, table, device)
-            prev_logits, _ = _forward(prev_model, batch)
-            new_logits, _ = _forward(model, batch)
+            prev_logits, _ = prev_model(batch.picks)
+            new_logits, _ = model(batch.picks)
             prev_scaled = prev_logits / temperature
             new_scaled = new_logits / temperature
 
-            entropy_sum += float(policy_entropy(prev_scaled, batch.pack_mask).sum())
-            logp = masked_log_softmax(prev_scaled, batch.pack_mask)
+            entropy_sum += float(policy_entropy(prev_scaled, batch.picks.pack_mask).sum())
+            logp = masked_log_softmax(prev_scaled, batch.picks.pack_mask)
             actions = batch.action_token.unsqueeze(1)
             logp_sum += float(logp.gather(1, actions).squeeze(1).sum())
             argmax = prev_scaled.masked_fill(
-                ~batch.pack_mask, float("-inf"),
+                ~batch.picks.pack_mask, float("-inf"),
             ).argmax(dim=-1)
             off_argmax += int((argmax != batch.action_token).sum())
             kl_sum += float(
-                kl_divergence(prev_scaled, new_scaled, batch.pack_mask).sum()
+                kl_divergence(prev_scaled, new_scaled, batch.picks.pack_mask).sum()
             )
             if init_model is not None:
-                init_logits, _ = _forward(init_model, batch)
+                init_logits, _ = init_model(batch.picks)
                 kl_init_sum += float(
                     kl_divergence(
-                        init_logits / temperature, new_scaled, batch.pack_mask,
+                        init_logits / temperature, new_scaled, batch.picks.pack_mask,
                     ).sum()
                 )
 

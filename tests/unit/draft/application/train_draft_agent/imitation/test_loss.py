@@ -67,12 +67,11 @@ def test_whitelisted_failed_drafter_has_imitation_not_critic() -> None:
 def test_critic_standardization_round_trip() -> None:
     loader = _Loader(_FakeLocator(), whitelist={"forge-full"})
     examples = [ex for ex in loader.build([_record()]) if ex.critic_active]
-    mean, std = critic_standardization(examples)
-    standardized = [(ex.critic_target - mean) / std for ex in examples]
+    scale = critic_standardization(examples)
+    standardized = [scale.standardize(ex.critic_target) for ex in examples]
     # De-standardize round-trips back to the raw targets.
-    restored = [s * std + mean for s in standardized]
-    raw = [ex.critic_target for ex in examples]
-    assert np.allclose(restored, raw)
+    restored = [s * scale.std + scale.mean for s in standardized]
+    assert np.allclose(restored, [ex.critic_target for ex in examples])
     # Standardized targets are ~zero mean / unit variance.
     assert abs(float(np.mean(standardized))) < 1e-6
     assert abs(float(np.std(standardized)) - 1.0) < 1e-6

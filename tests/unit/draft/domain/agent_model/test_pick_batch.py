@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 import torch
 
-from draft.application.train_draft_agent.imitation._examples import DraftExample
-from draft.application.train_draft_agent.imitation._loss import BatchSource, _collate
+from draft.domain.agent_model import PickBatch
 from draft.domain.pick_state import (
     TYPE_PACK,
     TYPE_PASSED,
@@ -33,15 +34,13 @@ _SHORT = RawPickState(
 )
 
 
-def _padded(states):
-    examples = [
-        DraftExample(0, s.card_idx, s.type_idx, s.packs_ago, s.pick_ago, s.pack_number,
-                     s.pick_number, True, s.action_position, True, 0.0) for s in states]
-    return _collate(examples, BatchSource(_TABLE, 0.0, 1.0, torch.device("cpu")))
+def _array(table: np.ndarray) -> np.ndarray:
+    return table
 
 
-def test_states_are_padded_with_zeros_to_the_longest():
-    batch = _padded([_LONG, _SHORT])
+@pytest.mark.parametrize("as_table", [_array, torch.from_numpy])
+def test_states_are_padded_with_zeros_to_the_longest(as_table):
+    batch = PickBatch.padded([_LONG, _SHORT], as_table(_TABLE), torch.device("cpu"))
 
     expected = {
         "card_emb": torch.tensor([[[-4.0, 5.5], [0.5, -1.0], [2.0, 3.0]],
@@ -62,7 +61,6 @@ def test_states_are_padded_with_zeros_to_the_longest():
 
 @pytest.mark.parametrize("token_type", [TYPE_POOL, TYPE_PASSED, TYPE_TAKEN])
 def test_only_the_cards_of_the_pack_can_be_picked(token_type):
-    state = RawPickState(**{
-        **{f: getattr(_LONG, f) for f in RawPickState.__slots__},
-        "type_idx": np.array([token_type, TYPE_PACK, token_type], dtype=np.int8)})
-    assert _padded([state]).pack_mask.tolist() == [[False, True, False]]
+    state = replace(_LONG, type_idx=np.array([token_type, TYPE_PACK, token_type], dtype=np.int8))
+    batch = PickBatch.padded([state], _TABLE, torch.device("cpu"))
+    assert batch.pack_mask.tolist() == [[False, True, False]]

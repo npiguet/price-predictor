@@ -13,6 +13,7 @@ from draft.application.train_draft_agent.online._update import _compute_loss
 from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from draft.domain.pick_state import TYPE_PACK, TYPE_POOL
 from run_files.torch_training import masked_log_softmax
+from tests.unit.draft.pick_states import pick_state
 
 _DIM = 8
 _PACKS = 3
@@ -27,16 +28,8 @@ def _config() -> DraftAgentConfig:
 
 def _example(advantage: float, *, n_pool: int = 2, n_pack: int = 3,
              action_offset: int = 0) -> OnlineExample:
-    n = n_pool + n_pack
-    type_idx = np.array([TYPE_POOL] * n_pool + [TYPE_PACK] * n_pack, dtype=np.int8)
     return OnlineExample(
-        card_idx=np.arange(n, dtype=np.int32),
-        type_idx=type_idx,
-        packs_ago=np.zeros(n, dtype=np.int8),
-        pick_ago=np.zeros(n, dtype=np.int8),
-        pack_number=1,
-        pick_number=1,
-        action_token=n_pool + action_offset,
+        pick_state([TYPE_POOL] * n_pool + [TYPE_PACK] * n_pack, n_pool + action_offset),
         advantage=advantage,
     )
 
@@ -44,14 +37,6 @@ def _example(advantage: float, *, n_pool: int = 2, n_pack: int = 3,
 def _table(rows: int = 16) -> np.ndarray:
     rng = np.random.default_rng(0)
     return rng.standard_normal((rows, _DIM)).astype(np.float32)
-
-
-def _forward_logits(model: DraftAgentModel, batch) -> torch.Tensor:
-    logits, _ = model(
-        batch.card_emb, batch.type_idx, batch.packs_ago, batch.pick_ago,
-        batch.card_mask, batch.pack_number, batch.pick_number,
-    )
-    return logits
 
 
 def test_loss_equals_negative_mean_advantage_weighted_logp() -> None:
@@ -65,8 +50,8 @@ def test_loss_equals_negative_mean_advantage_weighted_logp() -> None:
     loss, _ = _compute_loss(model, batch, temperature=1.0)
 
     with torch.no_grad():
-        logits = _forward_logits(model, batch)
-        logp = masked_log_softmax(logits, batch.pack_mask)
+        logits, _ = model(batch.picks)
+        logp = masked_log_softmax(logits, batch.picks.pack_mask)
         taken = logp.gather(1, batch.action_token.unsqueeze(1)).squeeze(1)
         expected = -(batch.advantage * taken).mean()
     assert torch.allclose(loss, expected, atol=1e-6)
@@ -79,12 +64,12 @@ def test_log_probs_are_normalised_over_pack_positions_only() -> None:
     batch = _collate([_example(1.0)], _table(), torch.device("cpu"))
 
     with torch.no_grad():
-        logits = _forward_logits(model, batch)
-        logp = masked_log_softmax(logits, batch.pack_mask)
+        logits, _ = model(batch.picks)
+        logp = masked_log_softmax(logits, batch.picks.pack_mask)
     # The PACK block's probabilities sum to 1; non-PACK positions are -inf.
     probs = logp.exp()
-    assert torch.allclose(probs[batch.pack_mask].sum(), torch.tensor(1.0), atol=1e-6)
-    assert torch.isinf(logp[~batch.pack_mask]).all()
+    assert torch.allclose(probs[batch.picks.pack_mask].sum(), torch.tensor(1.0), atol=1e-6)
+    assert torch.isinf(logp[~batch.picks.pack_mask]).all()
 
 
 def test_temperature_scales_logits_before_the_softmax() -> None:
@@ -99,8 +84,8 @@ def test_temperature_scales_logits_before_the_softmax() -> None:
     loss, _ = _compute_loss(model, batch, temperature=temp)
 
     with torch.no_grad():
-        logits = _forward_logits(model, batch)
-        logp = masked_log_softmax(logits / temp, batch.pack_mask)
+        logits, _ = model(batch.picks)
+        logp = masked_log_softmax(logits / temp, batch.picks.pack_mask)
         taken = logp.gather(1, batch.action_token.unsqueeze(1)).squeeze(1)
         expected = -(batch.advantage * taken).mean()
     assert torch.allclose(loss, expected, atol=1e-6)

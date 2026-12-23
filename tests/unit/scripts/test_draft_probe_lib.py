@@ -89,20 +89,6 @@ def _state(cards, types, pack=1, pick=1) -> RawPickState:
                         pack, pick, 0)
 
 
-def test_a_batch_is_zero_padded_to_its_longest_state_with_a_mask():
-    card_idx, type_idx, packs_ago, pick_ago, mask, pack_no, pick_no = pl.pad_batch(
-        [_state([4, 5], [1, 1], 1, 2), _state([7, 8, 9], [1, 0, 0], 2, 3)])
-    assert card_idx.tolist() == [[4, 5, 0], [7, 8, 9]]
-    assert type_idx.tolist() == [[1, 1, 0], [1, 0, 0]]
-    assert packs_ago.tolist() == [[0, 1, 0], [0, 1, 2]]
-    assert pick_ago.tolist() == [[1, 2, 0], [1, 2, 3]]
-    assert mask.tolist() == [[True, True, False], [True, True, True]]
-    assert (pack_no.tolist(), pick_no.tolist()) == ([1, 2], [2, 3])
-    ints = (card_idx, type_idx, packs_ago, pick_ago, pack_no)
-    assert {a.dtype for a in ints} == {np.dtype(np.int64)}
-    assert mask.dtype == bool
-
-
 def test_a_gold_card_splits_evenly_across_its_colours():
     assert pl.colour_split(frozenset("WU")).tolist() == [0.5, 0.5, 0.0, 0.0, 0.0]
     assert pl.colour_split(frozenset()).tolist() == [0.0] * 5

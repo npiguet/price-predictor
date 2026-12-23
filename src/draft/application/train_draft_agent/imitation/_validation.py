@@ -10,8 +10,9 @@ from typing import TYPE_CHECKING
 import numpy as np
 import torch
 
+from draft.application.train_draft_agent._examples import BatchSource
 from draft.application.train_draft_agent.imitation._examples import DraftExample
-from draft.application.train_draft_agent.imitation._loss import BatchSource, _collate, _compute_loss
+from draft.application.train_draft_agent.imitation._loss import _collate, _compute_loss
 from draft.domain.agent_model import DraftAgentModel
 from draft.domain.pick_state import TYPE_PACK
 
@@ -74,7 +75,6 @@ def _validate(
     total_critic = 0.0
     n_imitation = 0
     n_critic = 0
-    mean, std = source.mean, source.std
     with torch.no_grad():
         for start in range(0, len(validation_examples), config.batch_size):
             chunk = validation_examples[start:start + config.batch_size]
@@ -84,15 +84,15 @@ def _validate(
             )
             for i, ex in enumerate(chunk):
                 if ex.imitation_active:
-                    pack_idx = np.flatnonzero(ex.type_idx == TYPE_PACK)
+                    pack_idx = np.flatnonzero(ex.state.type_idx == TYPE_PACK)
                     row = logits[i, :ex.n_tokens].cpu().numpy()
                     pack_logits = row[pack_idx]
-                    target_in_pack = int(np.flatnonzero(pack_idx == ex.target_token)[0])
+                    target_in_pack = int(np.flatnonzero(pack_idx == ex.state.action_position)[0])
                     imitation_preds.append((pack_logits, target_in_pack))
                 if ex.critic_active:
                     critic_preds.append(float(critic_pred[i].cpu()))
-                    critic_targets.append((ex.critic_target - mean) / std)
-                    critic_packs.append(ex.pack_number)
+                    critic_targets.append(source.critic_scale.standardize(ex.critic_target))
+                    critic_packs.append(ex.state.pack_number)
             if bool(batch.imitation_active.any()):
                 total_imitation += float(losses.imitation) * int(batch.imitation_active.sum())
                 n_imitation += int(batch.imitation_active.sum())

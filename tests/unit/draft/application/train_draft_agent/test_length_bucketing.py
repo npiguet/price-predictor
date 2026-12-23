@@ -8,21 +8,14 @@ import numpy as np
 
 from draft.application.train_draft_agent._examples import length_bucketed_batches
 from draft.application.train_draft_agent.imitation._examples import DraftExample
+from draft.domain.pick_state import TYPE_PACK
+from tests.unit.draft.pick_states import pick_state
 
 
 def _example(n_tokens: int) -> DraftExample:
     return DraftExample(
-        draft_index=0,
-        card_idx=np.zeros(n_tokens, dtype=np.int32),
-        type_idx=np.ones(n_tokens, dtype=np.int8),  # all PACK (irrelevant here)
-        packs_ago=np.zeros(n_tokens, dtype=np.int8),
-        pick_ago=np.zeros(n_tokens, dtype=np.int8),
-        pack_number=1,
-        pick_number=1,
-        imitation_active=True,
-        target_token=0,
-        critic_active=True,
-        critic_target=0.0,
+        pick_state([TYPE_PACK] * n_tokens), draft_index=0,
+        imitation_active=True, critic_active=True, critic_target=0.0,
     )
 
 

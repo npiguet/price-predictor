@@ -1,12 +1,10 @@
 """Gen-1 training examples: one ``(draft, seat, pack, pick)`` typed-token example
 per pick (FR-030), the corpus loader that builds them over a shared embedding
-table, the draft-disjoint split (FR-035) and the critic's target
-standardization (FR-032).
+table, and the critic's target standardization (FR-032).
 """
 
 from __future__ import annotations
 
-import random
 import time
 from dataclasses import dataclass
 
@@ -14,11 +12,10 @@ import numpy as np
 
 from draft.application.train_draft_agent._examples import missing_cards_sample
 from draft.application.train_draft_agent.imitation._log import _fmt_dur, _log
+from draft.domain.agent_model import CriticScale
 from draft.domain.draft_record import DraftGeometry, DraftRecord, leave_one_out_rewards
-from draft.domain.pick_state import iter_seat_pick_states
+from draft.domain.pick_state import RawPickState, iter_seat_pick_states
 from sealed.infrastructure.card_files import CardEmbeddingTable, ConvertedCards
-
-RANDOM_SEED = 42  # hardcoded (FR-035): governs init, the draft-disjoint split.
 
 
 @dataclass(slots=True)
@@ -26,27 +23,20 @@ class DraftExample:
     """One ``(draft, seat, pack, pick)`` training example (data-model §2).
 
     To keep millions of examples in RAM, the card embeddings are *not* stored
-    here: ``card_idx`` holds int32 rows into a shared embedding table (see
-    ``_Loader.table``) materialized per-batch in :func:`_collate`. The small
-    per-token int arrays are downcast (type/packs_ago/pick_ago all fit in int8);
-    ``pack_mask`` is derived from ``type_idx == TYPE_PACK`` rather than stored.
+    here: the state's ``card_idx`` holds rows into a shared embedding table (see
+    ``_Loader.table``), materialized per batch. The taken card, the imitation
+    target, is the state's ``action_position``.
     """
 
+    state: RawPickState
     draft_index: int             # groups examples for the draft-disjoint split
-    card_idx: np.ndarray         # (N,) int32, rows into the shared table
-    type_idx: np.ndarray         # (N,) int8
-    packs_ago: np.ndarray        # (N,) int8
-    pick_ago: np.ndarray         # (N,) int8
-    pack_number: int
-    pick_number: int
     imitation_active: bool
-    target_token: int            # absolute index of the taken PACK token, or -1
     critic_active: bool
     critic_target: float         # raw (pre-standardization) pod-relative reward
 
     @property
     def n_tokens(self) -> int:
-        return int(self.card_idx.shape[0])
+        return self.state.n_tokens
 
 
 @dataclass(frozen=True)
@@ -167,44 +157,19 @@ class _Loader:
             geo, record.boosters, labels.seat, self._table.row,
         ):
             examples.append(DraftExample(
+                state=state,
                 draft_index=labels.draft_index,
-                card_idx=state.card_idx,
-                type_idx=state.type_idx,
-                packs_ago=state.packs_ago,
-                pick_ago=state.pick_ago,
-                pack_number=state.pack_number,
-                pick_number=state.pick_number,
                 imitation_active=labels.whitelisted and state.action_position >= 0,
-                target_token=state.action_position,
                 critic_active=labels.critic_active,
                 critic_target=reward,
             ))
 
 
-def split_draft_disjoint(
-    examples: list[DraftExample], validation_fraction: float, seed: int = RANDOM_SEED,
-) -> tuple[list[DraftExample], list[DraftExample]]:
-    """Partition examples by ``draft_index`` into the training set and the
-    validation set, so a draft is entirely in one of them.
-
-    Distinct draft indices are shuffled with ``seed`` and the first
-    ``validation_fraction`` form the validation set (FR-035).
-    """
-    ids = sorted({ex.draft_index for ex in examples})
-    rng = random.Random(seed)
-    rng.shuffle(ids)
-    n_validation = int(len(ids) * validation_fraction)
-    validation_ids = set(ids[:n_validation])
-    validation_examples = [ex for ex in examples if ex.draft_index in validation_ids]
-    training_examples = [ex for ex in examples if ex.draft_index not in validation_ids]
-    return training_examples, validation_examples
-
-
-def critic_standardization(training_examples: list[DraftExample]) -> tuple[float, float]:
+def critic_standardization(training_examples: list[DraftExample]) -> CriticScale:
     """Mean/std of critic targets over the training set (FR-032)."""
     targets = [ex.critic_target for ex in training_examples if ex.critic_active]
     if not targets:
-        return 0.0, 1.0
+        return CriticScale(0.0, 1.0)
     arr = np.asarray(targets, dtype=np.float64)
     std = float(arr.std())
-    return float(arr.mean()), std if std > 1e-8 else 1.0
+    return CriticScale(float(arr.mean()), std if std > 1e-8 else 1.0)

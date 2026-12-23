@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from draft.application.train_draft_agent.imitation._loss import BatchSource
+from draft.application.train_draft_agent._examples import BatchSource
 from draft.application.train_draft_agent.rl import TrainDraftAgentRLConfig
 from draft.application.train_draft_agent.rl._examples import RLExample
 from draft.application.train_draft_agent.rl._loss import (
@@ -18,8 +18,9 @@ from draft.application.train_draft_agent.rl._loss import (
     _compute_loss,
 )
 from draft.application.train_draft_agent.rl._validation import _validate
-from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.agent_model import CriticScale, DraftAgentConfig, DraftAgentModel
 from draft.domain.pick_state import TYPE_PACK, TYPE_POOL, TYPE_TAKEN
+from tests.unit.draft.pick_states import pick_state
 
 DIM = 8  # concat_width 8+4+4+8 = 24 is divisible by the default 8 heads
 
@@ -42,16 +43,9 @@ class _Credit:
 
 
 def _ex(types: list[int], action_token: int, learner: bool, credit: _Credit) -> RLExample:
-    n = len(types)
     return RLExample(
+        pick_state(types, action_token),
         draft_index=0,
-        card_idx=np.arange(n, dtype=np.int32),
-        type_idx=np.array(types, dtype=np.int8),
-        packs_ago=np.zeros(n, dtype=np.int8),
-        pick_ago=np.zeros(n, dtype=np.int8),
-        pack_number=1,
-        pick_number=1,
-        action_token=action_token,
         learner_active=learner,
         critic_active=True,
         reward=credit.reward,
@@ -78,7 +72,7 @@ def test_total_is_weighted_sum_of_components() -> None:
     batch = _collate(
         [_ex([TYPE_PACK, TYPE_PACK, TYPE_POOL], 0, True, _Credit(1.0, 0.5)),
          _ex([TYPE_PACK, TYPE_POOL, TYPE_TAKEN], 0, False, _Credit(-1.0, 0.0))],
-        BatchSource(table, 0.0, 1.0, torch.device("cpu")),
+        BatchSource(table, CriticScale(0.0, 1.0), torch.device("cpu")),
     )
     cfg = _config(value_weight=2.0)
     out = _compute_loss(
@@ -99,7 +93,7 @@ def test_kl_is_zero_against_identical_reference() -> None:
     table = _table()
     batch = _collate(
         [_ex([TYPE_PACK, TYPE_PACK, TYPE_POOL], 0, True, _Credit(1.0, 0.5))],
-        BatchSource(table, 0.0, 1.0, torch.device("cpu")),
+        BatchSource(table, CriticScale(0.0, 1.0), torch.device("cpu")),
     )
     out = _compute_loss(
         PolicyPair(model, ref), batch, LossSettings(_config(), entropy_coef=0.0, kl_coef=1.0),
@@ -116,7 +110,7 @@ def test_non_learner_batch_has_zero_policy_terms() -> None:
     batch = _collate(
         [_ex([TYPE_PACK, TYPE_POOL], 0, False, _Credit(1.0, 0.0)),
          _ex([TYPE_PACK, TYPE_TAKEN], 0, False, _Credit(-1.0, 0.0))],
-        BatchSource(table, 0.0, 1.0, torch.device("cpu")),
+        BatchSource(table, CriticScale(0.0, 1.0), torch.device("cpu")),
     )
     out = _compute_loss(
         PolicyPair(model, ref), batch, LossSettings(_config(), entropy_coef=0.1, kl_coef=0.3),
@@ -134,7 +128,7 @@ def test_backward_is_finite_with_masked_rows() -> None:
     batch = _collate(
         [_ex([TYPE_PACK, TYPE_PACK, TYPE_POOL], 1, True, _Credit(1.0, -0.7)),
          _ex([TYPE_PACK, TYPE_POOL, TYPE_TAKEN], 0, False, _Credit(0.5, 0.0))],
-        BatchSource(table, 0.0, 1.0, torch.device("cpu")),
+        BatchSource(table, CriticScale(0.0, 1.0), torch.device("cpu")),
     )
     out = _compute_loss(
         PolicyPair(model, ref), batch, LossSettings(_config(), entropy_coef=0.05, kl_coef=0.2),
@@ -150,7 +144,7 @@ def test_temperature_changes_entropy() -> None:
     ref = _model()
     table = _table()
     rows = [_ex([TYPE_PACK, TYPE_PACK, TYPE_PACK, TYPE_POOL], 0, True, _Credit(1.0, 0.1))]
-    source = BatchSource(table, 0.0, 1.0, torch.device("cpu"))
+    source = BatchSource(table, CriticScale(0.0, 1.0), torch.device("cpu"))
     cold = _compute_loss(
         PolicyPair(model, ref), _collate(rows, source),
         LossSettings(_config(), entropy_coef=1.0, kl_coef=0.0),
@@ -173,7 +167,7 @@ def test_validating_on_no_drafts_leaves_the_model_training() -> None:
     model = _model().train()
     report = _validate(
         PolicyPair(model, _model()), [],
-        BatchSource(_table(), 0.0, 1.0, torch.device("cpu")),
+        BatchSource(_table(), CriticScale(0.0, 1.0), torch.device("cpu")),
         LossSettings(_config(), entropy_coef=0.0, kl_coef=0.0),
     )
     assert model.training
