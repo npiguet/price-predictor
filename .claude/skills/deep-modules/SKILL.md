@@ -60,6 +60,9 @@ Always, without asking:
 - Slow or heavy tests covering the touched code are fixed first, in their own commits, still
   proving what they proved. Run a step's test files together in one pytest process, only those
   covering the step, never the full suite.
+- The tests that scan all of `src/` cover every step, whatever it touches: end each one with
+  `tests/unit/test_no_real_process_kill.py`, `test_process_kill_sources.py` and
+  `test_package_order.py` (about 2 s). A step that lists only its own files misses them.
 - The registry is updated at the end of the pass, rejected designs included.
 - Commit freely; push only when told.
 
