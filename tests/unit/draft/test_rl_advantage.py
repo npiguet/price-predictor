@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from draft.application.rl_advantage import gae_advantages
+from draft.application.train_draft_agent.rl._advantages import gae_advantages
 
 
 def test_lambda_one_is_monte_carlo_advantage() -> None:

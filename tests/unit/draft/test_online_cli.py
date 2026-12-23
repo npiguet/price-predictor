@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from draft.application.online_agent_specs import parse_agent_temperatures
-from draft.application.online_config_validation import OnlineConfigError
+from draft.application.train_draft_agent.online import OnlineConfigError
 from draft.infrastructure.cli import build_parser
 
 
@@ -69,7 +69,7 @@ class _Sentinel(AssertionError):
 @pytest.fixture(autouse=True)
 def _never_run(monkeypatch: pytest.MonkeyPatch):
     """Any test in this module that reaches ``execute`` has failed to fail fast."""
-    import draft.application.train_draft_agent_online as online
+    import draft.application.train_draft_agent.online._run as online
 
     def boom(*_args, **_kwargs):
         raise _Sentinel("the use case must not run on an invalid configuration")
@@ -332,7 +332,7 @@ def test_non_positive_counts_are_rejected(
 def test_architecture_error_exits_six(
     ckpt: Path, scorer: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import draft.application.train_draft_agent_online as online
+    import draft.application.train_draft_agent.online._run as online
     from draft.domain.agent_model import DraftAgentArchitectureError
 
     def boom(*_args, **_kwargs):
@@ -348,7 +348,7 @@ def test_width_mismatch_exits_two(
     ckpt: Path, scorer: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """``_check_dims`` raises ValueError for a cache/checkpoint width mismatch."""
-    import draft.application.train_draft_agent_online as online
+    import draft.application.train_draft_agent.online._run as online
 
     def boom(*_args, **_kwargs):
         raise ValueError("Checkpoint expects 528-wide card embeddings")

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from draft.application.online_config_validation import OnlineConfigError
+from draft.application.train_draft_agent.online import OnlineConfigError
 
 
 def _split_binding(text: str) -> tuple[str, str] | None:

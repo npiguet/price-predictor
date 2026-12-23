@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import torch
 
-from draft.application.imitation_examples import (
+from draft.application.train_draft_agent.imitation._examples import (
     DraftExample,
     split_draft_disjoint,
 )

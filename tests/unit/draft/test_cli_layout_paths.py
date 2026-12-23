@@ -110,11 +110,11 @@ def _online(*extra: str):
 
 class TestTheOnlineTrainersRunDirectory:
     def _config(self, monkeypatch, *extra):
-        import draft.application.online_config_validation as validation
-        import draft.application.train_draft_agent_online as online
+        import draft.application.train_draft_agent.online as interface
+        import draft.application.train_draft_agent.online._run as online
 
         seen = []
-        monkeypatch.setattr(validation, "validate_config", lambda _config: None)
+        monkeypatch.setattr(interface, "validate_config", lambda _config: None)
         monkeypatch.setattr(online.TrainDraftAgentOnlineUseCase, "execute",
                             lambda _self, config: seen.append(config) or 0)
         args = _online(*extra)
@@ -131,7 +131,7 @@ class TestTheOnlineTrainersRunDirectory:
         assert cli.RUN_MANIFESTS["train-draft-agent-online"].run_dir(args) == Path(_RUN)
 
     def test_the_generation_it_drives_logs_its_workers_there(self):
-        from draft.application.train_draft_agent_online import (
+        from draft.application.train_draft_agent.online import (
             TrainDraftAgentOnlineConfig,
             TrainDraftAgentOnlineUseCase,
         )
@@ -147,8 +147,11 @@ class TestTheOnlineTrainersRunDirectory:
 
     def test_its_checkpoints_are_written_in_the_config_s_directory(self, tmp_path):
         """``_snapshot`` and ``_write_best`` name files in ``checkpoint_dir``."""
-        import draft.application.train_draft_agent_online as online
-        from draft.application.online_checkpoints import CheckpointSource, CheckpointStamp
+        import draft.application.train_draft_agent.online._run as online
+        from draft.application.train_draft_agent.online._checkpoints import (
+            CheckpointSource,
+            CheckpointStamp,
+        )
 
         written = []
         config = online.TrainDraftAgentOnlineConfig(
@@ -262,7 +265,9 @@ class TestEmbeddingsPath:
     def test_the_online_width_probe_reads_the_embeddings_tree(self, tmp_path):
         import numpy as np
 
-        from draft.application.online_config_validation import check_embedding_width
+        from draft.application.train_draft_agent.online._config_validation import (
+            check_embedding_width,
+        )
 
         (tmp_path / "cache" / "a").mkdir(parents=True)
         np.savez(tmp_path / "cache" / "a" / "c.npz", embedding=np.zeros(6, dtype=np.float32))

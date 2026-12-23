@@ -202,7 +202,7 @@ def _parse_online_agents(args: argparse.Namespace) -> _OnlineAgents | None:
         parse_frozen_specs,
         parse_learner_spec,
     )
-    from draft.application.online_config_validation import OnlineConfigError
+    from draft.application.train_draft_agent.online import OnlineConfigError
     from draft.domain.agent_mix import AgentMixError, parse_agent_mix
 
     try:
@@ -237,7 +237,7 @@ def run_train_draft_agent_online(args: argparse.Namespace) -> int:
 
 def _online_config(args: argparse.Namespace, agents: _OnlineAgents):
     """The TrainDraftAgentOnlineConfig the flags and the parsed agent wiring give."""
-    from draft.application.train_draft_agent_online import TrainDraftAgentOnlineConfig
+    from draft.application.train_draft_agent.online import TrainDraftAgentOnlineConfig
 
     return TrainDraftAgentOnlineConfig(
         learner_label=agents.learner_label,
@@ -278,10 +278,7 @@ def _online_config_refusal(config) -> bool:
     Every rule runs before the Forge worker launches and before any update
     (FR-024, SC-006); execute() re-runs it so the use case is safe standalone.
     """
-    from draft.application.online_config_validation import (
-        OnlineConfigError,
-        validate_config,
-    )
+    from draft.application.train_draft_agent.online import OnlineConfigError, validate_config
 
     try:
         validate_config(config)
@@ -295,7 +292,7 @@ def _execute_train_draft_agent_online(config) -> int:
     """Run the use case; map its refusals to exit codes."""
     from draft.application.agent_registry import AgentRegistryError
     from draft.application.generate_draft_data import MaxConsecutiveFaultsError
-    from draft.application.train_draft_agent_online import TrainDraftAgentOnlineUseCase
+    from draft.application.train_draft_agent.online import TrainDraftAgentOnlineUseCase
     from draft.domain.agent_mix import AgentMixError
     from draft.domain.agent_model import DraftAgentArchitectureError
 

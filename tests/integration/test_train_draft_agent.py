@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 import torch
 
-from draft.application.train_draft_agent import (
+from draft.application.train_draft_agent.imitation import (
     TrainDraftAgentConfig,
     TrainDraftAgentUseCase,
 )

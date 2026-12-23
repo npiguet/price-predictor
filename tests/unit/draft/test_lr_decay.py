@@ -7,18 +7,14 @@ from pathlib import Path
 import pytest
 import torch
 
-from draft.application.draft_lr_schedule import (
-    _make_scheduler,
-    _maybe_decay,
-    _PlateauLR,
+from draft.application.train_draft_agent._schedule import _make_scheduler, _maybe_decay, _PlateauLR
+from draft.application.train_draft_agent.imitation import TrainDraftAgentConfig
+from draft.application.train_draft_agent.imitation._model_setup import CorpusShape, _resume_or_build
+from draft.application.train_draft_agent.imitation._run import _validate_lr_decay
+from draft.application.train_draft_agent.rl import TrainDraftAgentRLConfig
+from draft.application.train_draft_agent.rl._model_setup import (
+    _resume_or_build as _resume_or_build_rl,
 )
-from draft.application.imitation_model_setup import CorpusShape, _resume_or_build
-from draft.application.rl_model_setup import _resume_or_build as _resume_or_build_rl
-from draft.application.train_draft_agent import (
-    TrainDraftAgentConfig,
-    _validate_lr_decay,
-)
-from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig
 from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 

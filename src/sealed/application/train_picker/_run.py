@@ -7,7 +7,7 @@ schedule, and a pool-quality head that predicts a pool's mean picker reward (spe
 shared-trainer (resolved, spec 018): four trainers now share the resume /
 starting-checkpoint / best-vs-latest persistence / fail-fast width-check / early-stop
 scaffolding — ``train_encoder``, ``train_scorer``, ``train_picker``, and
-``draft.application.train_draft_agent`` (supervised CE + MC-regression MSE).
+``draft.application.train_draft_agent.imitation`` (supervised CE + MC-regression MSE).
 The fourth arrival was *not* REINFORCE-style (the original extraction trigger),
 and it diverges yet again on dataset shape (per-(draft,seat,pick) typed-token
 states) and on carrying two heads over two seat-subsets. The genuinely

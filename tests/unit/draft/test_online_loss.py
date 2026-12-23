@@ -8,8 +8,8 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-from draft.application.online_examples import OnlineExample, _collate
-from draft.application.online_update import _compute_loss
+from draft.application.train_draft_agent.online._examples import OnlineExample, _collate
+from draft.application.train_draft_agent.online._update import _compute_loss
 from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from draft.domain.pick_state import TYPE_PACK, TYPE_POOL
 from run_files.torch_training import masked_log_softmax

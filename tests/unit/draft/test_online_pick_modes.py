@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 import torch
 
-from draft.application.train_draft_agent_online import (
+from draft.application.train_draft_agent.online import (
     TrainDraftAgentOnlineConfig,
     TrainDraftAgentOnlineUseCase,
 )

@@ -6,8 +6,8 @@ import random
 
 import numpy as np
 
-from draft.application.draft_training_common import length_bucketed_batches
-from draft.application.imitation_examples import DraftExample
+from draft.application.train_draft_agent._examples import length_bucketed_batches
+from draft.application.train_draft_agent.imitation._examples import DraftExample
 
 
 def _example(n_tokens: int) -> DraftExample:

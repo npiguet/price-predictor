@@ -38,7 +38,7 @@ _RL_RESUMABLE_FLAGS = ResumableFlags(
 def _train_agent_rl_config(args: argparse.Namespace, resumed: Resumed):
     """Build TrainDraftAgentRLConfig from the resolved resumable flags and the
     flags resolved here (CLI > resumed > default)."""
-    from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig
+    from draft.application.train_draft_agent.rl import TrainDraftAgentRLConfig
 
     return TrainDraftAgentRLConfig(
         checkpoint=Path(args.checkpoint) if args.checkpoint else None,
@@ -247,7 +247,7 @@ def run_train_draft_agent_rl(args: argparse.Namespace) -> int:
         return 2
 
     # On --resume, inherit settings from the checkpoint's training_config.
-    from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig
+    from draft.application.train_draft_agent.rl import TrainDraftAgentRLConfig
 
     resumed = _resolve_resumable(args, _RL_RESUMABLE_FLAGS, TrainDraftAgentRLConfig)
     if resumed is None:
@@ -261,7 +261,7 @@ def run_train_draft_agent_rl(args: argparse.Namespace) -> int:
 
 def _execute_train_draft_agent_rl(config) -> int:
     """Run the use case; map its refusals to exit codes."""
-    from draft.application.train_draft_agent_rl import TrainDraftAgentRLUseCase
+    from draft.application.train_draft_agent.rl import TrainDraftAgentRLUseCase
     from draft.domain.agent_model import DraftAgentArchitectureError
 
     try:

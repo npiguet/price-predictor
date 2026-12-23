@@ -46,7 +46,7 @@ _RESUMABLE_FLAGS = ResumableFlags(
 def _train_agent_config(args: argparse.Namespace, resumed: Resumed):
     """Build TrainDraftAgentConfig from the resolved resumable flags and the
     flags resolved here (CLI > resumed > default)."""
-    from draft.application.train_draft_agent import TrainDraftAgentConfig
+    from draft.application.train_draft_agent.imitation import TrainDraftAgentConfig
 
     # imitation_agents: CLI is a comma string; config wants a tuple.
     if args.imitation_agents is not None:
@@ -254,7 +254,7 @@ def run_train_draft_agent(args: argparse.Namespace) -> int:
 
     # On --resume, inherit the run's settings from its checkpoint; CLI flags
     # override. (--checkpoint is a fresh run from weights only, so no inherit.)
-    from draft.application.train_draft_agent import TrainDraftAgentConfig
+    from draft.application.train_draft_agent.imitation import TrainDraftAgentConfig
 
     resumed = _resolve_resumable(args, _RESUMABLE_FLAGS, TrainDraftAgentConfig)
     if resumed is None:
@@ -264,7 +264,7 @@ def run_train_draft_agent(args: argparse.Namespace) -> int:
 
 def _execute_train_draft_agent(config) -> int:
     """Run the use case; map its refusals to exit codes."""
-    from draft.application.train_draft_agent import TrainDraftAgentUseCase
+    from draft.application.train_draft_agent.imitation import TrainDraftAgentUseCase
     from draft.domain.agent_model import DraftAgentArchitectureError
 
     try:

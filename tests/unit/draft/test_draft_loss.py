@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from draft.application.imitation_examples import _Loader, critic_standardization
+from draft.application.train_draft_agent.imitation._examples import _Loader, critic_standardization
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
 
 

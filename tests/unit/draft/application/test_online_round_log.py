@@ -6,11 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from draft.application.online_advantages import AdvantageStats
-from draft.application.online_diagnostics import SweepDiagnostics
-from draft.application.online_round_log import parse_round_log
-from draft.application.online_round_report import RoundDiagnostics, format_round_lines
-from draft.application.online_run_report import RunOutcome, format_final_summary
+from draft.application.train_draft_agent.online import parse_round_log
+from draft.application.train_draft_agent.online._advantages import AdvantageStats
+from draft.application.train_draft_agent.online._diagnostics import SweepDiagnostics
+from draft.application.train_draft_agent.online._round_report import (
+    RoundDiagnostics,
+    format_round_lines,
+)
+from draft.application.train_draft_agent.online._run_report import RunOutcome, format_final_summary
 
 
 def _logged(lines: list[str]) -> list[str]:

@@ -12,8 +12,8 @@ from draft.infrastructure.cli import build_parser
 FRESH_PATHS = ["--drafts-path", "d.jsonl", "--cards-path", "cards", "--checkpoint-dir", "run"]
 
 _USE_CASES = {
-    "train-draft-agent": "draft.application.train_draft_agent.TrainDraftAgentUseCase",
-    "train-draft-agent-rl": "draft.application.train_draft_agent_rl.TrainDraftAgentRLUseCase",
+    "train-draft-agent": "draft.application.train_draft_agent.imitation.TrainDraftAgentUseCase",
+    "train-draft-agent-rl": "draft.application.train_draft_agent.rl.TrainDraftAgentRLUseCase",
 }
 
 

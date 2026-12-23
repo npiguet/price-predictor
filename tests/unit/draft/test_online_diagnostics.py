@@ -11,9 +11,13 @@ import numpy as np
 import pytest
 import torch
 
-from draft.application.online_anchor_window import AnchorWindow
-from draft.application.online_diagnostics import SweepPolicies, SweepSettings, diagnostics_sweep
-from draft.application.online_examples import OnlineExample
+from draft.application.train_draft_agent.online._anchor_window import AnchorWindow
+from draft.application.train_draft_agent.online._diagnostics import (
+    SweepPolicies,
+    SweepSettings,
+    diagnostics_sweep,
+)
+from draft.application.train_draft_agent.online._examples import OnlineExample
 from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from draft.domain.pick_state import TYPE_PACK, TYPE_POOL
@@ -113,7 +117,7 @@ def test_off_argmax_rate_counts_picks_that_missed_the_argmax() -> None:
     )
 
     # Recompute the argmax choice per example directly from pi_k.
-    from draft.application.online_examples import _collate
+    from draft.application.train_draft_agent.online._examples import _collate
 
     off = 0
     for ex in examples:
@@ -133,7 +137,7 @@ def test_off_argmax_rate_is_zero_when_every_action_is_the_argmax() -> None:
     prev, new = _models()
     table = _table()
     device = torch.device("cpu")
-    from draft.application.online_examples import _collate
+    from draft.application.train_draft_agent.online._examples import _collate
 
     # Build each example, then relabel its action as pi_k's argmax.
     examples = []
@@ -167,7 +171,7 @@ def test_mean_logp_averages_the_taken_actions_under_the_generating_policy() -> N
         settings=SweepSettings(batch_size=2, temperature=1.0, device=device),
     )
 
-    from draft.application.online_examples import _collate
+    from draft.application.train_draft_agent.online._examples import _collate
     from run_files.torch_training import masked_log_softmax
 
     batch = _collate(examples, table, device)

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from draft.application.online_round_loader import RoundLoader
+from draft.application.train_draft_agent.online._round_loader import RoundLoader
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from draft.domain.pick_state import TYPE_PACK
 

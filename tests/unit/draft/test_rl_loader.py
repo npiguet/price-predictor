@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from draft.application.rl_examples import _Loader
+from draft.application.train_draft_agent.rl._examples import _Loader
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
 
 

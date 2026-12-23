@@ -78,7 +78,7 @@ from _lib.markdown import print_table
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import cluster_mean_se, ols_cluster
 
-from draft.application.online_round_log import parse_round_log
+from draft.application.train_draft_agent.online import parse_round_log
 from draft.domain.draft_record import DraftGeometry, DraftRecord, leave_one_out_rewards
 from draft.infrastructure.draft_record_io import exit_2_on_missing_draft_field, read_records
 
@@ -471,7 +471,7 @@ def analysis2(rows: list[DrafterRow], pick_stats: dict[str, PickStats]) -> dict:
 
 def parse_log(path: Path) -> tuple[list[dict], dict]:
     """One online-GRPO training log as ``(per-round dicts, meta)``
-    (``draft.application.online_round_log``: the first block of a round wins)."""
+    (``draft.application.train_draft_agent.online._round_log``: the first block of a round wins)."""
     log = parse_round_log(path.read_text(encoding="utf-8", errors="replace").splitlines())
     meta: dict = {"path": str(path)}
     if log.best_margin is not None:

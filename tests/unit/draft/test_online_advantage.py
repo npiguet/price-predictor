@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from draft.application.online_advantages import standardize_round_advantages
-from draft.application.online_round_loader import learner_drafter_rewards
+from draft.application.train_draft_agent.online._advantages import standardize_round_advantages
+from draft.application.train_draft_agent.online._round_loader import learner_drafter_rewards
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
 
 

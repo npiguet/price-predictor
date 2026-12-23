@@ -7,6 +7,7 @@ written with RL metadata and a finite RL objective on the validation set.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path
 
@@ -14,11 +15,7 @@ import numpy as np
 import pytest
 import torch
 
-from draft.application import rl_training_setup
-from draft.application.train_draft_agent_rl import (
-    TrainDraftAgentRLConfig,
-    TrainDraftAgentRLUseCase,
-)
+from draft.application.train_draft_agent.rl import TrainDraftAgentRLConfig, TrainDraftAgentRLUseCase
 from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
@@ -36,21 +33,18 @@ def _no_gpu(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
 
 
-class _FakeLocator:
-    def __init__(self, path, card_embeddings_path=None) -> None:
-        self.embeddings_dir = card_embeddings_path or path
-        self._tbl: dict[str, np.ndarray] = {}
-
-    def embedding(self, name: str) -> np.ndarray:
-        if name not in self._tbl:
-            self._tbl[name] = np.random.default_rng(
-                abs(hash(name)) % 2**32,
-            ).standard_normal(DIM).astype(np.float32)
-        return self._tbl[name]
+def _write_embeddings(cards_path: Path, names: Iterable[str]) -> None:
+    """The stored embedding of each card, under its first letter."""
+    rng = np.random.default_rng(0)
+    (cards_path / "d").mkdir(parents=True)
+    for name in names:
+        np.savez(cards_path / "d" / f"{name}.npz",
+                 embedding=rng.standard_normal(DIM).astype(np.float32))
 
 
-def _write_corpus(path: Path, n_drafts: int) -> None:
-    lines = []
+def _write_corpus(path: Path, n_drafts: int) -> list[str]:
+    """``n_drafts`` tiny drafts at ``path``; the names of their cards."""
+    lines, names = [], []
     for d in range(n_drafts):
         drafters = [Drafter("gen-k", [], 2.0 + d), Drafter("forge-full", [], 1.0)]
         boosters = [
@@ -58,11 +52,13 @@ def _write_corpus(path: Path, n_drafts: int) -> None:
         ]
         rec = DraftRecord(f"draft{d}", "run", "2026-06-14T00:00:00Z", drafters, boosters)
         lines.append(format_record_line(rec))
+        names.extend(card for booster in boosters for card in booster.picks)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return names
 
 
 @pytest.fixture
-def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TrainDraftAgentRLConfig:
+def config(tmp_path: Path) -> TrainDraftAgentRLConfig:
     """One epoch over six tiny drafts from a tiny gen-1 reference checkpoint."""
     cfg = DraftAgentConfig(embedding_dim=DIM, packs=1, P=4)
     model = DraftAgentModel(cfg)
@@ -77,16 +73,12 @@ def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TrainDraftAgentRL
     )
 
     corpus = tmp_path / "drafts-gen1.jsonl"
-    _write_corpus(corpus, n_drafts=6)
-
-    # Fake the card embeddings and write checkpoints under tmp.
-    monkeypatch.setattr(rl_training_setup, "ConvertedCards", _FakeLocator)
-    monkeypatch.chdir(tmp_path)
+    _write_embeddings(tmp_path / "cards", _write_corpus(corpus, n_drafts=6))
 
     return TrainDraftAgentRLConfig(
         checkpoint=ref_path,
         drafts_path=corpus,
-        cards_path=tmp_path,
+        cards_path=tmp_path / "cards",
         checkpoint_dir=tmp_path / "models" / "draft" / "agent",
         learner_agents=("gen-k",),
         rollout_temperature=1.0,

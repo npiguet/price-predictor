@@ -5,13 +5,13 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-from draft.application.imitation_batches import BatchSource
-from draft.application.rl_advantage_refresh import (
+from draft.application.train_draft_agent.imitation._loss import BatchSource
+from draft.application.train_draft_agent.rl._advantage_refresh import (
     AdvantageRefresh,
     CriticPass,
     _precompute_advantages,
 )
-from draft.application.rl_examples import RLExample
+from draft.application.train_draft_agent.rl._examples import RLExample
 from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from draft.domain.pick_state import TYPE_PACK, TYPE_POOL
 
