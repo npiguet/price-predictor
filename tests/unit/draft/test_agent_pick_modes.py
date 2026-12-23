@@ -66,6 +66,19 @@ def test_sample_mode_is_reproducible_under_same_seed(tmp_path) -> None:
     assert picks1 == picks2
 
 
+def test_a_seed_and_a_checkpoint_fix_the_sampled_picks(tmp_path) -> None:
+    """Three requests of one drafter: an 11-card pack, then the two it is passed."""
+    packs = [[f"c{pack}{i}" for i in range(11 - pack)] for pack in range(3)]
+    service = AgentPickService(
+        _checkpoint(tmp_path, "a.pt"), _FakeLocator(7),
+        picking=Picking("sample", temperature=1.5, seed=123))
+    picks = [
+        service.pick(PickRequest("d1", 0, "draft-agent", 8, 1, i, "TST", pack))
+        for i, pack in enumerate(packs, start=1)
+    ]
+    assert picks == ["c01", "c10", "c28"]
+
+
 def test_temperature_must_be_positive_with_sample_mode() -> None:
     args = build_parser().parse_args(
         ["generate-draft-data", "--n-drafts", "1", "--scorer-checkpoint", "s.pt",
