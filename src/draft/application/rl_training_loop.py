@@ -82,6 +82,7 @@ class RLTrainingProgress:
     best_validation_loss: float
     best_at: tuple[int, int]
     evals_since_best: int = 0
+    improved: bool = False  # whether an eval of this run set the best
 
     def record(self, loss: float, epoch: int, step: int) -> bool:
         """Count one eval's ``loss``; True when it is a new best."""
@@ -89,6 +90,7 @@ class RLTrainingProgress:
         if new_best:
             self.best_validation_loss = loss
             self.best_at = (epoch, step)
+            self.improved = True
             self.evals_since_best = 0
         else:
             self.evals_since_best += 1

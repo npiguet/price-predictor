@@ -7,16 +7,23 @@ written with RL metadata and a finite RL objective on the validation set.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 import torch
 
+from draft.application import rl_training_setup
+from draft.application.train_draft_agent_rl import (
+    TrainDraftAgentRLConfig,
+    TrainDraftAgentRLUseCase,
+)
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
 from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
 from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 from draft.infrastructure.draft_record_io import format_record_line
+from tests.draft_checkpoints import unbeatable_best
 
 pytestmark = pytest.mark.integration
 
@@ -54,11 +61,9 @@ def _write_corpus(path: Path, n_drafts: int) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def test_rl_training_writes_gen2_checkpoint(tmp_path, monkeypatch) -> None:
-    from draft.application import rl_training_setup
-    from draft.application import train_draft_agent_rl as rl
-
-    # Tiny gen-1 reference checkpoint.
+@pytest.fixture
+def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TrainDraftAgentRLConfig:
+    """One epoch over six tiny drafts from a tiny gen-1 reference checkpoint."""
     cfg = DraftAgentConfig(embedding_dim=DIM, packs=1, P=4)
     model = DraftAgentModel(cfg)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
@@ -78,7 +83,7 @@ def test_rl_training_writes_gen2_checkpoint(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(rl_training_setup, "ConvertedCards", _FakeLocator)
     monkeypatch.chdir(tmp_path)
 
-    config = rl.TrainDraftAgentRLConfig(
+    return TrainDraftAgentRLConfig(
         checkpoint=ref_path,
         drafts_path=corpus,
         cards_path=tmp_path,
@@ -90,10 +95,13 @@ def test_rl_training_writes_gen2_checkpoint(tmp_path, monkeypatch) -> None:
         batch_size=4,
         evals_per_epoch=1,
     )
-    result = rl.TrainDraftAgentRLUseCase().execute(config)
+
+
+def test_rl_training_writes_gen2_checkpoint(config: TrainDraftAgentRLConfig) -> None:
+    result = TrainDraftAgentRLUseCase().execute(config)
 
     assert result.generation == 2
-    assert result.best_path.exists()
+    assert result.best_path is not None
     assert np.isfinite(result.best_validation_loss)
 
     loaded = DraftAgentStore().load_checkpoint(result.best_path)
@@ -104,4 +112,20 @@ def test_rl_training_writes_gen2_checkpoint(tmp_path, monkeypatch) -> None:
     # Critic standardization is inherited from the reference (research D7).
     assert loaded.critic_mean == 1.5
     # latest.pt is also written.
-    assert (tmp_path / "models" / "draft" / "agent" / "latest.pt").exists()
+    assert (config.checkpoint_dir / "latest.pt").exists()
+
+
+def test_a_resumed_run_without_a_new_best_names_no_best_checkpoint(
+    config: TrainDraftAgentRLConfig, capsys,
+) -> None:
+    """It inherits the best loss of the run it continues, whose own file holds that best."""
+    TrainDraftAgentRLUseCase().execute(config)
+    latest = config.checkpoint_dir / "latest.pt"
+    unbeatable_best(latest)
+    capsys.readouterr()
+
+    result = TrainDraftAgentRLUseCase().execute(replace(config, checkpoint=None, resume=latest))
+
+    assert result.best_path is None
+    last_line = capsys.readouterr().out.splitlines()[-1]
+    assert last_line.endswith("; best checkpoint: none written by this run (generation 2)")

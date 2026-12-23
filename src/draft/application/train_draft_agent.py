@@ -96,7 +96,8 @@ def _validate_lr_decay(config: TrainDraftAgentConfig) -> None:
 class TrainDraftAgentResult:
     best_validation_loss: float
     best_epoch: int
-    best_path: Path
+    #: None when no eval of this run beat the best validation loss it started from.
+    best_path: Path | None
 
 
 class TrainDraftAgentUseCase:
@@ -130,8 +131,9 @@ class TrainDraftAgentUseCase:
 
 def _finish(progress: TrainingProgress, targets: CheckpointTargets) -> TrainDraftAgentResult:
     best_epoch, best_step = progress.best_at
+    best_path = targets.best_path if progress.improved else None
     _log(
         f"Done. Best validation_loss={progress.best_validation_loss:.4f} at epoch {best_epoch} "
-        f"step {best_step}; best checkpoint: {targets.best_path}"
+        f"step {best_step}; best checkpoint: {best_path or 'none written by this run'}"
     )
-    return TrainDraftAgentResult(progress.best_validation_loss, best_epoch, targets.best_path)
+    return TrainDraftAgentResult(progress.best_validation_loss, best_epoch, best_path)

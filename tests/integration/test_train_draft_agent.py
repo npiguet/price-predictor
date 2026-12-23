@@ -18,6 +18,7 @@ from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
 from draft.domain.draft_state import NUM_TYPES
 from draft.infrastructure.draft_agent_store import DraftAgentStore
 from draft.infrastructure.draft_record_io import append_record
+from tests.draft_checkpoints import unbeatable_best
 
 pytestmark = pytest.mark.integration
 
@@ -55,26 +56,27 @@ def _make_record(draft_id: str, rng: np.random.Generator) -> DraftRecord:
     return DraftRecord(draft_id, "run-1", "2026-06-01T00:00:00Z", drafters, boosters)
 
 
-def test_train_draft_agent_smoke(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.chdir(tmp_path)
+def _config(tmp_path: Path, **overrides) -> TrainDraftAgentConfig:
+    """Eight tiny drafts, their card embeddings, and a short run over them."""
     cards_path = tmp_path / "cards"
     _write_embeddings(cards_path)
-
     drafts_path = tmp_path / "drafts.jsonl"
     rng = np.random.default_rng(1)
-    with open(drafts_path, "a", encoding="utf-8") as out:
+    with open(drafts_path, "w", encoding="utf-8") as out:
         for i in range(8):
             append_record(out, _make_record(f"d{i}", rng))
-
-    config = TrainDraftAgentConfig(
+    settings = {"epochs": 3, "batch_size": 16, "validation_fraction": 0.25, "patience": 10}
+    return TrainDraftAgentConfig(
         drafts_path=drafts_path,
         cards_path=cards_path,
         checkpoint_dir=tmp_path / "models" / "draft" / "agent",
-        epochs=3,
-        batch_size=16,
-        validation_fraction=0.25,
-        patience=10,
+        **{**settings, **overrides},
     )
+
+
+def test_train_draft_agent_smoke(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    config = _config(tmp_path)
     result = TrainDraftAgentUseCase().execute(config)
 
     latest = tmp_path / "models" / "draft" / "agent" / "latest.pt"
@@ -99,3 +101,18 @@ def test_train_draft_agent_smoke(tmp_path: Path, monkeypatch) -> None:
         )
     assert logits.shape == (1, n)
     assert critic.shape == (1,)
+
+
+def test_a_resumed_run_without_a_new_best_names_no_best_checkpoint(tmp_path: Path, capsys) -> None:
+    """It inherits the best loss of the run it continues, whose own file holds that best."""
+    TrainDraftAgentUseCase().execute(_config(tmp_path, epochs=1))
+    latest = tmp_path / "models" / "draft" / "agent" / "latest.pt"
+    unbeatable_best(latest)
+    capsys.readouterr()
+
+    result = TrainDraftAgentUseCase().execute(_config(tmp_path, epochs=1, resume=latest))
+
+    assert result.best_path is None
+    assert result.best_validation_loss == -1.0
+    last_line = capsys.readouterr().out.splitlines()[-1]
+    assert last_line.endswith("; best checkpoint: none written by this run")
