@@ -426,7 +426,8 @@ class _WorkerRestart(Exception):
     """Internal: force the current worker to be terminated + restarted.
 
     Used for an unanswerable protocol desync (a malformed pick request leaves
-    the worker blocked on stdin); restarting is the gen-1 crash path.
+    the worker blocked on stdin) and for a worker found dead when it is
+    answered; restarting is the gen-1 crash path.
     """
 
 
@@ -735,22 +736,28 @@ class GenerateDraftDataSupervisor:
                 f"(pack {request.pack_number} pick {request.pick_number}): {exc} "
                 "— draft abandoned, not recorded"
             )
+            self._registry.reset_draft(request.draft_id)
+            self._register_fault(request.draft_id)
             self._send_response(proc, PickResponse(
                 request.draft_id, request.seat, request.pack_number,
                 request.pick_number, abort=True,
             ))
-            self._registry.reset_draft(request.draft_id)
-            self._register_fault(request.draft_id)
             return
         self._send_response(proc, PickResponse(
             request.draft_id, request.seat, request.pack_number,
             request.pick_number, pick=card,
         ))
 
-    @staticmethod
-    def _send_response(proc: Any, response: PickResponse) -> None:
-        proc.stdin.write(response.serialize() + "\n")
-        proc.stdin.flush()
+    def _send_response(self, proc: Any, response: PickResponse) -> None:
+        """Answer the worker. A failed write means it died while the pick was
+        computed: its draft is dropped and the worker restarted, as when its
+        stdout ends. That is no pick fault."""
+        try:
+            proc.stdin.write(response.serialize() + "\n")
+            proc.stdin.flush()
+        except OSError as exc:
+            self._registry.reset_draft(response.draft_id)
+            raise _WorkerRestart from exc
 
     def _register_fault(self, draft_id: str) -> None:
         self._consecutive_faults += 1

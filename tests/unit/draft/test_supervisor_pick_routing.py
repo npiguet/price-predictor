@@ -186,3 +186,33 @@ def test_empty_registry_is_gen1_identical(tmp_path) -> None:
     assert proc.stdin.written == []
     lines = (tmp_path / "drafts.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1
+
+
+class _DeadStdin(_FakeStdin):
+    def write(self, s: str) -> None:
+        raise BrokenPipeError("the worker is gone")
+
+
+@pytest.mark.parametrize(("pick_fails", "faults"), [(False, 0), (True, 1)])
+def test_a_worker_that_dies_during_a_pick_is_restarted(
+    tmp_path, capsys, pick_fails, faults,
+) -> None:
+    """Its death is no pick fault; a pick that failed as well still counts as one."""
+    registry = _FakeRegistry(fault=pick_fails)
+    sup, dying = _supervisor(tmp_path, [_pick_request(draft_id="lost")], registry=registry)
+    dying.stdin = _DeadStdin()
+    second = _FakeProc([_event()])
+    workers = iter([dying, second])
+    faults_at_launch: list[int] = []
+
+    def launch():
+        faults_at_launch.append(sup._consecutive_faults)
+        return next(workers)
+
+    records = sup.iter_records(launch, _FakeLabeler())
+    assert next(records).draft_id == "d-done"
+    records.close()
+
+    assert faults_at_launch == [0, faults]
+    assert "lost" in registry.reset_calls
+    assert "Worker crashed (code 0); restarting..." in capsys.readouterr().out
