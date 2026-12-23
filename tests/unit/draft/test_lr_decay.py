@@ -13,10 +13,12 @@ from draft.application.draft_lr_schedule import (
     _PlateauLR,
 )
 from draft.application.imitation_model_setup import CorpusShape, _resume_or_build
+from draft.application.rl_model_setup import _resume_or_build as _resume_or_build_rl
 from draft.application.train_draft_agent import (
     TrainDraftAgentConfig,
     _validate_lr_decay,
 )
+from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 
@@ -184,3 +186,16 @@ def test_resume_resets_decay_count_on_explicit_lr_override(tmp_path: Path) -> No
     resume, _, _ = _resume_or_build(
         cfg, DraftAgentStore(), CorpusShape(8, 3, 15, tmp_path / "cache"))
     assert resume.lr_decay_count == 0
+
+
+@pytest.mark.parametrize(("lr", "inherited"), [(1e-4, 2), (3e-5, 0)])
+def test_an_rl_resume_restarts_annealing_only_under_another_lr(
+    tmp_path: Path, lr: float, inherited: int,
+) -> None:
+    path = _save_agent(tmp_path, lr=1e-4, decay_count=2)
+    config = TrainDraftAgentRLConfig(
+        drafts_path=Path("d.jsonl"), cards_path=Path("cards"), checkpoint_dir=Path("run"),
+        resume=path, lr=lr,
+    )
+    resume = _resume_or_build_rl(config, DraftAgentStore(), 8, tmp_path / "cache")
+    assert resume.lr_decay_count == inherited

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from draft.infrastructure.draft_agent_store import DraftAgentStore
+from draft.infrastructure.draft_agent_store import DraftAgentStore, LoadedDraftAgentCheckpoint
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig
@@ -65,7 +65,7 @@ def _resume_or_build(
         start_epoch = ckpt.epoch + 1
         best = ckpt.best_validation_loss
         opt_state = ckpt.optimizer_state_dict or None
-        decay = ckpt.lr_decay_count
+        decay = _inherited_decays(ckpt, config.lr)
         # Continuing an RL run: keep this run's generation index.
         generation = int((ckpt.rl_metadata or {}).get("generation", 2))
     else:
@@ -80,3 +80,13 @@ def _resume_or_build(
         model, reference, start_epoch, best, opt_state, decay,
         ckpt.critic_mean, ckpt.critic_std, generation,
     )
+
+
+def _inherited_decays(ckpt: LoadedDraftAgentCheckpoint, lr: float) -> int:
+    """The LR decays a resumed run continues from: the checkpoint's, unless ``--lr``
+    was explicitly overridden, which restarts annealing. An *absent* ``--lr``
+    resolves equal to the recorded one."""
+    recorded_lr = ckpt.training_config.get("lr")
+    if recorded_lr is not None and recorded_lr != lr:
+        return 0
+    return ckpt.lr_decay_count
