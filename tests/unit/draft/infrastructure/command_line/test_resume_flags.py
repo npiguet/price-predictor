@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.unit.draft.trainer_configs import FRESH_PATHS, recorded, trainer_config
+from tests.unit.draft.infrastructure.command_line.trainer_configs import (
+    FRESH_PATHS,
+    recorded,
+    trainer_config,
+)
 
 
 def _config(monkeypatch, argv: list[str], training_config: dict | None = None):

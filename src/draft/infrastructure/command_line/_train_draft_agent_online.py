@@ -7,10 +7,16 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from draft.infrastructure.cli_common import (
+from draft.domain.agent_mix import parse_agent_mix
+from draft.infrastructure.command_line._common import (
     _add_card_embeddings_path,
     _optional_path,
     _picker_checkpoint_missing,
+)
+from draft.infrastructure.command_line._online_agent_specs import (
+    parse_agent_temperatures,
+    parse_frozen_specs,
+    parse_learner_spec,
 )
 
 _ONLINE_DEFAULT_MIX = "gen-3:5,gen-1:3,forge-r30:1,forge-r100:1"
@@ -196,20 +202,12 @@ class _OnlineAgents:
 
 def _parse_online_agents(args: argparse.Namespace) -> _OnlineAgents | None:
     """The agent wiring, or None after printing the first parse error."""
-    from draft.application.train_draft_agent.online import OnlineConfigError
-    from draft.domain.agent_mix import AgentMixError, parse_agent_mix
-    from draft.infrastructure.online_agent_specs import (
-        parse_agent_temperatures,
-        parse_frozen_specs,
-        parse_learner_spec,
-    )
-
     try:
         learner_label, learner_checkpoint = parse_learner_spec(args.learner)
         frozen = parse_frozen_specs(args.frozen)
         mix = parse_agent_mix(args.mix)
         agent_temperatures = parse_agent_temperatures(args.agent_temp)
-    except (OnlineConfigError, AgentMixError) as exc:
+    except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return None
     return _OnlineAgents(

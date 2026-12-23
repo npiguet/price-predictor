@@ -18,7 +18,7 @@ import torch
 from draft.domain.agent_model import CriticScale, DraftAgentConfig, DraftAgentModel
 from run_files import torch_checkpoint
 
-__all__ = ["RunCheckpoints", "load_agent", "load_checkpoint"]
+__all__ = ["AgentCheckpoint", "RunCheckpoints", "load_agent", "load_checkpoint"]
 
 _RETRAIN = (
     "Train the draft agent again with `train-draft-agent`, `train-draft-agent-rl` "

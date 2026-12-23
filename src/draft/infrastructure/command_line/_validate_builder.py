@@ -6,7 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from draft.infrastructure.cli_common import _add_card_embeddings_path, _optional_path
+from draft.infrastructure.command_line._common import _add_card_embeddings_path, _optional_path
 
 
 def _build_validate_builder_parser(subparsers) -> None:

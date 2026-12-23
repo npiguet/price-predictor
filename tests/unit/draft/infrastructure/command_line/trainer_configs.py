@@ -6,7 +6,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-from draft.infrastructure.cli import build_parser
+from draft.infrastructure.command_line import build_parser
 
 #: The paths a fresh offline trainer must be given.
 FRESH_PATHS = ["--drafts-path", "d.jsonl", "--cards-path", "cards", "--checkpoint-dir", "run"]

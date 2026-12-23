@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
 
-from draft.infrastructure import cli, cli_play_draft_games
+from draft.infrastructure.command_line import _play_draft_games, build_parser, main
+from draft.infrastructure.command_line._main import RUN_MANIFESTS
 from run_files.run_manifest import READ_ONLY, subcommand_names
 from tests.unit.run_manifests import fix_commits
 
@@ -19,7 +19,7 @@ def fixed_commits(monkeypatch):
 
 
 def test_every_subcommand_is_declared():
-    assert sorted(cli.RUN_MANIFESTS) == sorted(subcommand_names(cli.build_parser()))
+    assert sorted(RUN_MANIFESTS) == sorted(subcommand_names(build_parser()))
 
 
 def test_play_draft_games_records_an_interrupt(tmp_path: Path, monkeypatch):
@@ -30,12 +30,11 @@ def test_play_draft_games_records_an_interrupt(tmp_path: Path, monkeypatch):
         Path(args.output_path).write_text("", encoding="utf-8")
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(cli_play_draft_games, "run_play_draft_games", play)
+    monkeypatch.setattr(_play_draft_games, "run_play_draft_games", play)
     argv = ["play-draft-games", "--drafts-path", str(drafts), "--output-path", str(out)]
-    monkeypatch.setattr(sys, "argv", ["draft", *argv])
 
     with pytest.raises(KeyboardInterrupt):
-        cli.main()
+        main(argv)
 
     document = json.loads((out.parent / "run.json").read_text(encoding="utf-8"))
     assert document["run"] == out.parent.resolve().as_posix()
@@ -47,16 +46,16 @@ def test_play_draft_games_records_an_interrupt(tmp_path: Path, monkeypatch):
 
 
 def test_generate_draft_data_lists_its_agent_checkpoints():
-    args = cli.build_parser().parse_args([
+    args = build_parser().parse_args([
         "generate-draft-data", "--n-drafts", "1", "--cards-path", "cards",
         "--scorer-checkpoint", "s.pt", "--picker-checkpoint", "p.pt", "--logs-dir", "logs",
         "--output-path", "output/draft/x/drafts.jsonl",
         "--agent-checkpoint", "gen-2=models/draft/agent/a.pt",
     ])
-    spec = cli.RUN_MANIFESTS["generate-draft-data"]
+    spec = RUN_MANIFESTS["generate-draft-data"]
     assert spec.run_dir(args) == Path("output/draft/x")
     assert Path("models/draft/agent/a.pt") in spec.input_paths(args)
 
 
 def test_validation_writes_none():
-    assert cli.RUN_MANIFESTS["validate-builder"] is READ_ONLY
+    assert RUN_MANIFESTS["validate-builder"] is READ_ONLY

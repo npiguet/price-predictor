@@ -10,9 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from draft.application.train_draft_agent.online import OnlineConfigError
-from draft.infrastructure.cli import build_parser
-from draft.infrastructure.online_agent_specs import parse_agent_temperatures
+from draft.infrastructure.command_line import build_parser
+from draft.infrastructure.command_line._online_agent_specs import parse_agent_temperatures
 
 
 @pytest.fixture
@@ -213,7 +212,7 @@ def test_the_map_parses(spec: str, expected: dict[str, float]) -> None:
     ],
 )
 def test_malformed_maps_are_rejected(spec: str) -> None:
-    with pytest.raises(OnlineConfigError):
+    with pytest.raises(ValueError):
         parse_agent_temperatures(spec)
 
 

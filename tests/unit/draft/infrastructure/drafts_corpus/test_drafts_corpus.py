@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
 
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
-from draft.infrastructure import cli
+from draft.infrastructure.command_line import main
 from draft.infrastructure.drafts_corpus import (
     MissingDraftField,
     _format_record_line,
@@ -107,14 +106,13 @@ def test_resuming_a_corpus_without_drafters_is_refused(tmp_path: Path) -> None:
 
 
 def test_a_command_reading_a_corpus_without_drafters_exits_2(
-    tmp_path: Path, monkeypatch, capsys,
+    tmp_path: Path, capsys,
 ) -> None:
     path = _corpus_without_drafters(tmp_path / "drafts.jsonl")
-    monkeypatch.setattr(sys, "argv", [
-        "draft", "analyze-generated-decks", "--agent", "forge-full",
-        "--drafts-path", str(path), "--cards-path", str(tmp_path), "--no-rarity",
-    ])
     with pytest.raises(SystemExit) as exit_:
-        cli.main()
+        main([
+            "analyze-generated-decks", "--agent", "forge-full", "--drafts-path", str(path),
+            "--cards-path", str(tmp_path), "--no-rarity",
+        ])
     assert exit_.value.code == 2
     assert "has no 'drafters' field" in capsys.readouterr().err

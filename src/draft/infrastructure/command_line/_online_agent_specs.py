@@ -1,12 +1,10 @@
 """Parsing of the gen-3 online trainer's agent flags: ``--learner``, ``--frozen``
-and ``--agent-temp``.
+and ``--agent-temp``. A spec it cannot read raises ``ValueError``.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-
-from draft.application.train_draft_agent.online import OnlineConfigError
 
 
 def _split_binding(text: str) -> tuple[str, str] | None:
@@ -31,19 +29,19 @@ def parse_learner_spec(specs: list[str] | None) -> tuple[str, Path]:
     """
     specs = list(specs or [])
     if not specs:
-        raise OnlineConfigError(
+        raise ValueError(
             "--learner LABEL=PATH is required: exactly one learner agent names "
             "the agent name piloted by the live policy and the starting "
             "checkpoint"
         )
     if len(specs) > 1:
-        raise OnlineConfigError(
+        raise ValueError(
             f"exactly one --learner is allowed, got {len(specs)}: "
             f"{', '.join(specs)}"
         )
     binding = _split_binding(specs[0])
     if binding is None:
-        raise OnlineConfigError(
+        raise ValueError(
             f"--learner {specs[0]!r} must be 'LABEL=PATH' — the agent name is "
             "load-bearing, so a bare PATH is not accepted"
         )
@@ -57,10 +55,10 @@ def parse_frozen_specs(specs: list[str] | None) -> dict[str, Path]:
     for spec in specs or []:
         binding = _split_binding(spec)
         if binding is None:
-            raise OnlineConfigError(f"--frozen {spec!r} must be 'LABEL=PATH'")
+            raise ValueError(f"--frozen {spec!r} must be 'LABEL=PATH'")
         label, path_str = binding
         if label in frozen:
-            raise OnlineConfigError(f"duplicate --frozen label {label!r}")
+            raise ValueError(f"duplicate --frozen label {label!r}")
         frozen[label] = Path(path_str)
     return frozen
 
@@ -74,7 +72,7 @@ def parse_agent_temperatures(spec: str | None) -> dict[str, float]:
     empty or malformed entry is an error rather than a silently-skipped one.
     """
     if spec is None or not spec.strip():
-        raise OnlineConfigError(
+        raise ValueError(
             "--agent-temp \"LABEL=T,…\" is required (no default): it names every "
             "label that samples, and the learner's entry is also the temperature "
             "the update's policy distributions are evaluated at"
@@ -83,7 +81,7 @@ def parse_agent_temperatures(spec: str | None) -> dict[str, float]:
     for entry in spec.split(","):
         label, value = _parse_temperature_entry(entry, spec)
         if label in temperatures:
-            raise OnlineConfigError(f"duplicate --agent-temp label {label!r}")
+            raise ValueError(f"duplicate --agent-temp label {label!r}")
         temperatures[label] = value
     return temperatures
 
@@ -92,7 +90,7 @@ def _parse_temperature_entry(entry: str, spec: str) -> tuple[str, float]:
     """One ``LABEL=T`` entry of ``--agent-temp`` (``spec`` is the whole map, for the message)."""
     binding = _split_binding(entry)
     if binding is None:
-        raise OnlineConfigError(
+        raise ValueError(
             f"--agent-temp entry {entry.strip()!r} must be 'LABEL=VALUE' "
             f"(the whole map was {spec!r})"
         )
@@ -100,7 +98,7 @@ def _parse_temperature_entry(entry: str, spec: str) -> tuple[str, float]:
     try:
         value = float(value_str)
     except ValueError:
-        raise OnlineConfigError(
+        raise ValueError(
             f"--agent-temp {label!r} temperature must be a number, got "
             f"{value_str!r}"
         ) from None

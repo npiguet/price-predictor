@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from draft.infrastructure.cli import build_parser
+from draft.infrastructure.command_line import build_parser
 
 _FLAGS = ["validate-builder", "--scorer-checkpoint", "s.pt", "--picker-checkpoint", "p.pt",
           "--cards-path", "cards"]

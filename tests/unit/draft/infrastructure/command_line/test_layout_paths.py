@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from draft.infrastructure import cli
-from draft.infrastructure.cli import build_parser
-from tests.unit.draft.trainer_configs import recorded, trainer_config
+from draft.infrastructure.command_line import build_parser
+from draft.infrastructure.command_line._main import RUN_MANIFESTS
+from tests.unit.draft.infrastructure.command_line.trainer_configs import recorded, trainer_config
 
 _RUN = "models/draft/gen3/agent/2026-11-15-online"
 _CACHE = "output/draft/gen3/cache/2026-11-15-encoder"
@@ -56,11 +56,11 @@ class TestTheOfflineTrainersCheckpointDirectory:
     @pytest.mark.parametrize("command", ["train-draft-agent", "train-draft-agent-rl"])
     def test_the_manifest_is_kept_in_that_directory(self, command):
         args = _args(command, "--checkpoint-dir", _RUN)
-        assert cli.RUN_MANIFESTS[command].run_dir(args) == Path(_RUN)
+        assert RUN_MANIFESTS[command].run_dir(args) == Path(_RUN)
 
     @pytest.mark.parametrize("command", ["train-draft-agent", "train-draft-agent-rl"])
     def test_unset_no_manifest_is_kept_and_the_trainer_refuses(self, command):
-        assert cli.RUN_MANIFESTS[command].run_dir(_args(command)) is None
+        assert RUN_MANIFESTS[command].run_dir(_args(command)) is None
 
     def test_a_resume_s_manifest_follows_the_directory_the_run_writes(self, tmp_path, monkeypatch):
         """The resumed checkpoint's recorded directory, as the trainer resolves it."""
@@ -70,7 +70,7 @@ class TestTheOfflineTrainersCheckpointDirectory:
         monkeypatch.setattr(
             "draft.infrastructure.agent_checkpoints.load_checkpoint", lambda _path: _Loaded())
         args = _args("train-draft-agent", "--resume", str(tmp_path / "elsewhere.pt"))
-        assert cli.RUN_MANIFESTS["train-draft-agent"].run_dir(args) == Path(_RUN)
+        assert RUN_MANIFESTS["train-draft-agent"].run_dir(args) == Path(_RUN)
 
     def test_a_resume_lists_the_input_paths_its_checkpoint_recorded(self, tmp_path, monkeypatch):
         class _Loaded:
@@ -80,7 +80,7 @@ class TestTheOfflineTrainersCheckpointDirectory:
             "draft.infrastructure.agent_checkpoints.load_checkpoint", lambda _path: _Loaded())
         args = _args("train-draft-agent", "--resume", str(tmp_path / "r.pt"),
                      "--cards-path", "given-cards")
-        inputs = cli.RUN_MANIFESTS["train-draft-agent"].input_paths(args)
+        inputs = RUN_MANIFESTS["train-draft-agent"].input_paths(args)
         assert Path("d.jsonl") in inputs, "inherited from the checkpoint"
         assert Path("given-cards") in inputs and Path("cards") not in inputs, "a flag wins"
 
@@ -91,7 +91,7 @@ class TestTheOfflineTrainersCheckpointDirectory:
         monkeypatch.setattr(
             "draft.infrastructure.agent_checkpoints.load_checkpoint", lambda _path: _Loaded())
         args = _args("train-draft-agent-rl", "--resume", str(tmp_path / "old.pt"))
-        assert cli.RUN_MANIFESTS["train-draft-agent-rl"].run_dir(args) is None
+        assert RUN_MANIFESTS["train-draft-agent-rl"].run_dir(args) is None
 
 
 # --------------------------------------------------------------------------- #
@@ -123,7 +123,7 @@ class TestTheOnlineTrainersRunDirectory:
 
     def test_the_manifest_is_kept_in_the_run_directory(self):
         args = _online("--checkpoint-dir", _RUN)
-        assert cli.RUN_MANIFESTS["train-draft-agent-online"].run_dir(args) == Path(_RUN)
+        assert RUN_MANIFESTS["train-draft-agent-online"].run_dir(args) == Path(_RUN)
 
 
 # --------------------------------------------------------------------------- #
@@ -200,4 +200,4 @@ class TestEmbeddingsPath:
     ])
     def test_every_writer_lists_the_embeddings_it_read(self, argv):
         args = _args(*argv, "--card-embeddings-path", _CACHE)
-        assert Path(_CACHE) in cli.RUN_MANIFESTS[argv[0]].input_paths(args)
+        assert Path(_CACHE) in RUN_MANIFESTS[argv[0]].input_paths(args)

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from draft.infrastructure.cli import build_parser
+from draft.infrastructure.command_line import build_parser
 from draft.infrastructure.drafts_corpus import append_record
 from tests.unit.draft.pods import pod
 

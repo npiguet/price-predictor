@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from draft.infrastructure.cli import build_parser
+from draft.infrastructure.command_line import build_parser
 
 _FRESH = ["--drafts-path", "d.jsonl", "--cards-path", "cards", "--checkpoint-dir", "run"]
 

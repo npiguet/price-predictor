@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from draft.infrastructure.cli import build_parser
-from draft.infrastructure.cli_train_draft_agent_rl import run_train_draft_agent_rl
-from tests.unit.draft.trainer_configs import recorded, trainer_config
+from draft.infrastructure.command_line import build_parser
+from draft.infrastructure.command_line._train_draft_agent_rl import run_train_draft_agent_rl
+from tests.unit.draft.infrastructure.command_line.trainer_configs import recorded, trainer_config
 
 _REQUIRED = [
     "--checkpoint", "ref.pt", "--cards-path", "c", "--drafts-path", "d.jsonl",

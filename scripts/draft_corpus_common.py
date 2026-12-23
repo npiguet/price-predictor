@@ -26,7 +26,8 @@ from _lib.corpora import load_winnability_labels
 
 from cards.domain.mana_cost import cost_colours
 from draft.domain.draft_record import DraftGeometry, DraftRecord
-from draft.infrastructure import drafts_corpus
+from draft.infrastructure.drafts_corpus import exit_2_on_missing_draft_field
+from draft.infrastructure.drafts_corpus import read_records as records_of
 from sealed.infrastructure.card_files import ConvertedCards
 
 BASIC_LAND_TYPES = frozenset(
@@ -147,8 +148,8 @@ def add_winnability_labels_arguments(parser: argparse.ArgumentParser, *, require
 def read_records(path: Path) -> Iterator[tuple[DraftRecord, DraftGeometry]]:
     """Stream one ``(record, geometry)`` per complete JSONL line; a record
     missing a field ends the script with exit 2 and the message."""
-    with drafts_corpus.exit_2_on_missing_draft_field():
-        for record in drafts_corpus.read_records(path):
+    with exit_2_on_missing_draft_field():
+        for record in records_of(path):
             yield record, DraftGeometry.from_record(record)
 
 

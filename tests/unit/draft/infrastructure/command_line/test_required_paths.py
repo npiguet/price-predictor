@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from draft.infrastructure.cli import build_parser
+from draft.infrastructure.command_line import build_parser
 
 _GENERATE = [
     "generate-draft-data", "--n-drafts", "1", "--scorer-checkpoint", "s.pt",
@@ -98,7 +98,7 @@ def test_the_picker_checkpoint_is_required_only_by_the_picker_build_method(argv,
 def test_the_online_trainer_s_run_manifest_is_its_checkpoint_directory():
     from pathlib import Path
 
-    from draft.infrastructure.cli import RUN_MANIFESTS
+    from draft.infrastructure.command_line._main import RUN_MANIFESTS
 
     args = build_parser().parse_args(_ONLINE)
     assert RUN_MANIFESTS["train-draft-agent-online"].run_dir(args) == Path("run")

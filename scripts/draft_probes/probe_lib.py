@@ -418,12 +418,12 @@ def load_agent(path: Path, device=None):
 
     A checkpoint missing an entry the draft agent requires ends the probe with
     exit 2 and the message naming it."""
-    from draft.infrastructure import agent_checkpoints
+    from draft.infrastructure.agent_checkpoints import load_agent
     from run_files.torch_checkpoint import exit_2_on_missing_entry
     from run_files.torch_training import select_device
 
     with exit_2_on_missing_entry():
-        model = agent_checkpoints.load_agent(path, device or select_device())
+        model = load_agent(path, device or select_device())
     return model, model.config
 
 

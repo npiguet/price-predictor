@@ -76,7 +76,7 @@ def _above_or_beside(module: str) -> bool:
     """Whether ``module`` is what the application may not import: the command line that
     composes it, or the code built on ``draft``."""
     return (
-        module.startswith("draft.infrastructure.cli")
+        module.startswith("draft.infrastructure.command_line")
         or module.split(".")[0] in ("effects", "scripts")
     )
 

@@ -6,7 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from draft.infrastructure.cli_common import (
+from draft.infrastructure.command_line._common import (
     TRAINER_REQUIRED_PATHS,
     _add_card_embeddings_path,
     _add_checkpoint_dir,

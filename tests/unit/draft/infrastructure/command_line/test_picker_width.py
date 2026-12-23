@@ -8,7 +8,7 @@ import subprocess
 
 import pytest
 
-from draft.infrastructure.cli import build_parser
+from draft.infrastructure.command_line import build_parser
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 from tests.unit.sealed.application.deck_building.card_trees import WIDTH, card_tree, pool_of
 from tests.unit.sealed.checkpoint_files import (

@@ -1,34 +1,32 @@
 """The draft CLI's entry point: the parser, the run manifests and ``main``.
 
-Each command's parser and runner live in a ``cli_<command>.py`` module beside
-this one, shared flags in ``cli_common.py``. ``build_parser`` adds one subparser
-per command with ``set_defaults(func=…)`` dispatch, and ``main`` parses and
-calls the resolved ``func``. Application imports are lazy (inside each ``run_*``)
-so ``python -m draft --help`` and unit tests don't pay the torch import cost.
-"""
+Each command's parser and runner live in a module of its own beside this one, the flags
+several share in ``_common``."""
 
 from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from draft.infrastructure.cli_analyze_generated_decks import _build_analyze_generated_decks_parser
-from draft.infrastructure.cli_generate_draft_data import _build_generate_draft_data_parser
-from draft.infrastructure.cli_play_draft_games import _build_play_draft_games_parser
-from draft.infrastructure.cli_train_draft_agent import (
+from draft.infrastructure.command_line._analyze_generated_decks import (
+    _build_analyze_generated_decks_parser,
+)
+from draft.infrastructure.command_line._generate_draft_data import _build_generate_draft_data_parser
+from draft.infrastructure.command_line._play_draft_games import _build_play_draft_games_parser
+from draft.infrastructure.command_line._train_draft_agent import (
     _RESUMABLE_FLAGS,
     _build_train_draft_agent_parser,
 )
-from draft.infrastructure.cli_train_draft_agent_online import (
+from draft.infrastructure.command_line._train_draft_agent_online import (
     _build_train_draft_agent_online_parser,
 )
-from draft.infrastructure.cli_train_draft_agent_rl import (
+from draft.infrastructure.command_line._train_draft_agent_rl import (
     _RL_RESUMABLE_FLAGS,
     _build_train_draft_agent_rl_parser,
 )
-from draft.infrastructure.cli_validate_builder import _build_validate_builder_parser
+from draft.infrastructure.command_line._validate_builder import _build_validate_builder_parser
 from draft.infrastructure.drafts_corpus import exit_2_on_missing_draft_field
 from run_files.run_manifest import (
     READ_ONLY,
@@ -111,12 +109,14 @@ def _refusing_missing_draft_fields(
     return run
 
 
-def main() -> None:
+def main(argv: Sequence[str] | None = None) -> None:
+    """Run ``python -m draft`` over ``argv`` (the process's own arguments when None) and
+    exit with the command's code."""
     parser = build_parser()
     tag_subcommands(parser)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not getattr(args, "func", None):
         parser.print_help()
         sys.exit(0)
     args.func = _refusing_missing_draft_fields(args.func)
-    sys.exit(dispatch(args, RUN_MANIFESTS, module="draft"))
+    sys.exit(dispatch(args, RUN_MANIFESTS, module="draft", argv=argv))

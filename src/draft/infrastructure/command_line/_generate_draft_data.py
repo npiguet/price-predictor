@@ -6,7 +6,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from draft.infrastructure.cli_common import (
+from draft.domain.agent_mix import parse_agent_mix
+from draft.infrastructure.command_line._common import (
     _add_card_embeddings_path,
     _optional_path,
     _picker_checkpoint_missing,
@@ -159,8 +160,6 @@ def _agent_binding(spec: str) -> tuple[str, Path]:
 def _parse_generate_agents(args: argparse.Namespace) -> tuple | None:
     """The parsed ``--agent-mix`` and ``--agent-checkpoint`` bindings, or None after
     printing the first refusal (each of them exits 2)."""
-    from draft.domain.agent_mix import parse_agent_mix
-
     if args.n_drafts < 1:
         print("Error: --n-drafts must be >= 1.", file=sys.stderr)
         return None
