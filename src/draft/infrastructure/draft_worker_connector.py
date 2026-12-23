@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
-from forge_runner.jvm import JvmOptions, build_jvm_command
+from forge_runner.jvm import JvmOptions, bind_to_this_process, build_jvm_command
 
 _MAIN_CLASS = "com.pricepredictor.connector.DraftWorkerMain"
 
@@ -89,7 +89,8 @@ class DraftWorkerConnector:
 
     def start(self, launch: DraftWorkerLaunch) -> subprocess.Popen[str]:
         """Spawn the worker as ``launch`` describes it and return its Popen
-        handle (stdout/stdin = text pipes).
+        handle (stdout/stdin = text pipes). It is bound to this process, so a
+        hard-killed supervisor does not leave it drafting.
 
         Raises:
             ValueError: ``launch`` has ``external_agents`` but no ``log_dir``.
@@ -100,7 +101,7 @@ class DraftWorkerConnector:
             options=JvmOptions(system_properties=launch.system_properties(), xmx=launch.xmx),
         )
         stdin, stderr = launch.stdin_and_stderr()
-        return subprocess.Popen(
+        proc = subprocess.Popen(
             cmd,
             stdin=stdin,
             stdout=subprocess.PIPE,
@@ -111,3 +112,5 @@ class DraftWorkerConnector:
             bufsize=1,          # on accented card names
             start_new_session=True,
         )
+        bind_to_this_process(proc)
+        return proc
