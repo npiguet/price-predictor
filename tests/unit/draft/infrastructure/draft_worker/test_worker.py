@@ -15,8 +15,8 @@ from draft.infrastructure.draft_worker import (
     DraftWorker,
     MalformedPickRequest,
     PickRequest,
-    _worker,
 )
+from forge_runner import jvm
 
 _REQUEST = PickRequest(
     draft_id="d1", seat=3, agent="draft-agent", pod_size=8, pack_number=1, pick_number=5,
@@ -131,7 +131,7 @@ def test_a_dead_worker_cannot_be_answered():
 
 def test_stopping_ends_its_process_tree(monkeypatch):
     killed: list[object] = []
-    monkeypatch.setattr(_worker, "kill_process_tree", killed.append)
+    monkeypatch.setattr(jvm, "kill_process_tree", killed.append)
     process = _Process()
     DraftWorker(process).stop()
     assert killed == [process]

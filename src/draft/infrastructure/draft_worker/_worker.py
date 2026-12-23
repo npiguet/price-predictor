@@ -13,7 +13,7 @@ from draft.infrastructure.draft_worker._events import (
     PickRequest,
     parse_event,
 )
-from forge_runner.jvm import kill_process_tree
+from forge_runner import jvm
 
 _PICK_RESPONSE = "<<DRAFT-PICK-RESPONSE>>"
 
@@ -64,7 +64,7 @@ class DraftWorker:
 
     def stop(self) -> None:
         """End the worker and every process it started."""
-        kill_process_tree(self._process)
+        jvm.kill_process_tree(self._process)
 
     @property
     def returncode(self) -> int | None:
