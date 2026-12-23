@@ -427,6 +427,6 @@ Anti-patterns, rejected in review: at the end.
 | `domain`/`application`/`infrastructure` in a package with no domain | 1 | `forge_runner` and `run_files` hold their entries directly |
 | A shared helper kept in the first trainer's module, imported by the others as a private name | 1 | draft: `_select_device`, `_check_dims`, `_PlateauLR` |
 | A loop merged across message texts: a protocol of six methods around 60 lines | 1 | draft: one `OfflineRun` for the imitation and the RL loops, which differ in their messages, step log and train mode |
-| An infrastructure entry formatting through the application | 1 | draft: a store printing its own log lines with an application helper; it returns the path and the caller logs |
+| An infrastructure entry formatting through the application | 1 | draft: `draft_worker` writing the agent mix with an application function; `agent_mix` is a domain entry both import |
 | Names or folders by generation number | 1 | draft: `gen1/`, `gen2/`, `gen3/`: a number names a run, and one trainer trains several |
 | A package named for a mechanism, whose sentence needs "and" | 1 | draft: `agent_training/` for all the trainers share, beside `train_draft_agent/` |
