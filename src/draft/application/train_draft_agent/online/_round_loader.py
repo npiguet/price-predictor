@@ -8,9 +8,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from draft.application.progress_log import log
 from draft.application.train_draft_agent._examples import missing_cards_sample
 from draft.application.train_draft_agent.online._examples import OnlineExample
-from draft.application.train_draft_agent.online._log import _log
 from draft.domain.draft_record import DraftGeometry, DraftRecord, leave_one_out_rewards
 from draft.domain.pick_state import iter_seat_pick_states
 from sealed.infrastructure.card_files import CardEmbeddingTable
@@ -102,7 +102,7 @@ class RoundLoader:
 
         missing = self._table.missing
         if missing:
-            _log(
+            log(
                 f"Dropped {len(missing)} cards with no .npz embedding "
                 f"(e.g. {missing_cards_sample(missing)})"
             )

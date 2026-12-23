@@ -13,18 +13,19 @@ from typing import TYPE_CHECKING, Any
 
 import torch
 
+from draft.application.progress_log import format_duration, log
 from draft.application.train_draft_agent._examples import (
     RANDOM_SEED,
     BatchSource,
     length_bucketed_batches,
 )
-from draft.application.train_draft_agent._schedule import _maybe_decay, _PlateauLR
+from draft.application.train_draft_agent._schedule import LearningRate, TrainingProgress
 from draft.application.train_draft_agent.imitation._examples import DraftExample
-from draft.application.train_draft_agent.imitation._log import _fmt_dur, _log
 from draft.application.train_draft_agent.imitation._loss import _collate, _compute_loss
 from draft.application.train_draft_agent.imitation._validation import _validate, _ValidationReport
 from draft.domain.agent_model import DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
+from run_files.torch_training import clip_per_group
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent.imitation._run import TrainDraftAgentConfig
@@ -34,13 +35,11 @@ _STEP_LOG_INTERVAL = 15.0  # seconds between within-epoch progress lines
 
 @dataclass(frozen=True)
 class Learner:
-    """The model with the optimizer, the LR schedule and the plateau controller
-    that step it."""
+    """The model with the optimizer, and the learning rate that step it."""
 
     model: DraftAgentModel
     optimizer: torch.optim.Optimizer
-    scheduler: torch.optim.lr_scheduler.LambdaLR
-    plateau: _PlateauLR
+    rate: LearningRate
 
 
 @dataclass(frozen=True)
@@ -63,29 +62,6 @@ class CheckpointTargets:
     latest_path: Path
     best_path: Path
     training_config: dict[str, Any]
-
-
-@dataclass
-class TrainingProgress:
-    """The run's best validation loss, where it was reached, and the evals since."""
-
-    start_epoch: int
-    best_validation_loss: float
-    best_at: tuple[int, int]
-    evals_since_best: int = 0
-    improved: bool = False  # whether an eval of this run set the best
-
-    def record(self, loss: float, epoch: int, step: int) -> bool:
-        """Count one eval's ``loss``; True when it is a new best."""
-        new_best = loss < self.best_validation_loss
-        if new_best:
-            self.best_validation_loss = loss
-            self.best_at = (epoch, step)
-            self.improved = True
-            self.evals_since_best = 0
-        else:
-            self.evals_since_best += 1
-        return new_best
 
 
 @dataclass
@@ -153,11 +129,11 @@ class _StepLog:
         eta = (nb - step) / overall if overall > 0 else 0.0
         imitation, critic = self._window.means()
         loss = self._config.imitation_weight * imitation + self._config.critic_weight * critic
-        _log(
+        log(
             f"  epoch {epoch} step {step}/{nb} ({step / nb * 100:.0f}%) "
             f"training_loss={loss:.4f} training_imitation={imitation:.4f} "
             f"training_critic={critic:.4f} "
-            f"{rate:.1f} steps/s ETA {_fmt_dur(eta)}"
+            f"{rate:.1f} steps/s ETA {format_duration(eta)}"
         )
         self._last_log = now
         self._last_log_step = step
@@ -185,7 +161,7 @@ class ImitationTrainingLoop:
     def run(self, progress: TrainingProgress) -> None:
         """Train from ``progress.start_epoch`` for up to ``config.epochs`` epochs."""
         config = self._config
-        _log(
+        log(
             f"Training: up to {config.epochs} epochs, {self._data.n_steps} steps/epoch; "
             f"eval+checkpoint every {self._eval_interval} steps (~{self._evals_per_epoch} "
             f"mini-epochs/epoch); patience {config.patience} mini-epochs; "
@@ -227,10 +203,9 @@ class ImitationTrainingLoop:
         )
         learner.optimizer.zero_grad()
         losses.total.backward()
-        for group in learner.optimizer.param_groups:
-            torch.nn.utils.clip_grad_norm_(group["params"], config.max_grad_norm)
+        clip_per_group(learner.optimizer, max_norm=config.max_grad_norm, read=False)
         learner.optimizer.step()
-        learner.scheduler.step()
+        learner.rate.step()
         return float(losses.imitation.detach()), float(losses.critic.detach())
 
     def _evaluate(self, point: _EvalPoint, progress: TrainingProgress) -> bool:
@@ -266,7 +241,7 @@ class ImitationTrainingLoop:
             f" lr={self._learner.optimizer.param_groups[0]['lr']:.2e}"
             if config.lr_decay_patience is not None else ""
         )
-        _log(
+        log(
             f"  eval epoch {point.epoch} step {point.step}/{self._data.n_steps} | "
             f"training_loss={training_loss:.4f} "
             f"training_imitation={point.training_imitation:.4f} "
@@ -283,11 +258,11 @@ class ImitationTrainingLoop:
         # gets a fresh patience window (an implicit cooldown). With
         # lr_decay_patience < patience this pre-empts early stop until the
         # floor is reached, so early stop only fires at min_lr.
-        plateau = self._learner.plateau
-        new_lr = _maybe_decay(progress.evals_since_best, self._config.lr_decay_patience, plateau)
+        rate = self._learner.rate
+        new_lr = rate.after_eval(progress.evals_since_best)
         if new_lr is not None:
-            _log(
-                f"  LR decay #{plateau.decay_count} -> {new_lr:.2e} after "
+            log(
+                f"  LR decay #{rate.decays_taken} -> {new_lr:.2e} after "
                 f"{self._config.lr_decay_patience} mini-epochs without improvement"
             )
             progress.evals_since_best = 0
@@ -300,7 +275,7 @@ class ImitationTrainingLoop:
                 learner.model, learner.optimizer, epoch, progress.best_validation_loss,
                 learner.model.config, critic_mean=scale.mean, critic_std=scale.std,
                 training_config=self._targets.training_config,
-                lr_decay_count=learner.plateau.decay_count,
+                lr_decay_count=learner.rate.decays_taken,
             ),
             path,
         )
@@ -308,7 +283,7 @@ class ImitationTrainingLoop:
     def _early_stop(self, progress: TrainingProgress) -> bool:
         stop = progress.evals_since_best >= self._config.patience
         if stop:
-            _log(
+            log(
                 f"Early stop: {progress.evals_since_best} mini-epochs without "
                 f"validation improvement (--patience={self._config.patience})"
             )

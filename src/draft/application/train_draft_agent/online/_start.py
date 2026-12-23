@@ -16,15 +16,16 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import torch
 
+from draft.application.train_draft_agent._schedule import LearningRate
 from draft.application.train_draft_agent.online._config_validation import (
     check_embedding_width,
-    resolve_min_lr,
     validate_config,
 )
 from draft.application.train_draft_agent.online._diagnostics import SweepPolicies
 from draft.application.train_draft_agent.online._update import Learner
 from draft.domain.agent_model import DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentStore
+from run_files.torch_training import select_device
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent.online._run import TrainDraftAgentOnlineConfig
@@ -64,12 +65,10 @@ class LoadedLearner:
 
 def load_learner(config: TrainDraftAgentOnlineConfig) -> LoadedLearner:
     """Load the learner: the model the loop optimises AND the model that drafts."""
-    from draft.application.train_draft_agent.imitation._model_setup import _select_device
-
     store = DraftAgentStore()
     starting_checkpoint = store.load_checkpoint(config.learner_checkpoint)
     embedding_dim = check_embedding_width(starting_checkpoint.config, config)
-    device = _select_device()
+    device = select_device()
     return LoadedLearner(
         store=store, starting_checkpoint=starting_checkpoint,
         embedding_dim=embedding_dim, device=device,
@@ -109,31 +108,18 @@ def _reference_model(
 
 def build_optimisation(
     config: TrainDraftAgentOnlineConfig, model: DraftAgentModel,
-) -> tuple[Learner, Any]:
-    """The optimizer and LR schedule that step ``model``, and the plateau controller."""
-    from draft.application.train_draft_agent._schedule import _make_scheduler, _PlateauLR
+) -> Learner:
+    """``model`` with the optimizer and learning rate that step it.
 
+    One warmup at the start of the run, then constant: never rebuilt per round, so the
+    rate and the optimizer moments are continuous across rounds (FR-025). An online run
+    has no total step count, so its warmup is given in optimizer steps (D15).
+    """
     optimizer = torch.optim.AdamW(
         [{"params": list(model.parameters()), "lr": config.lr, "name": "agent"}],
     )
-    # One warmup at the start of the run, then constant — never rebuilt per
-    # round, so the LR schedule and optimizer moments are continuous across
-    # rounds (FR-025). An online run has no total step count, so the ramp is
-    # expressed in optimizer steps rather than a fraction of a horizon (D15).
-    # The plateau controller folds its multiplier into the same warmup
-    # lambda, so a decay scales the post-warmup constant without re-running
-    # the ramp (FR-035). Constructed even when annealing is disabled — with
-    # no decay ever taken its multiplier stays 1.0.
-    plateau = _PlateauLR(
-        base_lr=config.lr,
-        factor=config.lr_decay_factor,
-        min_lr=resolve_min_lr(config.lr, config.min_lr),
-    )
-    scheduler = _make_scheduler(
-        optimizer, total_steps=config.warmup_steps, warmup_frac=1.0,
-        controller=plateau,
-    )
-    return Learner(model=model, optimizer=optimizer, scheduler=scheduler), plateau
+    rate = LearningRate(optimizer, config, warmup_steps=config.warmup_steps)
+    return Learner(model=model, optimizer=optimizer, rate=rate)
 
 
 def build_pick_services(

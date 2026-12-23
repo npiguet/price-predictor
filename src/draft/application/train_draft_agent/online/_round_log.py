@@ -3,7 +3,7 @@
 The inverse of :func:`draft.application.train_draft_agent.online._round_report.format_round_lines`
 (the round block) and of the ``best anchor margin`` line of
 :func:`draft.application.train_draft_agent.online._run_report.format_final_summary`, each as
-``online_log._log`` prints it. Kept beside the formatters so the read and write
+``progress_log.log`` prints it. Kept beside the formatters so the read and write
 sides of the log cannot drift: a change to a format string breaks the
 round-trip test, not a probe's silent regex.
 

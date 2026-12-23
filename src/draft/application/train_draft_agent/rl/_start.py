@@ -14,18 +14,14 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import torch
 
+from draft.application.progress_log import log
 from draft.application.train_draft_agent._examples import BatchSource, split_draft_disjoint
-from draft.application.train_draft_agent._schedule import (
-    _make_scheduler,
-    _PlateauLR,
-    _reapply_resume_lr,
-)
+from draft.application.train_draft_agent._schedule import LearningRate
 from draft.application.train_draft_agent.rl._coefficients import _CoefSchedule
 from draft.application.train_draft_agent.rl._examples import (
     RLExample,
     _Loader,
 )
-from draft.application.train_draft_agent.rl._log import _log
 from draft.application.train_draft_agent.rl._loop import RLCheckpointTargets, RLLearner
 from draft.application.train_draft_agent.rl._loss import PolicyPair
 from draft.application.train_draft_agent.rl._model_setup import _Resume, _resume_or_build
@@ -132,7 +128,7 @@ def start_run(
         raise ValueError(
             "Empty training set; need more drafts or a smaller --validation-fraction"
         )
-    _log(
+    log(
         f"Examples: {len(training_examples)} training + "
         f"{len(validation_examples)} validation; "
         f"{len(corpus.trajectories)} learner trajectories "
@@ -148,23 +144,20 @@ def steps_per_epoch(config: TrainDraftAgentRLConfig, start: RLStart) -> int:
 
 
 def build_learner(config: TrainDraftAgentRLConfig, start: RLStart, n_steps: int) -> RLLearner:
-    """The optimizer (restored on ``--resume``), its LR schedule and plateau
-    controller, and the entropy and KL coefficient schedules."""
+    """The optimizer (restored on ``--resume``), its learning rate,
+    and the entropy and KL coefficient schedules."""
     resume = start.resume
     model = start.models.model
     optimizer = torch.optim.AdamW([{"params": list(model.parameters()), "lr": config.lr}])
     if resume.optimizer_state:
         optimizer.load_state_dict(resume.optimizer_state)
-        _reapply_resume_lr(optimizer, config.lr)
-    min_lr = config.min_lr if config.min_lr is not None else config.lr * 1e-3
-    plateau = _PlateauLR(
-        base_lr=config.lr, factor=config.lr_decay_factor,
-        min_lr=min_lr, decay_count=resume.lr_decay_count,
+    rate = LearningRate(
+        optimizer, config, warmup_steps=n_steps * config.warmup_frac,
+        decays_taken=resume.lr_decay_count,
     )
-    scheduler = _make_scheduler(optimizer, n_steps, config.warmup_frac, plateau)
     entropy_sched = _CoefSchedule(config.entropy_coef, config.entropy_decay_after)
     kl_sched = _CoefSchedule(config.kl_coef, config.entropy_decay_after)
-    return RLLearner(start.models, optimizer, scheduler, plateau, entropy_sched, kl_sched)
+    return RLLearner(start.models, optimizer, rate, entropy_sched, kl_sched)
 
 
 def checkpoint_targets(

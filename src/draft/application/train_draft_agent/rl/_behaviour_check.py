@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING
 import numpy as np
 import torch
 
+from draft.application.progress_log import log
 from draft.application.train_draft_agent._examples import RANDOM_SEED, BatchSource
 from draft.application.train_draft_agent.rl._examples import RLExample
-from draft.application.train_draft_agent.rl._log import _log
 from draft.application.train_draft_agent.rl._loss import _collate
 from draft.domain.agent_model import DraftAgentModel
 from run_files.torch_training import masked_log_softmax
@@ -86,10 +86,10 @@ def report_behaviour_check(anomaly: _AnomalySummary) -> None:
         f"{anomaly.frac_below_floor:.1%} below prob {_PROB_FLOOR:g}"
     )
     if anomaly.frac_below_floor > _ANOMALY_FRACTION:
-        _log(
+        log(
             f"WARNING: {msg} — the corpus may not be on-policy for this "
             "--checkpoint / --rollout-temperature. Proceeding anyway "
             "(on-policy pairing is the operator's responsibility)."
         )
     else:
-        _log(msg)
+        log(msg)

@@ -1,95 +1,104 @@
-"""The learning-rate control the three draft-agent trainers share: linear warmup
-then constant, an optional plateau decay folded into it, and the re-applied LR
-of a resumed optimizer.
+"""When a draft-agent training run decays its learning rate, and the count of evals
+without a new best that decides it.
 """
 
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
+from typing import Protocol
 
 import torch
 
-
-def _reapply_resume_lr(optimizer: torch.optim.Optimizer, lr: float) -> None:
-    """Force ``optimizer`` onto ``lr`` after loading a resumed state dict.
-
-    ``load_state_dict`` restores both the saved ``lr`` and the stale
-    ``initial_lr`` a previous run's ``LambdaLR`` baked into each param group.
-    Setting ``lr`` alone is not enough: a freshly-built ``LambdaLR`` reads its
-    ``base_lr`` from ``initial_lr`` (via ``setdefault``, which won't overwrite an
-    existing value), then clobbers ``lr`` with ``base_lr × λ`` on the first
-    ``step()`` — silently defeating a ``--lr`` override. Popping ``initial_lr``
-    lets the new scheduler recapture its base from this ``lr``.
-    """
-    for group in optimizer.param_groups:
-        group["lr"] = lr
-        group.pop("initial_lr", None)
+__all__ = ["LearningRate", "TrainingProgress", "lr_floor"]
 
 
-class _PlateauLR:
-    """ReduceLROnPlateau-style multiplier folded into the warmup scheduler.
+class _LrConfig(Protocol):
+    """The learning-rate flags every trainer's config has."""
 
-    Holds a discrete ``decay_count``; the effective LR is
-    ``base_lr * factor ** decay_count`` (times the warmup ramp). The eval loop
-    calls :meth:`decay` after ``lr_decay_patience`` mini-epochs without a new
-    best validation loss, bounded below by ``min_lr``. ``decay_count`` is persisted in
-    the checkpoint so a resumed run continues annealing where it left off.
+    lr: float
+    lr_decay_patience: int | None
+    lr_decay_factor: float
+    min_lr: float | None
+
+
+def lr_floor(config: _LrConfig) -> float:
+    """The rate no plateau decay goes below: ``--min-lr``, by default ``lr * 1e-3``."""
+    return config.min_lr if config.min_lr is not None else config.lr * 1e-3
+
+
+class LearningRate:
+    """An optimizer's learning rate over a run: a linear warmup, then ``config.lr``,
+    times ``lr_decay_factor`` for every plateau decay taken.
+
+    ``decays_taken`` is what a resumed run continues from. A decay scales the rate
+    without running the warmup again.
     """
 
     def __init__(
-        self, base_lr: float, factor: float, min_lr: float, decay_count: int = 0,
+        self, optimizer: torch.optim.Optimizer, config: _LrConfig, *, warmup_steps: float,
+        decays_taken: int = 0,
     ) -> None:
-        self.base_lr = base_lr
-        self.factor = factor
-        self.min_lr = min_lr
-        self.decay_count = decay_count
+        """Put ``optimizer`` on ``config.lr``. ``warmup_steps`` may be a fraction of an
+        epoch's steps: it is rounded up, to at least one."""
+        self._config = config
+        self.decays_taken = decays_taken
+        self._warmup_steps = max(1, math.ceil(warmup_steps))
+        # A restored optimizer carries the rate it was saved with, and the ``initial_lr``
+        # its own LambdaLR stored. A new LambdaLR takes its base from ``initial_lr`` when
+        # there is one, so leaving it would silently defeat a ``--lr`` override.
+        for group in optimizer.param_groups:
+            group["lr"] = config.lr
+            group.pop("initial_lr", None)
+        self._scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, self._multiplier)
 
-    def multiplier(self) -> float:
-        return self.factor ** self.decay_count
+    def _multiplier(self, step: int) -> float:
+        warm = float(step) / float(self._warmup_steps) if step < self._warmup_steps else 1.0
+        return warm * self._decay()
 
-    def current_lr(self) -> float:
-        return self.base_lr * self.multiplier()
+    def _decay(self) -> float:
+        return self._config.lr_decay_factor ** self.decays_taken
 
-    def can_decay(self) -> bool:
-        """True if one more decay stays at/above ``min_lr``."""
-        return self.base_lr * self.factor ** (self.decay_count + 1) >= self.min_lr
+    @property
+    def current(self) -> float:
+        """The rate the decays taken leave, whatever the warmup."""
+        return self._config.lr * self._decay()
 
-    def decay(self) -> float:
-        self.decay_count += 1
-        return self.current_lr()
+    def step(self) -> None:
+        """Advance the warmup; call after each optimizer step."""
+        self._scheduler.step()
 
-
-def _maybe_decay(
-    evals_since_best: int, patience: int | None, controller: _PlateauLR,
-) -> float | None:
-    """Decay the LR if stuck for ``patience`` evals and the floor allows it.
-
-    Returns the new LR on decay, else ``None``. ``patience is None`` (the
-    feature switch) disables annealing entirely.
-    """
-    if patience is None:
-        return None
-    if evals_since_best >= patience and controller.can_decay():
-        return controller.decay()
-    return None
+    def after_eval(self, evals_since_best: int) -> float | None:
+        """Decay once ``--lr-decay-patience`` evals passed without a new best, unless that
+        would go below the floor. The new rate when it decayed; it takes effect on the
+        next :meth:`step`."""
+        config = self._config
+        if config.lr_decay_patience is None or evals_since_best < config.lr_decay_patience:
+            return None
+        if config.lr * config.lr_decay_factor ** (self.decays_taken + 1) < lr_floor(config):
+            return None
+        self.decays_taken += 1
+        return self.current
 
 
-def _make_scheduler(
-    optimizer: torch.optim.Optimizer,
-    total_steps: int,
-    warmup_frac: float,
-    controller: _PlateauLR | None = None,
-) -> torch.optim.lr_scheduler.LambdaLR:
-    """Linear warmup over ``warmup_frac`` of total steps, then constant.
+@dataclass
+class TrainingProgress:
+    """The run's best validation loss, where it was reached, and the evals since."""
 
-    When a plateau ``controller`` is given, the per-step multiplier also folds
-    in its (live) decay factor, so a decay recorded mid-run takes effect on the
-    next batch.
-    """
-    warmup_steps = max(1, int(math.ceil(total_steps * warmup_frac)))
+    start_epoch: int
+    best_validation_loss: float
+    best_at: tuple[int, int]
+    evals_since_best: int = 0
+    improved: bool = False  # whether an eval of this run set the best
 
-    def schedule(step: int) -> float:
-        warm = float(step) / float(warmup_steps) if step < warmup_steps else 1.0
-        return warm * (controller.multiplier() if controller is not None else 1.0)
-
-    return torch.optim.lr_scheduler.LambdaLR(optimizer, schedule)
+    def record(self, loss: float, epoch: int, step: int) -> bool:
+        """Count one eval's ``loss``; True when it is a new best."""
+        new_best = loss < self.best_validation_loss
+        if new_best:
+            self.best_validation_loss = loss
+            self.best_at = (epoch, step)
+            self.improved = True
+            self.evals_since_best = 0
+        else:
+            self.evals_since_best += 1
+        return new_best

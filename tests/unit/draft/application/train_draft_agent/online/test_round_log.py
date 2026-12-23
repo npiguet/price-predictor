@@ -17,7 +17,7 @@ from draft.application.train_draft_agent.online._run_report import RunOutcome, f
 
 
 def _logged(lines: list[str]) -> list[str]:
-    """``lines`` as ``online_log._log`` prints them."""
+    """``lines`` as ``progress_log.log`` prints them."""
     return [f"[2026-08-08 12:00:00] {line}" for line in lines]
 
 

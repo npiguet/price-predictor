@@ -30,18 +30,17 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from draft.application.progress_log import log
 from draft.application.train_draft_agent._examples import RANDOM_SEED
-from draft.application.train_draft_agent.imitation._model_setup import _select_device
 from draft.application.train_draft_agent.rl._behaviour_check import (
     _behaviour_anomaly_summary,
     report_behaviour_check,
 )
-from draft.application.train_draft_agent.rl._log import _log
 from draft.application.train_draft_agent.rl._loop import (
     RLCheckpointTargets,
     RLTrainingData,
     RLTrainingLoop,
-    RLTrainingProgress,
+    TrainingProgress,
 )
 from draft.application.train_draft_agent.rl._start import (
     build_learner,
@@ -51,6 +50,7 @@ from draft.application.train_draft_agent.rl._start import (
     steps_per_epoch,
 )
 from draft.infrastructure.draft_agent_store import DraftAgentStore
+from run_files.torch_training import select_device
 
 
 @dataclass(kw_only=True)
@@ -109,7 +109,7 @@ class TrainDraftAgentRLUseCase:
         self._validate_config(config)
         torch.manual_seed(RANDOM_SEED)
         np.random.seed(RANDOM_SEED)
-        device = _select_device()
+        device = select_device()
         store = DraftAgentStore()
 
         corpus = load_corpus(config)
@@ -127,7 +127,7 @@ class TrainDraftAgentRLUseCase:
         )
 
         resume = start.resume
-        progress = RLTrainingProgress(
+        progress = TrainingProgress(
             start_epoch=resume.start_epoch,
             best_validation_loss=resume.best_validation_loss,
             best_at=(resume.start_epoch, 0),
@@ -173,11 +173,11 @@ def _check_lr_decay(config: TrainDraftAgentRLConfig) -> None:
 
 
 def _finish(
-    progress: RLTrainingProgress, targets: RLCheckpointTargets,
+    progress: TrainingProgress, targets: RLCheckpointTargets,
 ) -> TrainDraftAgentRLResult:
     best_epoch, best_step = progress.best_at
     best_path = targets.best_path if progress.improved else None
-    _log(
+    log(
         f"Done. Best validation_loss={progress.best_validation_loss:.4f} at epoch {best_epoch} "
         f"step {best_step}; best checkpoint: {best_path or 'none written by this run'} "
         f"(generation {targets.generation})"

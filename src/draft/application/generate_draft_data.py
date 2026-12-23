@@ -29,6 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
+from draft.application.progress_log import format_duration, log
 from draft.domain.agent_mix import format_agent_mix
 from draft.domain.draft_record import Booster, Drafter, DraftGeometry, DraftRecord
 from draft.infrastructure.draft_record_io import append_record, count_complete_records
@@ -46,18 +47,6 @@ POD_SIZE = 8
 PACKS = 3
 
 
-def _format_duration(seconds: float) -> str:
-    """Compact h/m/s duration, e.g. '4m12s' or '1h03m'."""
-    seconds = int(seconds)
-    if seconds < 60:
-        return f"{seconds}s"
-    minutes, secs = divmod(seconds, 60)
-    if minutes < 60:
-        return f"{minutes}m{secs:02d}s"
-    hours, minutes = divmod(minutes, 60)
-    return f"{hours}h{minutes:02d}m"
-
-
 def _progress_line(
     count: int, target: int, rate_per_min: float, elapsed: float,
 ) -> str:
@@ -70,17 +59,12 @@ def _progress_line(
     parts = [
         f"  {count}/{target} drafts recorded",
         f"{rate_per_min:.1f}/min",
-        f"{_format_duration(elapsed)} elapsed",
+        f"{format_duration(elapsed)} elapsed",
     ]
     remaining = target - count
     if rate_per_min > 0 and remaining > 0:
-        parts.append(f"ETA ~{_format_duration(remaining / rate_per_min * 60)}")
+        parts.append(f"ETA ~{format_duration(remaining / rate_per_min * 60)}")
     return " | ".join(parts)
-
-
-def _log(message: str) -> None:
-    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    print(f"[{timestamp}] {message}", flush=True)
 
 
 @dataclass(kw_only=True)
@@ -359,13 +343,13 @@ def build_labeler(
     run instead of once per consumer. Omitted, the labeler builds its own, which
     is what a single-use caller wants.
     """
-    import torch
 
+    from run_files.torch_training import select_device
     from sealed.application.deck_building import Builder
     from sealed.infrastructure.card_files import ConvertedCards
     from sealed.infrastructure.checkpoints import load_scorer
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = select_device()
     if locator is None:
         locator = ConvertedCards(
             config.cards_path, card_embeddings_path=config.card_embeddings_path,
@@ -512,7 +496,7 @@ class GenerateDraftDataSupervisor:
         count = count_complete_records(out_path) if self._config.resume else 0
         target = self._config.n_drafts
         if count >= target:
-            _log(f"Already have {count} >= {target} records in {out_path}; nothing to do.")
+            log(f"Already have {count} >= {target} records in {out_path}; nothing to do.")
             return count
 
         labeler = self._labeler if self._labeler is not None else build_labeler(self._config)
@@ -529,13 +513,13 @@ class GenerateDraftDataSupervisor:
         launch = self._launch_worker or self._default_launch_worker(external_labels)
 
         self._install_signal_handlers()
-        _log(
+        log(
             f"Run {self._run_id}: generating {target - count} more drafts "
             f"(have {count}) -> {out_path}"
         )
         if self._registry is not None:
             for label in sorted(self._config.agent_checkpoints):
-                _log(
+                log(
                     f"  model agent: {label} -> "
                     f"{self._config.agent_checkpoints[label]} "
                     f"(pick-mode={self._config.pick_mode}"
@@ -555,9 +539,9 @@ class GenerateDraftDataSupervisor:
         elapsed = time.monotonic() - start_time
         produced = count - start_count
         rate = produced / elapsed * 60 if elapsed > 0 else 0.0
-        _log(
+        log(
             f"Done: {count} records in {out_path} "
-            f"({produced} this run in {_format_duration(elapsed)}, {rate:.1f}/min)"
+            f"({produced} this run in {format_duration(elapsed)}, {rate:.1f}/min)"
         )
         return count
 
@@ -589,7 +573,7 @@ class GenerateDraftDataSupervisor:
             exited_cleanly = yield from self._serve_worker(proc, labeler)
             if not self._shutdown.is_set():
                 reason = "exited" if exited_cleanly else "crashed"
-                _log(f"Worker {reason} (code {self._returncode(proc)}); restarting...")
+                log(f"Worker {reason} (code {self._returncode(proc)}); restarting...")
 
     def _serve_worker(
         self, proc: Any, labeler: DeckLabeler,
@@ -628,7 +612,7 @@ class GenerateDraftDataSupervisor:
         try:
             record = assemble_record(transcript, self._run_id, labeler)
         except Exception as exc:  # malformed transcript — skip, keep going
-            _log(f"Skipping unparseable transcript: {exc}")
+            log(f"Skipping unparseable transcript: {exc}")
             return None
         # A completed draft resets the consecutive-fault counter and
         # discards that draft's trackers (FR-016).
@@ -674,7 +658,7 @@ class GenerateDraftDataSupervisor:
                 # STATUS_EVERY drafts report throughput + ETA.
                 if produced == 1 or count % self.STATUS_EVERY == 0:
                     now = time.monotonic()
-                    _log(_progress_line(
+                    log(_progress_line(
                         count, target, windowed_rate(now, count),
                         now - start_time,
                     ))
@@ -698,7 +682,7 @@ class GenerateDraftDataSupervisor:
             # A pick-request sentinel with invalid fields is a protocol desync we
             # cannot answer; force a worker restart (the gen-1 crash path) and
             # count it as a fault.
-            _log(f"ERROR malformed pick request — dropping draft, restarting worker: {exc}")
+            log(f"ERROR malformed pick request — dropping draft, restarting worker: {exc}")
             self._register_fault("")
             raise _WorkerRestart from exc
         if request is not None:
@@ -706,7 +690,7 @@ class GenerateDraftDataSupervisor:
             return True
         notice = parse_abandoned(line)
         if notice is not None:
-            _log(
+            log(
                 f"ERROR worker abandoned draft {notice.draft_id}: {notice.reason} "
                 "— not recorded"
             )
@@ -722,7 +706,7 @@ class GenerateDraftDataSupervisor:
         try:
             card = self._registry.pick(request)
         except PickFault as exc:
-            _log(
+            log(
                 f"ERROR pick fault on draft {request.draft_id} seat {request.seat} "
                 f"(pack {request.pack_number} pick {request.pick_number}): {exc} "
                 "— draft abandoned, not recorded"

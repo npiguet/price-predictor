@@ -17,19 +17,15 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
 
+from draft.application.progress_log import log
+
 if TYPE_CHECKING:
     from sealed.application.deck_building import Builder
-
-
-def _log(message: str) -> None:
-    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    print(f"[{timestamp}] {message}", flush=True)
 
 
 @dataclass(frozen=True)
@@ -130,14 +126,14 @@ def draft_pools_from_corpus(path: Path, limit: int) -> list[list[str]]:
 
 def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
     """Build each pool with picker + two deck searches, score, and diagnose."""
-    import torch
 
+    from run_files.torch_training import select_device
     from sealed.application.deck_building import Builder, score_decks
     from sealed.domain.deck_search import NONLAND_DECK_SIZE
     from sealed.infrastructure.card_files import ConvertedCards
     from sealed.infrastructure.checkpoints import load_scorer
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = select_device()
     locator = ConvertedCards(
         config.cards_path, card_embeddings_path=config.card_embeddings_path
     )
@@ -145,17 +141,17 @@ def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
     scorer = load_scorer(config.scorer_checkpoint, device)
     picker = Builder.picking(config.picker_checkpoint, locator)
     search = Builder.searching(scorer, locator)
-    _log(f"Loaded scorer + picker on {device}")
+    log(f"Loaded scorer + picker on {device}")
 
     pools = _source_pools(config)
-    _log(f"Sourced {len(pools)} pools; building picker + 2 deck searches each...")
+    log(f"Sourced {len(pools)} pools; building picker + 2 deck searches each...")
 
     def scores_of(pool: list[str]) -> list[float]:
         builds = (builder.build(pool) for builder in (picker, search, search))
         return score_decks(scorer, [deck for deck in builds if deck is not None], locator)
 
     scored = _score_buildable(pools, picker, scores_of)
-    _log(
+    log(
         f"Done: {len(scored)} pools scored "
         f"({len(pools) - len(scored)} skipped for < {NONLAND_DECK_SIZE} embeddable cards)"
     )
@@ -177,7 +173,7 @@ def _score_buildable(
         if builder.can_build(pool):
             scored.append(scores_of(pool))
         if i % report_every == 0 or i == total:
-            _log(f"  {i}/{total} pools  ({len(scored)} scored, {i - len(scored)} skipped)")
+            log(f"  {i}/{total} pools  ({len(scored)} scored, {i - len(scored)} skipped)")
     return scored
 
 
@@ -211,7 +207,7 @@ def fresh_draft_pools(set_code: str | None, limit: int) -> list[list[str]]:
     collector = _FreshPools(limit)
     attempts = 0
     max_attempts = 50  # bound restarts so a broken Forge can't loop forever
-    _log(f"Drafting fresh pools (target {limit}, set={set_code or 'random per draft'})...")
+    log(f"Drafting fresh pools (target {limit}, set={set_code or 'random per draft'})...")
     while len(collector.pools) < limit and attempts < max_attempts:
         attempts += 1
         proc = connector.start(DraftWorkerLaunch(agent_mix=mix, set_code=set_code))
@@ -220,7 +216,7 @@ def fresh_draft_pools(set_code: str | None, limit: int) -> list[list[str]]:
                 return collector.pools
         finally:
             kill_process_tree(proc)
-    _log(f"  collected {len(collector.pools)} pools from {collector.drafts} drafts")
+    log(f"  collected {len(collector.pools)} pools from {collector.drafts} drafts")
     return collector.pools
 
 
@@ -257,9 +253,9 @@ class _FreshPools:
         for pool in _draft_pools(transcript):
             self.pools.append(pool)
             if len(self.pools) >= self.limit:
-                _log(f"  collected {len(self.pools)} pools from {self.drafts + 1} drafts")
+                log(f"  collected {len(self.pools)} pools from {self.drafts + 1} drafts")
                 return True
         self.drafts += 1
         if self.drafts % 5 == 0:
-            _log(f"  {self.drafts} drafts -> {len(self.pools)} pools")
+            log(f"  {self.drafts} drafts -> {len(self.pools)} pools")
         return False

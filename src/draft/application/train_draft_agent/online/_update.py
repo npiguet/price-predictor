@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import torch
 
 from draft.application.train_draft_agent._examples import length_bucketed_batches
+from draft.application.train_draft_agent._schedule import LearningRate
 from draft.application.train_draft_agent.online._examples import _Batch, _collate
 from draft.application.train_draft_agent.online._round_loader import RoundBatch
 from draft.domain.agent_model import DraftAgentModel
@@ -51,11 +52,11 @@ class UpdateResult:
 
 @dataclass(frozen=True)
 class Learner:
-    """The live model with the optimizer and LR schedule that step it, once per minibatch."""
+    """The live model with the optimizer and learning rate that step it, once per minibatch."""
 
     model: DraftAgentModel
     optimizer: torch.optim.Optimizer
-    scheduler: torch.optim.lr_scheduler.LambdaLR
+    rate: LearningRate
 
 
 @dataclass(frozen=True)
@@ -101,7 +102,7 @@ def run_update_pass(
         # max_grad_norm and carry no shape information.
         norms = clip_per_group(optimizer, max_norm=settings.max_grad_norm)
         optimizer.step()
-        learner.scheduler.step()
+        learner.rate.step()
         loss_sum += float(loss.detach())
         norm_sum += max(norms.values()) if norms else 0.0
         result.steps += 1

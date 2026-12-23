@@ -23,15 +23,14 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from draft.application.progress_log import log
 from draft.application.train_draft_agent._examples import RANDOM_SEED
-from draft.application.train_draft_agent.imitation._log import _log
 from draft.application.train_draft_agent.imitation._loop import (
     CheckpointTargets,
     ImitationTrainingLoop,
     TrainingData,
     TrainingProgress,
 )
-from draft.application.train_draft_agent.imitation._model_setup import _select_device
 from draft.application.train_draft_agent.imitation._start import (
     build_learner,
     checkpoint_targets,
@@ -40,6 +39,7 @@ from draft.application.train_draft_agent.imitation._start import (
     steps_per_epoch,
 )
 from draft.infrastructure.draft_agent_store import DraftAgentStore
+from run_files.torch_training import select_device
 
 
 @dataclass(kw_only=True)
@@ -106,7 +106,7 @@ class TrainDraftAgentUseCase:
     def execute(self, config: TrainDraftAgentConfig) -> TrainDraftAgentResult:
         torch.manual_seed(RANDOM_SEED)
         np.random.seed(RANDOM_SEED)
-        device = _select_device()
+        device = select_device()
         store = DraftAgentStore()
         _validate_lr_decay(config)
 
@@ -132,7 +132,7 @@ class TrainDraftAgentUseCase:
 def _finish(progress: TrainingProgress, targets: CheckpointTargets) -> TrainDraftAgentResult:
     best_epoch, best_step = progress.best_at
     best_path = targets.best_path if progress.improved else None
-    _log(
+    log(
         f"Done. Best validation_loss={progress.best_validation_loss:.4f} at epoch {best_epoch} "
         f"step {best_step}; best checkpoint: {best_path or 'none written by this run'}"
     )

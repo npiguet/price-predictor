@@ -10,8 +10,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from draft.application.progress_log import log
 from draft.application.train_draft_agent._examples import missing_cards_sample
-from draft.application.train_draft_agent.rl._log import _log
 from draft.domain.draft_record import DraftGeometry, DraftRecord, leave_one_out_rewards
 from draft.domain.pick_state import RawPickState, iter_seat_pick_states
 from sealed.infrastructure.card_files import CardEmbeddingTable, ConvertedCards
@@ -80,7 +80,7 @@ class _Loader:
         self._ingest(critic_only, examples, trajectories, allow_learner=False)
         missing = self._table.missing
         if missing:
-            _log(
+            log(
                 f"Dropped {len(missing)} distinct cards with no .npz "
                 f"embedding (e.g. {missing_cards_sample(missing)})"
             )

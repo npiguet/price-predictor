@@ -12,18 +12,14 @@ from typing import TYPE_CHECKING
 import numpy as np
 import torch
 
+from draft.application.progress_log import log
 from draft.application.train_draft_agent._examples import BatchSource, split_draft_disjoint
-from draft.application.train_draft_agent._schedule import (
-    _make_scheduler,
-    _PlateauLR,
-    _reapply_resume_lr,
-)
+from draft.application.train_draft_agent._schedule import LearningRate
 from draft.application.train_draft_agent.imitation._examples import (
     DraftExample,
     _Loader,
     critic_standardization,
 )
-from draft.application.train_draft_agent.imitation._log import _log
 from draft.application.train_draft_agent.imitation._loop import CheckpointTargets, Learner
 from draft.application.train_draft_agent.imitation._model_setup import (
     CorpusShape,
@@ -67,7 +63,7 @@ def load_corpus(config: TrainDraftAgentConfig) -> PreparedCorpus:
             "Empty training set; need more drafts or a smaller --validation-fraction"
         )
     scale = critic_standardization(training_examples)
-    _log(
+    log(
         f"Examples: {len(training_examples)} training + "
         f"{len(validation_examples)} validation "
         f"(embedding_dim={loader.embedding_dim}, packs={loader.max_packs}, "
@@ -124,19 +120,14 @@ def build_learner(
     )
     if resume.optimizer_state:
         optimizer.load_state_dict(resume.optimizer_state)
-        # Re-apply config.lr (a possible --lr override) so the fresh scheduler
-        # below recaptures its base_lr from it instead of the inherited one.
-        _reapply_resume_lr(optimizer, config.lr)
-    min_lr = config.min_lr if config.min_lr is not None else config.lr * 1e-3
-    plateau = _PlateauLR(
-        base_lr=config.lr, factor=config.lr_decay_factor,
-        min_lr=min_lr, decay_count=resume.lr_decay_count,
-    )
     # Warmup over a fraction of ONE epoch (not epochs*n_steps): with early
     # stopping a run rarely passes epoch ~2-3, so a warmup sized to the max
     # epoch count would never reach full LR.
-    scheduler = _make_scheduler(optimizer, n_steps, config.warmup_frac, plateau)
-    return Learner(model, optimizer, scheduler, plateau)
+    rate = LearningRate(
+        optimizer, config, warmup_steps=n_steps * config.warmup_frac,
+        decays_taken=resume.lr_decay_count,
+    )
+    return Learner(model, optimizer, rate)
 
 
 def checkpoint_targets(

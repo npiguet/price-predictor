@@ -83,15 +83,12 @@ class AgentPickService:
         device=None,
         picking: Picking = Picking(),
     ) -> None:
-        import torch
-
         from draft.infrastructure.draft_agent_store import DraftAgentStore
+        from run_files.torch_training import select_device
 
         # This constructor owns the model it loads, so it also owns its mode
         # and placement (``from_model`` deliberately does not).
-        device = device or torch.device(
-            "cuda" if torch.cuda.is_available() else "cpu"
-        )
+        device = device or select_device()
         model = DraftAgentStore().load_model(checkpoint_path, device)
         self._init(model, locator, device=device, picking=picking)
 

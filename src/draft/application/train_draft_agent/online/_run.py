@@ -30,6 +30,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from draft.application.progress_log import log
+from draft.application.train_draft_agent._schedule import LearningRate
 from draft.application.train_draft_agent.online._advantages import assign_advantages
 from draft.application.train_draft_agent.online._anchor_window import AnchorWindow
 from draft.application.train_draft_agent.online._checkpoints import (
@@ -43,7 +45,6 @@ from draft.application.train_draft_agent.online._diagnostics import (
     SweepSettings,
     diagnostics_sweep,
 )
-from draft.application.train_draft_agent.online._log import _log
 from draft.application.train_draft_agent.online._round_loader import RoundBatch, RoundLoader
 from draft.application.train_draft_agent.online._round_report import (
     RoundDiagnostics,
@@ -175,7 +176,6 @@ class _OnlineRun:
     seeded: SeededRun
     policies: SweepPolicies
     learner: Learner
-    plateau: Any
     loader: RoundLoader
     checkpoints: CheckpointSource
     field: _DraftField
@@ -242,21 +242,21 @@ class TrainDraftAgentOnlineUseCase:
         )
         loader = RoundLoader(locator)
         generation = base_generation(loaded.starting_checkpoint.rl_metadata)
-        learner, plateau = build_optimisation(config, loaded.policies.model)
+        learner = build_optimisation(config, loaded.policies.model)
         field = self._build_field(config, loaded, locator, seeded.temperature)
         startup = ResolvedStartup(
             run_id=field.supervisor.run_id, anchor=seeded.anchor, generation=generation,
             device=loaded.device, embedding_dim=loaded.embedding_dim,
         )
         for line in format_startup_echo(config, startup=startup):
-            _log(line)
+            log(line)
 
         window = AnchorWindow(config.anchor_window, config.learner_label, seeded.anchor)
         config.output_path.parent.mkdir(parents=True, exist_ok=True)
         config.checkpoint_dir.mkdir(parents=True, exist_ok=True)
         return _OnlineRun(
             config=config, seeded=seeded, policies=loaded.policies, learner=learner,
-            plateau=plateau, loader=loader,
+            loader=loader,
             checkpoints=CheckpointSource(
                 store=loaded.store, model=learner.model, optimizer=learner.optimizer,
                 config=config, starting_checkpoint=loaded.starting_checkpoint,
@@ -422,7 +422,7 @@ class TrainDraftAgentOnlineUseCase:
             tally.total_picks += len(batch.examples)
             self._update(run, batch, diag)
         diag.train_seconds = time.monotonic() - train_start
-        diag.lr = run.plateau.current_lr()
+        diag.lr = run.learner.rate.current
         return diag
 
     @staticmethod
@@ -451,14 +451,14 @@ class TrainDraftAgentOnlineUseCase:
         diag.label_means = window.label_means()
         diag.window_drafts = window.window_drafts
         for line in format_round_lines(diag):
-            _log(line)
+            log(line)
         return is_best
 
     def _save_round(self, run: _OnlineRun, tally: _RunTally, is_best: bool) -> None:
         """``latest.pt`` every round, a best on a new best margin, a snapshot every N rounds."""
-        stamp = CheckpointStamp(rounds=tally.rounds, lr_decay_count=run.plateau.decay_count)
+        stamp = CheckpointStamp(rounds=tally.rounds, lr_decay_count=run.learner.rate.decays_taken)
         _write_checkpoint(run.checkpoints, stamp, run.latest_path)
-        _log(f"saved {run.latest_path} (round {tally.rounds - 1})")
+        log(f"saved {run.latest_path} (round {tally.rounds - 1})")
         if is_best:
             tally.best_path = self._write_best(
                 run.checkpoints, stamp,
@@ -475,20 +475,18 @@ class TrainDraftAgentOnlineUseCase:
         counter, so patience can only fire at the floor (FR-035). Both knobs are
         None unless the operator armed them.
         """
-        from draft.application.train_draft_agent._schedule import _maybe_decay
-
-        config, window, plateau = run.config, run.window, run.plateau
-        new_lr = _maybe_decay(window.rounds_since_best, config.lr_decay_patience, plateau)
+        config, window, rate = run.config, run.window, run.learner.rate
+        new_lr = rate.after_eval(window.rounds_since_best)
         if new_lr is not None:
-            _log(
-                f"LR decay #{plateau.decay_count} -> {new_lr:.2e} after "
+            log(
+                f"LR decay #{rate.decays_taken} -> {new_lr:.2e} after "
                 f"{config.lr_decay_patience} rounds without a new best "
                 "margin"
             )
             window.note_lr_decay()
             return False
         if config.patience is not None and window.rounds_since_best >= config.patience:
-            _log(f"Stopping: {_stop_reason(config, plateau)}")
+            log(f"Stopping: {_stop_reason(config, rate)}")
             return True
         return False
 
@@ -498,7 +496,7 @@ class TrainDraftAgentOnlineUseCase:
         """The final snapshot and the closing summary, on every termination path."""
         tally.snapshot_path = self._snapshot(
             run.checkpoints,
-            CheckpointStamp(rounds=tally.rounds, lr_decay_count=run.plateau.decay_count),
+            CheckpointStamp(rounds=tally.rounds, lr_decay_count=run.learner.rate.decays_taken),
         )
         outcome = RunOutcome(
             rounds=tally.rounds, total_drafts=tally.total_drafts,
@@ -508,13 +506,13 @@ class TrainDraftAgentOnlineUseCase:
         for line in format_final_summary(
             outcome, elapsed=time.monotonic() - run.start_time, window=run.window,
         ):
-            _log(line)
+            log(line)
 
     @staticmethod
     def _snapshot(source: CheckpointSource, stamp: CheckpointStamp) -> Path:
         path = source.config.checkpoint_dir / f"{datetime.now().strftime('%Y%m%d_%H%M%S')}.pt"
         _write_checkpoint(source, stamp, path)
-        _log(f"snapshot {path} (round {stamp.rounds})")
+        log(f"snapshot {path} (round {stamp.rounds})")
         return path
 
     @staticmethod
@@ -530,13 +528,13 @@ class TrainDraftAgentOnlineUseCase:
         """
         path = source.config.checkpoint_dir / f"best_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pt"
         _write_checkpoint(source, stamp, path)
-        _log(f"best {path} (round {round_index}, margin {_fmt_margin(margin)})")
+        log(f"best {path} (round {round_index}, margin {_fmt_margin(margin)})")
         return path
 
 
-def _stop_reason(config: TrainDraftAgentOnlineConfig, plateau: Any) -> str:
+def _stop_reason(config: TrainDraftAgentOnlineConfig, rate: LearningRate) -> str:
     """Why patience stopped the run, naming the LR floor when annealing was armed."""
     reason = f"no new best anchor margin for {config.patience} rounds"
     if config.lr_decay_patience is not None:
-        reason += f" at the LR floor ({plateau.current_lr():.2e})"
+        reason += f" at the LR floor ({rate.current:.2e})"
     return reason

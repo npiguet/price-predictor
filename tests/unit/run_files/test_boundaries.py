@@ -29,6 +29,7 @@ _INTERFACES: dict[str, set[str]] = {
     },
     "torch_training": {
         "clip_per_group", "kl_divergence", "masked_log_softmax", "policy_entropy",
+        "select_device",
     },
 }
 

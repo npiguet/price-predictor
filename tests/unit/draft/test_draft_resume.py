@@ -10,9 +10,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import torch
-
-from draft.application.train_draft_agent._schedule import _make_scheduler, _reapply_resume_lr
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from draft.infrastructure.draft_record_io import (
     append_record,
@@ -98,38 +95,6 @@ def test_lr_decay_flags_resolve_from_cli_and_resume(monkeypatch) -> None:
     assert inherited.lr_decay_factor == 0.2
 
 
-def test_resume_lr_override_survives_scheduler_rebuild() -> None:
-    """A --lr override must reach the scheduler's base_lr, not be clobbered.
-
-    Regression: a previous run's LambdaLR bakes ``initial_lr`` into the optimizer
-    param group, which is saved in the optimizer state dict. On resume that stale
-    ``initial_lr`` would override the new --lr unless explicitly dropped, so the
-    warmup scheduler would silently ramp back to the *old* LR on its first step().
-    """
-    model = torch.nn.Linear(4, 4)
-
-    # Original run at the 3e-4 default; its scheduler injects initial_lr=3e-4,
-    # which then lives in the saved optimizer state dict.
-    old_opt = torch.optim.AdamW([{"params": list(model.parameters()), "lr": 3e-4}])
-    _make_scheduler(old_opt, total_steps=1000, warmup_frac=0.05)
-    saved_state = old_opt.state_dict()
-    assert saved_state["param_groups"][0]["initial_lr"] == 3e-4
-
-    # Resume at an overridden 3e-6.
-    new_lr = 3e-6
-    new_opt = torch.optim.AdamW([{"params": list(model.parameters()), "lr": new_lr}])
-    new_opt.load_state_dict(saved_state)
-    _reapply_resume_lr(new_opt, new_lr)
-    scheduler = _make_scheduler(new_opt, total_steps=1000, warmup_frac=0.05)
-
-    assert scheduler.base_lrs == [new_lr]          # base recaptured from --lr
-    new_opt.step()
-    scheduler.step()
-    # First warmup step is base_lr × (1/warmup_steps), bounded by the new base —
-    # the bug let this jump back to the inherited 3e-4.
-    assert new_opt.param_groups[0]["lr"] <= new_lr
-
-
 # ── generate-draft-data --resume counts model-labeled records (FR-014) ──
 
 def _record(draft_id: str, agent: str) -> DraftRecord:
@@ -159,4 +124,3 @@ def test_abandoned_draft_leaves_no_partial_record(tmp_path) -> None:
         append_record(out, _record("d1", "draft-agent"))
         # An abandoned draft writes nothing — the file ends cleanly after d1.
     assert count_complete_records(path) == 1
-

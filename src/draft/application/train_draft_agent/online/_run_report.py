@@ -8,12 +8,10 @@ from typing import TYPE_CHECKING
 
 import torch
 
+from draft.application.progress_log import format_duration
+from draft.application.train_draft_agent._schedule import lr_floor
 from draft.application.train_draft_agent.online._anchor_window import AnchorWindow
-from draft.application.train_draft_agent.online._config_validation import (
-    resolve_min_lr,
-    window_rounds,
-)
-from draft.application.train_draft_agent.online._log import _fmt_dur
+from draft.application.train_draft_agent.online._config_validation import window_rounds
 from draft.application.train_draft_agent.online._round_report import _fmt_margin
 
 if TYPE_CHECKING:
@@ -26,7 +24,7 @@ def _format_run_control(config: TrainDraftAgentOnlineConfig) -> str:
     if config.patience is not None:
         parts.append(f"patience {config.patience} rounds")
     if config.lr_decay_patience is not None:
-        floor = resolve_min_lr(config.lr, config.min_lr)
+        floor = lr_floor(config)
         parts.append(
             f"lr decay x{config.lr_decay_factor} after "
             f"{config.lr_decay_patience} rounds, floor {floor:.1e}"
@@ -131,7 +129,7 @@ def format_final_summary(
     """The FR-019 closing block, printed on every termination path."""
     lines = [
         f"Done after {outcome.rounds} rounds | {outcome.total_drafts} drafts | "
-        f"{outcome.learner_picks} learner picks | {_fmt_dur(elapsed)}",
+        f"{outcome.learner_picks} learner picks | {format_duration(elapsed)}",
         f"  latest checkpoint : {outcome.latest_path}",
     ]
     if outcome.snapshot_path is not None:

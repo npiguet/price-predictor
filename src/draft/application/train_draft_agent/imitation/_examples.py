@@ -10,8 +10,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from draft.application.progress_log import format_duration, log
 from draft.application.train_draft_agent._examples import missing_cards_sample
-from draft.application.train_draft_agent.imitation._log import _fmt_dur, _log
 from draft.domain.agent_model import CriticScale
 from draft.domain.draft_record import DraftGeometry, DraftRecord, leave_one_out_rewards
 from draft.domain.pick_state import RawPickState, iter_seat_pick_states
@@ -75,9 +75,9 @@ class _LoadProgress:
         rate = (ri - self._last_ri) / interval if interval > 0 else 0.0
         eta = (self._total - ri) / rate if rate > 0 else 0.0
         self._last_ri, self._last_t = ri, now
-        _log(
+        log(
             f"  loaded {ri}/{self._total} drafts -> {n_examples} examples "
-            f"({rate:.0f} drafts/s, ETA {_fmt_dur(eta)})"
+            f"({rate:.0f} drafts/s, ETA {format_duration(eta)})"
         )
 
 
@@ -106,13 +106,13 @@ class _Loader:
         examples: list[DraftExample] = []
         total = len(records)
         progress = _LoadProgress(total)
-        _log(f"Building examples from {total} drafts...")
+        log(f"Building examples from {total} drafts...")
         for ri, record in enumerate(records, start=1):
             self._emit_record(record, ri - 1, examples)
             progress.after(ri, len(examples))
         missing = self._table.missing
         if missing:
-            _log(
+            log(
                 f"Dropped {len(missing)} distinct cards with no .npz "
                 f"embedding (e.g. {missing_cards_sample(missing)})"
             )

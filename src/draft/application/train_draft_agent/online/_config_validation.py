@@ -322,11 +322,6 @@ def window_rounds(config: TrainDraftAgentOnlineConfig) -> int:
     return max(1, math.ceil(config.anchor_window / config.drafts_per_round))
 
 
-def resolve_min_lr(lr: float, min_lr: float | None) -> float:
-    """The annealing floor, defaulting to ``lr × 1e-3`` as the gen-1 trainer does."""
-    return min_lr if min_lr is not None else lr * 1e-3
-
-
 def check_embedding_width(
     agent_config: Any, config: TrainDraftAgentOnlineConfig,
 ) -> int:

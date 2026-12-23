@@ -11,14 +11,16 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 
+from draft.application.progress_log import format_duration, log
 from draft.application.train_draft_agent._examples import BatchSource
 from draft.application.train_draft_agent.rl._advantages import gae_advantages
 from draft.application.train_draft_agent.rl._examples import RLExample
-from draft.application.train_draft_agent.rl._log import _STEP_LOG_INTERVAL, _fmt_dur, _log
 from draft.application.train_draft_agent.rl._loss import _collate
 from draft.domain.agent_model import DraftAgentModel
 
 _GAMMA = 1.0  # draft reward is terminal, so the return is R (research D2).
+
+_STEP_LOG_INTERVAL = 15.0  # seconds between progress lines
 
 
 @dataclass(frozen=True)
@@ -85,9 +87,9 @@ class _PassProgress:
         n = self._n
         rate = done / (now - self._start) if now > self._start else 0.0
         eta = (n - done) / rate if rate > 0 else 0.0
-        _log(
+        log(
             f"  {self._label}: {done}/{n} picks ({rate:.0f}/s, ETA "
-            f"{_fmt_dur(eta)}) | {approx.summary()}"
+            f"{format_duration(eta)}) | {approx.summary()}"
         )
         self._last_log = now
 
@@ -143,7 +145,7 @@ def _precompute_advantages(
     if not flat:
         return
     label = f"epoch {epoch} GAE precompute" if epoch is not None else "GAE precompute"
-    _log(f"{label}: critic forward over {len(flat)} learner picks...")
+    log(f"{label}: critic forward over {len(flat)} learner picks...")
     t0 = time.monotonic()
     _critic_values(model, flat, refresh.critic_pass, log_label=label)
     source = refresh.critic_pass.source
@@ -162,9 +164,9 @@ def _precompute_advantages(
     all_adv = np.concatenate(adv_chunks) if adv_chunks else np.zeros(0)
     if all_adv.size:
         abs_adv = np.abs(all_adv)
-        _log(
+        log(
             f"{label}: advantage mean={all_adv.mean():+.3f} std={all_adv.std():.3f} "
             f"|A|>0.1={np.mean(abs_adv > 0.1):.1%} |A|>0.5={np.mean(abs_adv > 0.5):.1%} "
             f"max|A|={abs_adv.max():.2f}"
         )
-    _log(f"{label}: done in {_fmt_dur(time.monotonic() - t0)}")
+    log(f"{label}: done in {format_duration(time.monotonic() - t0)}")

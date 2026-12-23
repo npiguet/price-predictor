@@ -1,19 +1,20 @@
-"""The gen-2 RL trainer's timestamped log line, duration format and progress cadence.
-"""
+"""The timestamped lines the draft commands print, and how a duration reads in one."""
 
 from __future__ import annotations
 
 from datetime import datetime
 
-_STEP_LOG_INTERVAL = 15.0
+__all__ = ["format_duration", "log"]
 
 
-def _log(message: str) -> None:
+def log(message: str) -> None:
+    """Print ``[YYYY-MM-DD HH:MM:SS] message``, flushed, so a redirected run can be followed."""
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     print(f"[{timestamp}] {message}", flush=True)
 
 
-def _fmt_dur(seconds: float) -> str:
+def format_duration(seconds: float) -> str:
+    """``42s``, ``4m12s`` or ``1h03m``."""
     seconds = int(seconds)
     if seconds < 60:
         return f"{seconds}s"

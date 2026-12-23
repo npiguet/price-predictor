@@ -13,20 +13,21 @@ from typing import TYPE_CHECKING, Any
 
 import torch
 
+from draft.application.progress_log import format_duration, log
 from draft.application.train_draft_agent._examples import (
     RANDOM_SEED,
     BatchSource,
     length_bucketed_batches,
 )
-from draft.application.train_draft_agent._schedule import _maybe_decay, _PlateauLR
+from draft.application.train_draft_agent._schedule import LearningRate, TrainingProgress
 from draft.application.train_draft_agent.rl._advantage_refresh import (
+    _STEP_LOG_INTERVAL,
     AdvantageRefresh,
     CriticPass,
     _precompute_advantages,
 )
 from draft.application.train_draft_agent.rl._coefficients import _CoefSchedule
 from draft.application.train_draft_agent.rl._examples import RLExample
-from draft.application.train_draft_agent.rl._log import _STEP_LOG_INTERVAL, _fmt_dur, _log
 from draft.application.train_draft_agent.rl._loss import (
     LossSettings,
     PolicyPair,
@@ -35,6 +36,7 @@ from draft.application.train_draft_agent.rl._loss import (
 )
 from draft.application.train_draft_agent.rl._validation import _validate, _ValidationReport
 from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
+from run_files.torch_training import clip_per_group
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent.rl._run import TrainDraftAgentRLConfig
@@ -42,13 +44,12 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class RLLearner:
-    """The model and its KL reference, the optimizer, the LR schedule and plateau
-    controller that step it, and the entropy and KL coefficient schedules."""
+    """The model and its KL reference, the optimizer and learning rate that step
+    it, and the entropy and KL coefficient schedules."""
 
     models: PolicyPair
     optimizer: torch.optim.Optimizer
-    scheduler: torch.optim.lr_scheduler.LambdaLR
-    plateau: _PlateauLR
+    rate: LearningRate
     entropy_sched: _CoefSchedule
     kl_sched: _CoefSchedule
 
@@ -82,29 +83,6 @@ class RLCheckpointTargets:
     generation: int
 
 
-@dataclass
-class RLTrainingProgress:
-    """The run's best validation loss, where it was reached, and the evals since."""
-
-    start_epoch: int
-    best_validation_loss: float
-    best_at: tuple[int, int]
-    evals_since_best: int = 0
-    improved: bool = False  # whether an eval of this run set the best
-
-    def record(self, loss: float, epoch: int, step: int) -> bool:
-        """Count one eval's ``loss``; True when it is a new best."""
-        new_best = loss < self.best_validation_loss
-        if new_best:
-            self.best_validation_loss = loss
-            self.best_at = (epoch, step)
-            self.improved = True
-            self.evals_since_best = 0
-        else:
-            self.evals_since_best += 1
-        return new_best
-
-
 class _StepLog:
     """One epoch's progress lines: one every ``_STEP_LOG_INTERVAL`` seconds, never
     on the epoch's last step."""
@@ -120,10 +98,10 @@ class _StepLog:
             nb = self._n_batches
             overall = step / (now - self._epoch_start)
             eta = (nb - step) / overall if overall > 0 else 0.0
-            _log(
+            log(
                 f"  epoch {epoch} step {step}/{nb} "
                 f"({step / nb * 100:.0f}%) total={float(total.detach()):.4f} "
-                f"ETA {_fmt_dur(eta)}"
+                f"ETA {format_duration(eta)}"
             )
             self._last_log = now
 
@@ -163,10 +141,10 @@ class RLTrainingLoop:
             CriticPass(data.source, config.batch_size), config.gae_lambda,
         )
 
-    def run(self, progress: RLTrainingProgress) -> None:
+    def run(self, progress: TrainingProgress) -> None:
         """Train from ``progress.start_epoch`` for up to ``config.epochs`` epochs."""
         config = self._config
-        _log(
+        log(
             f"Training: up to {config.epochs} epochs, {self._data.n_steps} steps/epoch; "
             f"eval every {self._eval_interval} steps (~{self._evals_per_epoch}/epoch); "
             f"patience {config.patience}"
@@ -175,7 +153,7 @@ class RLTrainingLoop:
             if self._run_epoch(epoch, progress):
                 break
 
-    def _run_epoch(self, epoch: int, progress: RLTrainingProgress) -> bool:
+    def _run_epoch(self, epoch: int, progress: TrainingProgress) -> bool:
         """A GAE refresh, then one pass over the training set; True when early
         stop fires."""
         model = self._learner.models.model
@@ -204,13 +182,12 @@ class RLTrainingLoop:
         out = _compute_loss(learner.models, batch, learner.loss_settings(self._config))
         learner.optimizer.zero_grad()
         out.total.backward()
-        for group in learner.optimizer.param_groups:
-            torch.nn.utils.clip_grad_norm_(group["params"], self._config.max_grad_norm)
+        clip_per_group(learner.optimizer, max_norm=self._config.max_grad_norm, read=False)
         learner.optimizer.step()
-        learner.scheduler.step()
+        learner.rate.step()
         return out.total
 
-    def _evaluate(self, epoch: int, step: int, progress: RLTrainingProgress) -> bool:
+    def _evaluate(self, epoch: int, step: int, progress: TrainingProgress) -> bool:
         """Validate, update the coefficients, decay the LR on a plateau and save
         latest/best; True when early stop is reached."""
         learner = self._learner
@@ -230,7 +207,7 @@ class RLTrainingLoop:
 
     def _log_eval(self, epoch: int, step: int, report: _ValidationReport) -> None:
         learner = self._learner
-        _log(
+        log(
             f"  eval epoch {epoch} step {step}/{self._data.n_steps} | "
             f"validation_loss={report.loss:.4f} policy={report.policy:.4f} "
             f"value={report.value:.4f} entropy={report.entropy:.4f} "
@@ -238,14 +215,14 @@ class RLTrainingLoop:
             f"kl_coef={learner.kl_sched.coef:.4g}"
         )
 
-    def _apply_plateau(self, progress: RLTrainingProgress) -> None:
-        plateau = self._learner.plateau
-        new_lr = _maybe_decay(progress.evals_since_best, self._config.lr_decay_patience, plateau)
+    def _apply_plateau(self, progress: TrainingProgress) -> None:
+        rate = self._learner.rate
+        new_lr = rate.after_eval(progress.evals_since_best)
         if new_lr is not None:
-            _log(f"  LR decay #{plateau.decay_count} -> {new_lr:.2e}")
+            log(f"  LR decay #{rate.decays_taken} -> {new_lr:.2e}")
             progress.evals_since_best = 0
 
-    def _save(self, path: Path, epoch: int, progress: RLTrainingProgress) -> None:
+    def _save(self, path: Path, epoch: int, progress: TrainingProgress) -> None:
         learner = self._learner
         model = learner.models.model
         scale = self._data.source.critic_scale
@@ -254,16 +231,16 @@ class RLTrainingLoop:
             DraftAgentSnapshot(
                 model, learner.optimizer, epoch, progress.best_validation_loss, model.config,
                 critic_mean=scale.mean, critic_std=scale.std,
-                training_config=targets.training_config, lr_decay_count=learner.plateau.decay_count,
+                training_config=targets.training_config, lr_decay_count=learner.rate.decays_taken,
                 rl_metadata=_rl_metadata(self._config, targets.generation),
             ),
             path,
         )
 
-    def _early_stop(self, progress: RLTrainingProgress) -> bool:
+    def _early_stop(self, progress: TrainingProgress) -> bool:
         stop = progress.evals_since_best >= self._config.patience
         if stop:
-            _log(
+            log(
                 f"Early stop: {progress.evals_since_best} evals without validation "
                 f"improvement (--patience={self._config.patience})"
             )

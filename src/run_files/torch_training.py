@@ -1,4 +1,4 @@
-"""Shared torch training primitives: masked policy distributions + gradient clipping.
+"""Shared torch training primitives: the device, masked policy distributions, gradient clipping.
 
 The shared home for the small torch helpers every policy-gradient trainer in the
 repository needs: ``sealed``'s picker and scorer, ``draft``'s agent, RL and online
@@ -16,7 +16,18 @@ from __future__ import annotations
 
 import torch
 
-__all__ = ["clip_per_group", "kl_divergence", "masked_log_softmax", "policy_entropy"]
+__all__ = [
+    "clip_per_group",
+    "kl_divergence",
+    "masked_log_softmax",
+    "policy_entropy",
+    "select_device",
+]
+
+
+def select_device() -> torch.device:
+    """The GPU when there is one, else the CPU."""
+    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
 def masked_log_softmax(logits: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:

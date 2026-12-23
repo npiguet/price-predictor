@@ -1,4 +1,4 @@
-"""The gen-1 model's start: the device, and a fresh model, a ``--resume`` or a
+"""The gen-1 model's start: a fresh model, a ``--resume`` or a
 ``--checkpoint`` starting checkpoint, each checked against the cache's embedding width.
 """
 
@@ -8,18 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import torch
-
 from draft.application.train_draft_agent._examples import require_embedding_width
 from draft.domain.agent_model import CriticScale, DraftAgentConfig, DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentStore, LoadedDraftAgentCheckpoint
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent.imitation._run import TrainDraftAgentConfig
-
-
-def _select_device() -> torch.device:
-    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
 @dataclass
