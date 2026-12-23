@@ -1,4 +1,7 @@
-"""Two full online-GRPO rounds end-to-end against a fake worker (no JVM, no GPU).
+"""Two full online-GRPO rounds end-to-end against a fake worker: no JVM, and no GPU
+(torch is told there is none for the whole module).
+
+The two rounds run once; the tests that only read what they left share them.
 
 Drives :class:`TrainDraftAgentOnlineUseCase` over stub Forge transcripts using
 the ``tests/integration/test_draft_supervisor_restart.py`` fake-worker pattern.
@@ -9,8 +12,11 @@ loadable gen-3 one, round 2 trained on drafts generated *after* round 1's update
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -85,14 +91,22 @@ class _VaryingLabeler:
         return ["Plains"] * 40, float(self.calls % 7) + 0.5
 
 
-@pytest.fixture
-def cards_path(tmp_path: Path) -> Path:
+@pytest.fixture(scope="module", autouse=True)
+def _no_gpu() -> Iterator[None]:
+    """Before any module-scoped run: a function-scoped patch would come too late for it."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(torch.cuda, "is_available", lambda: False)
+        yield
+
+
+@pytest.fixture(scope="module")
+def cards_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """The stored card embeddings covering every card the fake boosters use.
 
     Letter-keyed, as ``ConvertedCards`` reads a ``cardsfolder``: every
     ``c*`` card sits under ``c/``.
     """
-    folder = tmp_path / "cardsfolder"
+    folder = tmp_path_factory.mktemp("cards") / "cardsfolder"
     letter = folder / "c"
     letter.mkdir(parents=True)
     rng = np.random.default_rng(0)
@@ -105,14 +119,14 @@ def cards_path(tmp_path: Path) -> Path:
     return folder
 
 
-@pytest.fixture
-def base_checkpoint(tmp_path: Path) -> Path:
+@pytest.fixture(scope="module")
+def base_checkpoint(tmp_path_factory: pytest.TempPathFactory) -> Path:
     config = DraftAgentConfig(
         embedding_dim=EMB_DIM, packs=PACKS, P=PACK_SIZE, n_layers=1, n_heads=1,
     )
     model = DraftAgentModel(config)
     optimizer = torch.optim.AdamW(model.parameters())
-    path = tmp_path / "gen1.pt"
+    path = tmp_path_factory.mktemp("base") / "gen1.pt"
     DraftAgentStore().save_checkpoint(
         DraftAgentSnapshot(
             model, optimizer, 0, 0.0, config, critic_mean=2.5, critic_std=1.5, training_config={},
@@ -130,53 +144,47 @@ class _Inputs:
     base_checkpoint: Path
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def inputs(cards_path: Path, base_checkpoint: Path) -> _Inputs:
     return _Inputs(cards_path, base_checkpoint)
 
 
-@pytest.fixture
-def run(
-    tmp_path: Path, inputs: _Inputs, monkeypatch: pytest.MonkeyPatch, capsys,
-):
-    """Drive two rounds and return (result, captured stdout, paths)."""
-    cards_path, base_checkpoint = inputs.cards_path, inputs.base_checkpoint
-    checkpoint_dir = tmp_path / "models"
-
-    launched: list[int] = []
-    generated: list[str] = []
-
-    def launch():
-        launched.append(len(launched))
-        # One worker serves every round: enough transcripts for both rounds.
-        lines = []
-        for i in range(DRAFTS_PER_ROUND * 4):
-            draft_id = f"d{i}"
-            generated.append(draft_id)
-            lines.append(_transcript(draft_id))
-        return _FakeProc(lines)
-
+def _stub_field(patch: pytest.MonkeyPatch, launch) -> None:
+    """Replace the deck labeler, and the worker launch by ``launch``."""
     labeler = _VaryingLabeler()
-    monkeypatch.setattr(
+    patch.setattr(
         "draft.application.generate_draft_data.build_labeler",
         lambda config, *, locator=None: labeler,
     )
-    monkeypatch.setattr(
+    patch.setattr(
         "draft.application.generate_draft_data.GenerateDraftDataSupervisor."
         "_default_launch_worker",
         lambda self, external_labels: launch,
     )
 
-    corpus = tmp_path / "drafts.jsonl"
+
+@pytest.fixture(scope="module")
+def run(tmp_path_factory: pytest.TempPathFactory, inputs: _Inputs):
+    """Drive two rounds once and return (result, captured stdout, paths)."""
+    folder = tmp_path_factory.mktemp("run")
+    checkpoint_dir = folder / "models"
+    launched: list[int] = []
+
+    def launch():
+        launched.append(len(launched))
+        # One worker serves every round: enough transcripts for both rounds.
+        return _FakeProc([_transcript(f"d{i}") for i in range(DRAFTS_PER_ROUND * 4)])
+
+    corpus = folder / "drafts.jsonl"
     corpus.write_text("", encoding="utf-8")
     config = TrainDraftAgentOnlineConfig(
         learner_label=LEARNER,
-        learner_checkpoint=base_checkpoint,
-        frozen={ANCHOR: base_checkpoint},
+        learner_checkpoint=inputs.base_checkpoint,
+        frozen={ANCHOR: inputs.base_checkpoint},
         mix=[(LEARNER, 5), (ANCHOR, 3), ("forge-r30", 1)],
-        scorer_checkpoint=base_checkpoint,  # existence-checked only; labeler is stubbed
+        scorer_checkpoint=inputs.base_checkpoint,  # existence-checked only; labeler is stubbed
         build_method="search",
-        cards_path=cards_path,
+        cards_path=inputs.cards_path,
         agent_temperatures={LEARNER: 2.0},
         drafts_per_round=DRAFTS_PER_ROUND,
         anchor_window=100,
@@ -187,10 +195,11 @@ def run(
         checkpoint_dir=checkpoint_dir,
         worker_log_dir=checkpoint_dir / "logs",
     )
-
-    rounds = TrainDraftAgentOnlineUseCase().execute(config)
-    out = capsys.readouterr().out
-    return rounds, out, corpus, checkpoint_dir, launched
+    out = io.StringIO()
+    with pytest.MonkeyPatch.context() as patch, contextlib.redirect_stdout(out):
+        _stub_field(patch, launch)
+        rounds = TrainDraftAgentOnlineUseCase().execute(config)
+    return rounds, out.getvalue(), corpus, checkpoint_dir, launched
 
 
 def test_two_rounds_complete(run) -> None:
@@ -312,17 +321,8 @@ def test_best_checkpoint_is_written_once_the_window_fills(
     """With anchor_window == drafts_per_round the window fills on round 0."""
     cards_path, base_checkpoint = inputs.cards_path, inputs.base_checkpoint
     checkpoint_dir = tmp_path / "models"
-    labeler = _VaryingLabeler()
-    monkeypatch.setattr(
-        "draft.application.generate_draft_data.build_labeler",
-        lambda config, *, locator=None: labeler,
-    )
-    monkeypatch.setattr(
-        "draft.application.generate_draft_data.GenerateDraftDataSupervisor."
-        "_default_launch_worker",
-        lambda self, external_labels: (
-            lambda: _FakeProc([_transcript(f"b{i}") for i in range(8)])
-        ),
+    _stub_field(
+        monkeypatch, lambda: _FakeProc([_transcript(f"b{i}") for i in range(8)]),
     )
 
     corpus = tmp_path / "drafts.jsonl"
@@ -359,17 +359,8 @@ def test_the_corpus_is_appended_never_truncated(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """drafts.jsonl is the canonical shared corpus — opening it "w" destroys it."""
-    labeler = _VaryingLabeler()
-    monkeypatch.setattr(
-        "draft.application.generate_draft_data.build_labeler",
-        lambda config, *, locator=None: labeler,
-    )
-    monkeypatch.setattr(
-        "draft.application.generate_draft_data.GenerateDraftDataSupervisor."
-        "_default_launch_worker",
-        lambda self, external_labels: (
-            lambda: _FakeProc([_transcript(f"n{i}") for i in range(4)])
-        ),
+    _stub_field(
+        monkeypatch, lambda: _FakeProc([_transcript(f"n{i}") for i in range(4)]),
     )
 
     corpus = tmp_path / "drafts.jsonl"
