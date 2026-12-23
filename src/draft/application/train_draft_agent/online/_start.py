@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import torch
 
+from draft.application.piloted_drafters import AgentPickService, Picking
 from draft.application.train_draft_agent._schedule import LearningRate
 from draft.application.train_draft_agent.online._config_validation import (
     check_embedding_width,
@@ -115,8 +116,6 @@ def build_pick_services(
     evaluation field, where every agent plays argmax. Naming a frozen label
     anyway buys pod diversity at that price; the operator decides.
     """
-    from draft.application.piloted_drafters import AgentPickService, Picking
-
     services = {}
     for index, (label, path) in enumerate(sorted(config.frozen.items())):
         frozen_temperature = config.temperature_for(label)

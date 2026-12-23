@@ -24,12 +24,14 @@ import numpy as np
 import pytest
 import torch
 
+from draft.application.generate_draft_data import _live_drafts
 from draft.application.train_draft_agent.online import (
     TrainDraftAgentOnlineConfig,
     TrainDraftAgentOnlineUseCase,
+    _run,
 )
 from draft.domain.agent_model import CriticScale
-from draft.infrastructure.draft_worker import DraftTranscript
+from draft.infrastructure.draft_worker import DraftTranscript, DraftWorkerLaunch
 from draft.infrastructure.drafts_corpus import read_records
 from tests.unit.draft.agent_files import run_checkpoints, small_agent, stored
 from tests.unit.draft.fake_worker import FakeDraftWorker
@@ -134,11 +136,8 @@ def inputs(cards_path: Path, base_checkpoint: Path) -> _Inputs:
 def _stub_field(patch: pytest.MonkeyPatch, launch) -> None:
     """Replace the deck labeler, and the worker launch by ``launch``."""
     labeler = _VaryingLabeler()
-    patch.setattr(
-        "draft.application.generate_draft_data.build_labeler",
-        lambda config, *, locator=None: labeler,
-    )
-    patch.setattr("draft.application.generate_draft_data.start_draft_worker", launch)
+    patch.setattr(_run, "deck_labeler", lambda *_args: labeler)
+    patch.setattr(_live_drafts, "start_draft_worker", launch)
 
 
 @pytest.fixture(scope="module")
@@ -146,10 +145,10 @@ def run(tmp_path_factory: pytest.TempPathFactory, inputs: _Inputs):
     """Drive two rounds once and return (result, captured stdout, paths)."""
     folder = tmp_path_factory.mktemp("run")
     checkpoint_dir = folder / "models"
-    launched: list[int] = []
+    launched: list[DraftWorkerLaunch] = []
 
-    def launch(_launch):
-        launched.append(len(launched))
+    def launch(launch):
+        launched.append(launch)
         # One worker serves every round: enough transcripts for both rounds.
         return FakeDraftWorker([_transcript(f"d{i}") for i in range(DRAFTS_PER_ROUND * 4)])
 
@@ -189,6 +188,14 @@ def test_one_resident_worker_serves_both_rounds(run) -> None:
     """Forge's JVM startup is paid once per run, not once per round (FR-005)."""
     _, _, _, _, launched = run
     assert len(launched) == 1
+
+
+def test_the_worker_drafts_the_field_with_a_learner_in_every_pod(run) -> None:
+    _, _, _, checkpoint_dir, [launch] = run
+    assert launch.agent_mix == [(LEARNER, 5), (ANCHOR, 3), ("forge-r30", 1)]
+    assert launch.required_agent == LEARNER
+    assert launch.external_agents == {LEARNER, ANCHOR}
+    assert launch.log_dir == checkpoint_dir / "logs"
 
 
 def test_every_round_logs_all_four_axes(run) -> None:

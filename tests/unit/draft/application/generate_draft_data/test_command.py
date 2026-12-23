@@ -6,11 +6,17 @@ import pytest
 
 from draft.application.generate_draft_data import (
     GenerateDraftDataConfig,
-    GenerateDraftDataSupervisor,
+    _command,
+    generate_draft_data,
 )
 from draft.infrastructure.drafts_corpus import read_records
 from tests.unit.draft.application.generate_draft_data.live import PoolSizeLabeler, fake_workers
 from tests.unit.draft.fake_worker import FakeDraftWorker, transcript
+
+
+@pytest.fixture(autouse=True)
+def _labeler(monkeypatch):
+    monkeypatch.setattr(_command, "deck_labeler", lambda *_args: PoolSizeLabeler())
 
 
 @pytest.fixture
@@ -20,10 +26,10 @@ def generate(tmp_path, monkeypatch):
 
     def run(n_drafts, *workers, **fields):
         fake_workers(monkeypatch, *workers)
-        count = GenerateDraftDataSupervisor(GenerateDraftDataConfig(
+        count = generate_draft_data(GenerateDraftDataConfig(
             n_drafts=n_drafts, agent_mix=[("forge-full", 1)], cards_path=tmp_path / "cards",
             scorer_checkpoint=tmp_path / "s.pt", output_path=corpus,
-            worker_log_dir=tmp_path / "logs", **fields), labeler=PoolSizeLabeler()).run()
+            worker_log_dir=tmp_path / "logs", **fields))
         return count, [record.draft_id for record in read_records(corpus)]
 
     return run
@@ -61,10 +67,10 @@ def test_without_resume_the_drafts_are_added_to_those_there(generate):
 
 def test_the_worker_drafts_as_the_flags_say(tmp_path, monkeypatch):
     launches = fake_workers(monkeypatch, *_workers(1))
-    GenerateDraftDataSupervisor(GenerateDraftDataConfig(
+    generate_draft_data(GenerateDraftDataConfig(
         n_drafts=1, agent_mix=[("forge-full", 1)], cards_path=tmp_path, set_code="BLB",
         scorer_checkpoint=tmp_path / "s.pt", output_path=tmp_path / "d.jsonl",
-        worker_log_dir=tmp_path / "logs"), labeler=PoolSizeLabeler()).run()
+        worker_log_dir=tmp_path / "logs"))
     [launch] = launches
     assert (launch.agent_mix, launch.set_code, launch.log_dir) == (
         [("forge-full", 1)], "BLB", tmp_path / "logs")
@@ -75,7 +81,7 @@ def test_an_error_while_recording_stops_the_worker(generate, monkeypatch):
     def full(*_args):
         raise OSError("disk full")
 
-    monkeypatch.setattr("draft.application.generate_draft_data.append_record", full)
+    monkeypatch.setattr(_command, "append_record", full)
     worker = FakeDraftWorker([transcript("d1")])
     with pytest.raises(OSError, match="disk full"):
         generate(1, worker)

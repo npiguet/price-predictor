@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
@@ -246,16 +245,10 @@ def load_scoring_kit(models: ModelPaths, build_method: str) -> ScoringKit:
 def _scoring_kit(models: ModelPaths, build_method: str, locator) -> ScoringKit:
     import torch
 
-    from draft.application.generate_draft_data import GenerateDraftDataConfig, build_labeler
+    from draft.application.generate_draft_data import deck_labeler
     from sealed.infrastructure.checkpoints import load_scorer
 
-    labeler = build_labeler(GenerateDraftDataConfig(
-        n_drafts=0, agent_mix=[], scorer_checkpoint=models.scorer,
-        picker_checkpoint=models.picker, cards_path=models.cards_path,
-        build_method=build_method,     # never leave this defaulted: it defaults to picker
-        # The labeler writes nothing; the config's output paths have no default.
-        output_path=Path(os.devnull), worker_log_dir=Path(os.devnull),
-    ), locator=locator)
+    labeler = deck_labeler(models.scorer, build_method, locator, models.picker)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     return ScoringKit(labeler, load_scorer(models.scorer, device), locator)
 

@@ -1,6 +1,6 @@
 """End-to-end generate-draft-data smoke (Forge-dependent).
 
-Drives the real Java ``DraftWorkerMain`` through the supervisor and the real
+Drives the real Java ``DraftWorkerMain`` and the real
 picker/scorer labeler, then checks the corpus is parseable and FR-016
 reconstructable. Skips when the built JAR, model checkpoints, or stored card embeddings are
 absent (so the fast suite and CI without Forge stay green).
@@ -14,7 +14,7 @@ import pytest
 
 from draft.application.generate_draft_data import (
     GenerateDraftDataConfig,
-    GenerateDraftDataSupervisor,
+    generate_draft_data,
 )
 from draft.domain.draft_record import DraftGeometry
 from draft.infrastructure.drafts_corpus import read_records
@@ -52,7 +52,7 @@ def test_generate_two_drafts_end_to_end(tmp_path: Path) -> None:
         worker_log_dir=tmp_path / "logs",
     )
 
-    count = GenerateDraftDataSupervisor(config).run()
+    count = generate_draft_data(config)
     assert count == 2
 
     records = list(read_records(out_path))

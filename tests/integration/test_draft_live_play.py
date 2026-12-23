@@ -15,7 +15,7 @@ import pytest
 
 from draft.application.generate_draft_data import (
     GenerateDraftDataConfig,
-    GenerateDraftDataSupervisor,
+    generate_draft_data,
 )
 from draft.domain.draft_record import DraftGeometry
 from draft.infrastructure.drafts_corpus import read_records
@@ -59,7 +59,7 @@ def test_model_piloted_draft_is_labeled_and_recorded(tmp_path: Path) -> None:
         agent_checkpoints={"draft-agent": _AGENT},
     )
 
-    count = GenerateDraftDataSupervisor(config).run()
+    count = generate_draft_data(config)
     assert count == 1
 
     records = list(read_records(out_path))

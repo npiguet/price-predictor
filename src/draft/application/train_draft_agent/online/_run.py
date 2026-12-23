@@ -24,11 +24,13 @@ the masked-distribution math is
 from __future__ import annotations
 
 import time
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from draft.application.generate_draft_data import LiveDrafts, deck_labeler
+from draft.application.piloted_drafters import AgentRegistry
 from draft.application.progress_log import log
 from draft.application.train_draft_agent._schedule import LearningRate
 from draft.application.train_draft_agent.online._advantages import assign_advantages
@@ -65,6 +67,9 @@ from draft.application.train_draft_agent.online._update import (
 )
 from draft.domain.draft_record import DraftRecord
 from draft.infrastructure.agent_checkpoints import RunCheckpoints
+from draft.infrastructure.draft_worker import DraftWorkerLaunch
+from draft.infrastructure.drafts_corpus import append_record
+from sealed.infrastructure.card_files import ConvertedCards
 
 
 @dataclass(kw_only=True)
@@ -154,15 +159,6 @@ class TrainDraftAgentOnlineConfig:
 # --------------------------------------------------------------------------- #
 
 @dataclass(frozen=True)
-class _DraftField:
-    """The supervisor that drafts every round, with the registry and labeler it was built from."""
-
-    supervisor: Any
-    registry: Any
-    labeler: Any
-
-
-@dataclass(frozen=True)
 class _OnlineRun:
     """Everything startup builds that the rounds read."""
 
@@ -172,9 +168,9 @@ class _OnlineRun:
     learner: Learner
     loader: RoundLoader
     checkpoints: OnlineCheckpoints
-    field: _DraftField
+    drafts: LiveDrafts
     window: AnchorWindow
-    records: Iterator[DraftRecord]
+    records: Generator[DraftRecord, None, None]
     update_settings: UpdateSettings
     sweep_settings: SweepSettings
     start_time: float
@@ -221,9 +217,7 @@ class TrainDraftAgentOnlineUseCase:
     # --- startup ---
 
     def _start(self, config: TrainDraftAgentOnlineConfig) -> _OnlineRun:
-        """Validate, load the learner, build the field, echo the run, and launch the worker."""
-        from sealed.infrastructure.card_files import ConvertedCards
-
+        """Validate, load the learner, echo the run, and make its drafts ready."""
         seeded = seed_run(config)
         loaded = load_learner(config)
         # One memoizing locator for the labeler, every pick service, and the
@@ -234,9 +228,9 @@ class TrainDraftAgentOnlineUseCase:
         loader = RoundLoader(locator)
         generation = loaded.starting_checkpoint.generation
         learner = build_optimisation(config, loaded.policies.model)
-        field = self._build_field(config, loaded, locator, seeded.temperature)
+        drafts = self._live_drafts(config, loaded, locator, seeded.temperature)
         startup = ResolvedStartup(
-            run_id=field.supervisor.run_id, anchor=seeded.anchor, generation=generation,
+            run_id=drafts.run_id, anchor=seeded.anchor, generation=generation,
             device=loaded.device, embedding_dim=loaded.embedding_dim,
         )
         for line in format_startup_echo(config, startup=startup):
@@ -252,8 +246,8 @@ class TrainDraftAgentOnlineUseCase:
                                loaded.starting_checkpoint.critic_scale),
                 config, generation,
             ),
-            field=field, window=window,
-            records=self._launch(field),
+            drafts=drafts, window=window,
+            records=drafts.records(),
             update_settings=UpdateSettings(
                 temperature=seeded.temperature, batch_size=config.batch_size,
                 max_grad_norm=config.max_grad_norm, device=loaded.device,
@@ -265,68 +259,23 @@ class TrainDraftAgentOnlineUseCase:
             start_time=time.monotonic(),
         )
 
-    def _build_field(
-        self, config: TrainDraftAgentOnlineConfig, loaded: LoadedLearner, locator: Any,
+    @staticmethod
+    def _live_drafts(
+        config: TrainDraftAgentOnlineConfig, loaded: LoadedLearner, locator: ConvertedCards,
         temperature: float,
-    ) -> _DraftField:
-        """The labeler, the pick registry over every preloaded service, and the supervisor."""
-        from draft.application.generate_draft_data import (
-            GenerateDraftDataSupervisor,
-            build_labeler,
-        )
-        from draft.application.piloted_drafters import AgentRegistry
-
-        gen_config = self._generation_config(config, temperature)
-        labeler = build_labeler(gen_config, locator=locator)
+    ) -> LiveDrafts:
+        """The drafts of every round, the learner's drafters piloted by the live model."""
+        labeler = deck_labeler(
+            config.scorer_checkpoint, config.build_method, locator, config.picker_checkpoint)
         services = build_pick_services(config, loaded, locator, temperature)
-        registry = AgentRegistry.of_services(services, {label for label, _ in config.mix})
-        supervisor = GenerateDraftDataSupervisor(
-            gen_config, labeler=labeler, registry=registry,
-        )
-        return _DraftField(supervisor=supervisor, registry=registry, labeler=labeler)
-
-    @staticmethod
-    def _launch(field: _DraftField) -> Iterator[DraftRecord]:
-        """Install the signal handlers, launch the resident worker, open its record stream."""
-        supervisor = field.supervisor
-        supervisor._install_signal_handlers()
-        launch = supervisor._default_launch_worker(field.registry.external_labels)
-        return supervisor.iter_records(launch, field.labeler)
-
-    @staticmethod
-    def _generation_config(
-        config: TrainDraftAgentOnlineConfig, temperature: float,
-    ) -> Any:
-        """The supervisor's config, every field set explicitly.
-
-        Not relying on ``GenerateDraftDataConfig``'s defaults is deliberate: its
-        ``build_method`` defaults to ``"picker"`` while gen-3's default is
-        ``"search"``, so an omitted field would silently label every drafter with a
-        different builder than the operator asked for.
-        """
-        from draft.application.generate_draft_data import GenerateDraftDataConfig
-
-        return GenerateDraftDataConfig(
-            n_drafts=0,  # unused: the online loop consumes iter_records directly
-            agent_mix=config.mix,
-            set_code=config.set_code,
-            scorer_checkpoint=config.scorer_checkpoint,
-            build_method=config.build_method,
-            picker_checkpoint=config.picker_checkpoint,
-            cards_path=config.cards_path,
-            card_embeddings_path=config.card_embeddings_path,
-            output_path=config.output_path,
-            resume=True,
-            agent_checkpoints=dict(config.frozen),
-            pick_mode="sample",
-            temperature=temperature,
-            seed=config.seed,
-            max_consecutive_faults=config.max_consecutive_faults,
-            # The link that actually arms the Java rule: without it, learner-free
-            # pods are drafted and trained on as if valid (FR-003).
-            required_agent=config.learner_label,
-            worker_log_dir=config.worker_log_dir,
-        )
+        return LiveDrafts(
+            DraftWorkerLaunch(
+                agent_mix=config.mix, set_code=config.set_code,
+                # Without it, pods with no learner drafter are drafted and trained on
+                # as if valid (FR-003).
+                required_agent=config.learner_label, log_dir=config.worker_log_dir),
+            labeler, AgentRegistry.of_services(services, {label for label, _ in config.mix}),
+            max_consecutive_faults=config.max_consecutive_faults)
 
     # --- the rounds ---
 
@@ -356,7 +305,7 @@ class TrainDraftAgentOnlineUseCase:
         )
         if self._run_control_stops(run):
             return False
-        return not run.field.supervisor._shutdown.is_set()
+        return not run.drafts.interrupted
 
     @staticmethod
     def _pull_round(
@@ -368,8 +317,6 @@ class TrainDraftAgentOnlineUseCase:
         resident. Each record is appended the moment it arrives, so a round that
         later no-ops still leaves its drafts on disk.
         """
-        from draft.infrastructure.drafts_corpus import append_record
-
         fresh: list[DraftRecord] = []
         for record in records:
             append_record(out, record)

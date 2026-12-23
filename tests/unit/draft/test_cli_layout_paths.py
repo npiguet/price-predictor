@@ -127,21 +127,6 @@ class TestTheOnlineTrainersRunDirectory:
         args = _online("--checkpoint-dir", _RUN)
         assert cli.RUN_MANIFESTS["train-draft-agent-online"].run_dir(args) == Path(_RUN)
 
-    def test_the_generation_it_drives_logs_its_workers_there(self):
-        from draft.application.train_draft_agent.online import (
-            TrainDraftAgentOnlineConfig,
-            TrainDraftAgentOnlineUseCase,
-        )
-
-        config = TrainDraftAgentOnlineConfig(
-            learner_label="gen-3", scorer_checkpoint=Path("s.pt"), cards_path=Path("cards"),
-            output_path=Path("d.jsonl"), checkpoint_dir=Path(_RUN),
-            worker_log_dir=Path(_RUN) / "logs", card_embeddings_path=Path(_CACHE),
-        )
-        generation = TrainDraftAgentOnlineUseCase._generation_config(config, 2.0)
-        assert generation.worker_log_dir == Path(_RUN) / "logs"
-        assert generation.card_embeddings_path == Path(_CACHE)
-
 
 # --------------------------------------------------------------------------- #
 # generate-draft-data's worker logs
@@ -152,8 +137,7 @@ class TestGenerateDraftDataWorkerLogs:
         from draft.application import generate_draft_data
 
         seen = []
-        monkeypatch.setattr(generate_draft_data.GenerateDraftDataSupervisor, "run",
-                            lambda self: seen.append(self._config) or 0)
+        monkeypatch.setattr(generate_draft_data, "generate_draft_data", seen.append)
         args = _args("generate-draft-data", "--n-drafts", "1", "--scorer-checkpoint", "s.pt",
                      "--picker-checkpoint", "p.pt", "--cards-path", "cards",
                      "--output-path", "d.jsonl", "--logs-dir", _LOGS, *extra)

@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from pathlib import Path
+import signal
+from collections.abc import Generator
 
-from draft.application.generate_draft_data import (
-    GenerateDraftDataConfig,
-    GenerateDraftDataSupervisor,
-)
+from draft.application.generate_draft_data import LiveDrafts, _live_drafts
 from draft.domain.draft_record import DraftRecord
 from draft.infrastructure.draft_worker import DraftWorkerLaunch
 from tests.unit.draft.fake_worker import FakeDraftWorker
@@ -30,7 +27,7 @@ def fake_workers(monkeypatch, *workers: FakeDraftWorker) -> list[DraftWorkerLaun
         launches.append(launch)
         return next(left)
 
-    monkeypatch.setattr("draft.application.generate_draft_data.start_draft_worker", start)
+    monkeypatch.setattr(_live_drafts, "start_draft_worker", start)
     return launches
 
 
@@ -43,16 +40,12 @@ class Stream:
         self.labeler = PoolSizeLabeler()
         self.launches: list[DraftWorkerLaunch] = []
 
-    def of(self, *workers: FakeDraftWorker) -> Iterator[DraftRecord]:
+    def of(self, *workers: FakeDraftWorker) -> Generator[DraftRecord, None, None]:
         self.launches = fake_workers(self._monkeypatch, *workers)
-        self.drafts = GenerateDraftDataSupervisor(GenerateDraftDataConfig(
-            n_drafts=0, agent_mix=[("forge-full", 1)], scorer_checkpoint=Path("s.pt"),
-            cards_path=Path("cards"), output_path=Path("d.jsonl"), worker_log_dir=Path("logs"),
-            max_consecutive_faults=2), registry=self.agents)
-        type(self.drafts).interrupted = property(lambda drafts: drafts._shutdown.is_set())
-        labels = self.agents.external_labels if self.agents else frozenset()
-        return self.drafts.iter_records(
-            self.drafts._default_launch_worker(labels), self.labeler)
+        self.drafts = LiveDrafts(
+            DraftWorkerLaunch(agent_mix=[("forge-full", 1)]), self.labeler, self.agents,
+            max_consecutive_faults=2)
+        return self.drafts.records()
 
     def interrupt(self) -> None:
-        self.drafts._shutdown.set()
+        signal.raise_signal(signal.SIGINT)

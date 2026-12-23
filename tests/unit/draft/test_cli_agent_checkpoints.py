@@ -20,8 +20,8 @@ def _run(*flags: str) -> int:
 
 def test_a_label_is_bound_to_its_path_and_a_bare_path_is_the_draft_agent(monkeypatch):
     handed = []
-    monkeypatch.setattr("draft.application.generate_draft_data.GenerateDraftDataSupervisor.run",
-                        lambda self: handed.append(self._config))
+    monkeypatch.setattr(
+        "draft.application.generate_draft_data.generate_draft_data", handed.append)
     assert _run("--agent-checkpoint", "a=models/a.pt", "--agent-checkpoint", "latest.pt") == 0
     assert handed[0].agent_checkpoints == {
         "a": Path("models/a.pt"), "draft-agent": Path("latest.pt")}

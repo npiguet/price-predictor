@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from draft.application.train_draft_agent.online import TrainDraftAgentOnlineConfig
+from draft.application.train_draft_agent.online import TrainDraftAgentOnlineConfig, _start
 from draft.application.train_draft_agent.online._diagnostics import SweepPolicies
 from draft.application.train_draft_agent.online._start import LoadedLearner, build_pick_services
 from tests.unit.draft.agent_files import save_agent, small_agent
@@ -28,7 +28,7 @@ def pickings(tmp_path, monkeypatch):
     """What each label's service is built with, for a ``--agent-temp`` map: its model and
     its picking, in the order they are built."""
     monkeypatch.setattr(
-        "draft.application.piloted_drafters.AgentPickService",
+        _start, "AgentPickService",
         lambda model, _cards, picking: (model, picking))
     saved = save_agent(tmp_path, small_agent())
     live = small_agent()

@@ -6,10 +6,7 @@ import numpy as np
 import pytest
 import torch
 
-from draft.application.generate_draft_data import (
-    GenerateDraftDataConfig,
-    build_labeler,
-)
+from draft.application.generate_draft_data import deck_labeler
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
 from tests.unit.sealed.checkpoint_files import (
     TINY_SCORER,
@@ -44,7 +41,7 @@ class _AnyCard:
 
 @pytest.fixture
 def lab(tmp_path):
-    """The labeler ``build_labeler`` makes over a tiny picker and scorer."""
+    """The labeler made over a tiny picker and scorer."""
     torch.manual_seed(0)
     np.random.seed(0)
     save_scorer_checkpoint(tmp_path / "scorer.pt", tiny_scorer())
@@ -52,12 +49,8 @@ def lab(tmp_path):
         tmp_path / "picker.pt",
         DeckPicker(DeckPickerConfig(embedding_dim=_DIM, n_heads=8, n_layers=2)),
     )
-    config = GenerateDraftDataConfig(
-        output_path=tmp_path / "drafts.jsonl", n_drafts=1, agent_mix=[],
-        scorer_checkpoint=tmp_path / "scorer.pt", picker_checkpoint=tmp_path / "picker.pt",
-        cards_path=tmp_path, build_method="picker", worker_log_dir=tmp_path,
-    )
-    return build_labeler(config, locator=_AnyCard())
+    return deck_labeler(
+        tmp_path / "scorer.pt", "picker", _AnyCard(), tmp_path / "picker.pt")
 
 
 def test_batched_picker_matches_per_pool(lab) -> None:

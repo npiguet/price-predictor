@@ -174,12 +174,12 @@ def _parse_generate_agents(args: argparse.Namespace) -> tuple | None:
 
 def run_generate_draft_data(args: argparse.Namespace) -> int:
     """Execute the generate-draft-data command."""
-    from draft.application.generate_draft_data import GenerateDraftDataConfig
-
     agents = _parse_generate_agents(args)
     if agents is None:
         return 2
     agent_mix, agent_checkpoints = agents
+
+    from draft.application.generate_draft_data import GenerateDraftDataConfig
 
     config = GenerateDraftDataConfig(
         n_drafts=args.n_drafts,
@@ -203,14 +203,14 @@ def run_generate_draft_data(args: argparse.Namespace) -> int:
 
 
 def _execute_generate_draft_data(config) -> int:
-    """Run the supervisor; map its refusals to exit codes."""
+    """Run the command; map its refusals to exit codes."""
     from draft.application.generate_draft_data import (
-        GenerateDraftDataSupervisor,
         MaxConsecutiveFaultsError,
+        generate_draft_data,
     )
 
     try:
-        GenerateDraftDataSupervisor(config).run()
+        generate_draft_data(config)
     except MaxConsecutiveFaultsError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
