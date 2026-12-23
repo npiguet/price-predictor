@@ -1,4 +1,4 @@
-"""``train-draft-agent`` (gen-1): an imitation policy and a Monte-Carlo critic.
+"""[train-draft-agent] Gen-1: an imitation policy and a Monte-Carlo critic.
 
 Both heads are trained jointly from a drafts corpus: the policy on the picks of
 the agents it imitates, the critic on each drafter's pod-relative deck score.
@@ -9,7 +9,7 @@ loss, when an eval falls and when a run stops, and what a resumed run inherits.
 
 from draft.application.train_draft_agent.imitation._run import (
     TrainDraftAgentConfig,
-    TrainDraftAgentUseCase,
+    train_draft_agent,
 )
 
-__all__ = ["TrainDraftAgentConfig", "TrainDraftAgentUseCase"]
+__all__ = ["TrainDraftAgentConfig", "train_draft_agent"]

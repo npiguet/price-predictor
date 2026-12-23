@@ -108,12 +108,10 @@ def _online(*extra: str):
 class TestTheOnlineTrainersRunDirectory:
     def _config(self, monkeypatch, *extra):
         import draft.application.train_draft_agent.online as interface
-        import draft.application.train_draft_agent.online._run as online
 
         seen = []
         monkeypatch.setattr(interface, "validate_config", lambda _config: None)
-        monkeypatch.setattr(online.TrainDraftAgentOnlineUseCase, "execute",
-                            lambda _self, config: seen.append(config) or 0)
+        monkeypatch.setattr(interface, "train_draft_agent_online", seen.append)
         args = _online(*extra)
         assert args.func(args) == 0
         return seen[0]

@@ -263,12 +263,12 @@ def run_train_draft_agent(args: argparse.Namespace) -> int:
 
 
 def _execute_train_draft_agent(config) -> int:
-    """Run the use case; map its refusals to exit codes."""
-    from draft.application.train_draft_agent.imitation import TrainDraftAgentUseCase
+    """Run the trainer; map its refusals to exit codes."""
+    from draft.application.train_draft_agent.imitation import train_draft_agent
     from draft.domain.agent_model import DraftAgentArchitectureError
 
     try:
-        TrainDraftAgentUseCase().execute(config)
+        train_draft_agent(config)
     except DraftAgentArchitectureError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 6

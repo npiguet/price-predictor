@@ -1,4 +1,4 @@
-"""``train-draft-agent-online`` (gen-3): generate, update, discard.
+"""[train-draft-agent-online] Gen-3: generate, update, discard.
 
 One process drafts pods with the policy being trained, takes one pass of
 group-relative policy optimization over the learner drafters' picks, drops them
@@ -16,13 +16,13 @@ from draft.application.train_draft_agent.online._config_validation import (
 from draft.application.train_draft_agent.online._round_log import parse_round_log
 from draft.application.train_draft_agent.online._run import (
     TrainDraftAgentOnlineConfig,
-    TrainDraftAgentOnlineUseCase,
+    train_draft_agent_online,
 )
 
 __all__ = [
     "OnlineConfigError",
     "TrainDraftAgentOnlineConfig",
-    "TrainDraftAgentOnlineUseCase",
+    "train_draft_agent_online",
     "parse_round_log",
     "validate_config",
 ]

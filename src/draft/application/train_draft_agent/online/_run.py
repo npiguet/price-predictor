@@ -185,247 +185,232 @@ class _RunTally:
     total_picks: int = 0
 
 
-class TrainDraftAgentOnlineUseCase:
-    """Owns the whole online loop in one process (FR-029).
+def train_draft_agent_online(config: TrainDraftAgentOnlineConfig) -> int:
+    """Run rounds until ``--max-rounds``, an interrupt, or the pick-fault abort, in one
+    process (FR-029). Returns the number of completed rounds."""
+    run = _start_run(config)
+    tally = _RunTally()
+    # Append-only, never "w": the corpus is shared, and truncating it would destroy the
+    # drafts of every earlier run (FR-020).
+    with open(config.output_path, "a", buffering=1, encoding="utf-8") as out:
+        try:
+            _run_rounds(run, tally, out)
+        finally:
+            run.records.close()
+    _close(run, tally)
+    return tally.rounds
 
-    At startup it validates, loads the learner, builds one shared card locator,
-    one deck labeler, one pick registry (learner served by the *live* model), and
-    launches one resident Forge worker. Each round it pulls
-    ``--drafts-per-round`` fresh records from the suspended record stream,
-    appends them to the corpus, applies the one-pass GRPO update, writes
-    ``latest.pt``, and drafts the next round with the updated weights.
-    """
 
-    def execute(self, config: TrainDraftAgentOnlineConfig) -> int:
-        """Run until ``--max-rounds``, an interrupt, or the pick-fault abort.
+def _start_run(config: TrainDraftAgentOnlineConfig) -> _OnlineRun:
+    """Validate, load the learner, echo the run, and make its drafts ready."""
+    seeded = seed_run(config)
+    loaded = load_learner(config)
+    # One memoizing locator for the labeler, every pick service, and the
+    # trainer, so each card's .npz is decompressed once for the whole run.
+    locator = ConvertedCards(
+        config.cards_path, card_embeddings_path=config.card_embeddings_path,
+    )
+    loader = RoundLoader(locator)
+    generation = loaded.starting_checkpoint.generation
+    learner = build_optimisation(config, loaded.policies.model)
+    drafts = _live_drafts(config, loaded, locator, seeded.temperature)
+    startup = ResolvedStartup(
+        run_id=drafts.run_id, anchor=seeded.anchor, generation=generation,
+        device=loaded.device, embedding_dim=loaded.embedding_dim,
+    )
+    for line in format_startup_echo(config, startup=startup):
+        log(line)
 
-        Returns the number of completed rounds.
-        """
-        run = self._start(config)
-        tally = _RunTally()
-        # Append-only, never "w": output/draft/drafts.jsonl is the canonical
-        # shared corpus and truncating it would destroy the gen-1 / live-play
-        # data (FR-020).
-        with open(config.output_path, "a", buffering=1, encoding="utf-8") as out:
-            try:
-                self._run_rounds(run, tally, out)
-            finally:
-                run.records.close()
-        self._close(run, tally)
-        return tally.rounds
+    window = AnchorWindow(config.anchor_window, config.learner_label, seeded.anchor)
+    config.output_path.parent.mkdir(parents=True, exist_ok=True)
+    return _OnlineRun(
+        config=config, seeded=seeded, policies=loaded.policies, learner=learner,
+        loader=loader,
+        checkpoints=OnlineCheckpoints(
+            RunCheckpoints(config, learner.model, learner.optimizer,
+                           loaded.starting_checkpoint.critic_scale),
+            config, generation,
+        ),
+        drafts=drafts, window=window,
+        records=drafts.records(),
+        update_settings=UpdateSettings(
+            temperature=seeded.temperature, batch_size=config.batch_size,
+            max_grad_norm=config.max_grad_norm, device=loaded.device,
+        ),
+        sweep_settings=SweepSettings(
+            batch_size=config.batch_size, temperature=seeded.temperature,
+            device=loaded.device,
+        ),
+        start_time=time.monotonic(),
+    )
 
-    # --- startup ---
 
-    def _start(self, config: TrainDraftAgentOnlineConfig) -> _OnlineRun:
-        """Validate, load the learner, echo the run, and make its drafts ready."""
-        seeded = seed_run(config)
-        loaded = load_learner(config)
-        # One memoizing locator for the labeler, every pick service, and the
-        # trainer, so each card's .npz is decompressed once for the whole run.
-        locator = ConvertedCards(
-            config.cards_path, card_embeddings_path=config.card_embeddings_path,
-        )
-        loader = RoundLoader(locator)
-        generation = loaded.starting_checkpoint.generation
-        learner = build_optimisation(config, loaded.policies.model)
-        drafts = self._live_drafts(config, loaded, locator, seeded.temperature)
-        startup = ResolvedStartup(
-            run_id=drafts.run_id, anchor=seeded.anchor, generation=generation,
-            device=loaded.device, embedding_dim=loaded.embedding_dim,
-        )
-        for line in format_startup_echo(config, startup=startup):
-            log(line)
+def _live_drafts(
+    config: TrainDraftAgentOnlineConfig, loaded: LoadedLearner, locator: ConvertedCards,
+    temperature: float,
+) -> LiveDrafts:
+    """The drafts of every round, the learner's drafters piloted by the live model."""
+    labeler = deck_labeler(
+        config.scorer_checkpoint, config.build_method, locator, config.picker_checkpoint)
+    services = build_pick_services(config, loaded, locator, temperature)
+    return LiveDrafts(
+        DraftWorkerLaunch(
+            agent_mix=config.mix, set_code=config.set_code,
+            # Without it, pods with no learner drafter are drafted and trained on
+            # as if valid (FR-003).
+            required_agent=config.learner_label, log_dir=config.worker_log_dir),
+        labeler, AgentRegistry.of_services(services, {label for label, _ in config.mix}),
+        max_consecutive_faults=config.max_consecutive_faults)
 
-        window = AnchorWindow(config.anchor_window, config.learner_label, seeded.anchor)
-        config.output_path.parent.mkdir(parents=True, exist_ok=True)
-        return _OnlineRun(
-            config=config, seeded=seeded, policies=loaded.policies, learner=learner,
-            loader=loader,
-            checkpoints=OnlineCheckpoints(
-                RunCheckpoints(config, learner.model, learner.optimizer,
-                               loaded.starting_checkpoint.critic_scale),
-                config, generation,
-            ),
-            drafts=drafts, window=window,
-            records=drafts.records(),
-            update_settings=UpdateSettings(
-                temperature=seeded.temperature, batch_size=config.batch_size,
-                max_grad_norm=config.max_grad_norm, device=loaded.device,
-            ),
-            sweep_settings=SweepSettings(
-                batch_size=config.batch_size, temperature=seeded.temperature,
-                device=loaded.device,
-            ),
-            start_time=time.monotonic(),
-        )
 
-    @staticmethod
-    def _live_drafts(
-        config: TrainDraftAgentOnlineConfig, loaded: LoadedLearner, locator: ConvertedCards,
-        temperature: float,
-    ) -> LiveDrafts:
-        """The drafts of every round, the learner's drafters piloted by the live model."""
-        labeler = deck_labeler(
-            config.scorer_checkpoint, config.build_method, locator, config.picker_checkpoint)
-        services = build_pick_services(config, loaded, locator, temperature)
-        return LiveDrafts(
-            DraftWorkerLaunch(
-                agent_mix=config.mix, set_code=config.set_code,
-                # Without it, pods with no learner drafter are drafted and trained on
-                # as if valid (FR-003).
-                required_agent=config.learner_label, log_dir=config.worker_log_dir),
-            labeler, AgentRegistry.of_services(services, {label for label, _ in config.mix}),
-            max_consecutive_faults=config.max_consecutive_faults)
+def _run_rounds(run: _OnlineRun, tally: _RunTally, out: Any) -> None:
+    """Play rounds until ``--max-rounds``, the stream's end, a stop, or a shutdown."""
+    max_rounds = run.config.max_rounds
+    while max_rounds is None or tally.rounds < max_rounds:
+        if not _play_round(run, tally, out):
+            break
 
-    # --- the rounds ---
 
-    def _run_rounds(self, run: _OnlineRun, tally: _RunTally, out: Any) -> None:
-        """Play rounds until ``--max-rounds``, the stream's end, a stop, or a shutdown."""
-        max_rounds = run.config.max_rounds
-        while max_rounds is None or tally.rounds < max_rounds:
-            if not self._play_round(run, tally, out):
-                break
+def _play_round(run: _OnlineRun, tally: _RunTally, out: Any) -> bool:
+    """Pull, train, report, save and apply run control; ``False`` when the run ends."""
+    gen_start = time.monotonic()
+    run.learner.model.eval()  # generation: the live policy drafts
+    fresh = _pull_round(run.records, run.config.drafts_per_round, out, run.window)
+    if not fresh:
+        return False  # the stream ended (shutdown requested)
+    gen_seconds = time.monotonic() - gen_start
+    tally.total_drafts += len(fresh)
 
-    def _play_round(self, run: _OnlineRun, tally: _RunTally, out: Any) -> bool:
-        """Pull, train, report, save and apply run control; ``False`` when the run ends."""
-        gen_start = time.monotonic()
-        run.learner.model.eval()  # generation: the live policy drafts
-        fresh = self._pull_round(run.records, run.config.drafts_per_round, out, run.window)
-        if not fresh:
-            return False  # the stream ended (shutdown requested)
-        gen_seconds = time.monotonic() - gen_start
-        tally.total_drafts += len(fresh)
-
-        diag = self._train_round(run, tally, fresh, gen_seconds)
-        is_best = self._report_round(run, diag, tally.rounds)
-        tally.rounds += 1
-        run.checkpoints.after_round(
-            tally.rounds, run.learner.rate.decays_taken,
-            new_best_margin=run.window.best_margin if is_best else None,
-        )
-        if self._run_control_stops(run):
-            return False
-        return not run.drafts.interrupted
-
-    @staticmethod
-    def _pull_round(
-        records: Iterator[DraftRecord], n: int, out: Any, window: AnchorWindow,
-    ) -> list[DraftRecord]:
-        """Pull ``n`` fresh records, persisting and windowing each as it arrives.
-
-        Between rounds the generator stays suspended and the worker stays
-        resident. Each record is appended the moment it arrives, so a round that
-        later no-ops still leaves its drafts on disk.
-        """
-        fresh: list[DraftRecord] = []
-        for record in records:
-            append_record(out, record)
-            window.add(record)
-            fresh.append(record)
-            if len(fresh) >= n:
-                break
-        return fresh
-
-    def _train_round(
-        self, run: _OnlineRun, tally: _RunTally, fresh: list[DraftRecord], gen_seconds: float,
-    ) -> RoundDiagnostics:
-        """Build the round's batch and advantages, and update unless the round is degenerate."""
-        learner_label = run.config.learner_label
-        train_start = time.monotonic()
-        batch = run.loader.build(fresh, learner_label)
-        batch.index = tally.rounds
-        batch.gen_seconds = gen_seconds
-        stats = assign_advantages(batch)
-
-        diag = RoundDiagnostics(
-            learner_label=learner_label,
-            anchor_label=run.seeded.anchor,
-            index=tally.rounds,
-            drafts=len(fresh),
-            total_drafts=tally.total_drafts,
-            learner_drafters=len(batch.learner_rewards),
-            dropped_drafters=batch.dropped_drafters,
-            learner_picks=len(batch.examples),
-            gen_seconds=gen_seconds,
-            reward=stats,
-        )
-        if stats.degenerate:
-            diag.skipped = True
-            diag.skip_reason = stats.reason
-        else:
-            tally.total_picks += len(batch.examples)
-            self._update(run, batch, diag)
-        diag.train_seconds = time.monotonic() - train_start
-        diag.lr = run.learner.rate.current
-        return diag
-
-    @staticmethod
-    def _update(run: _OnlineRun, batch: RoundBatch, diag: RoundDiagnostics) -> None:
-        """The one-pass update from πₖ to πₖ₊₁, then the sweep that measures it."""
-        policies = run.policies
-        policies.prev_model.load_state_dict(policies.model.state_dict())
-        update = run_update_pass(
-            run.learner, batch, settings=run.update_settings, rng=run.seeded.rng,
-        )
-        # Back to eval before the sweep: with dropout active the
-        # entropy/off-argmax/KL figures would measure noise.
-        policies.model.eval()
-        diag.policy_loss = update.policy_loss
-        diag.grad_norm = update.grad_norm
-        diag.sweep = diagnostics_sweep(
-            policies, batch.examples, batch.table, settings=run.sweep_settings,
-        )
-
-    @staticmethod
-    def _report_round(run: _OnlineRun, diag: RoundDiagnostics, round_index: int) -> bool:
-        """Close the round in the anchor window and log it; ``True`` on a new best margin."""
-        window = run.window
-        is_best = window.observe_round(round_index)
-        diag.anchor_margin = window.margin
-        diag.label_means = window.label_means()
-        diag.window_drafts = window.window_drafts
-        for line in format_round_lines(diag):
-            log(line)
-        return is_best
-
-    @staticmethod
-    def _run_control_stops(run: _OnlineRun) -> bool:
-        """Anneal on a stalled margin, or stop when patience runs out; ``True`` to stop.
-
-        A stalled margin anneals before it stops: the decay resets the shared
-        counter, so patience can only fire at the floor (FR-035). Both knobs are
-        None unless the operator armed them.
-        """
-        config, window, rate = run.config, run.window, run.learner.rate
-        new_lr = rate.after_eval(window.rounds_since_best)
-        if new_lr is not None:
-            log(
-                f"LR decay #{rate.decays_taken} -> {new_lr:.2e} after "
-                f"{config.lr_decay_patience} rounds without a new best "
-                "margin"
-            )
-            window.note_lr_decay()
-            return False
-        if config.patience is not None and window.rounds_since_best >= config.patience:
-            log(f"Stopping: {_stop_reason(config, rate)}")
-            return True
+    diag = _train_round(run, tally, fresh, gen_seconds)
+    is_best = _report_round(run, diag, tally.rounds)
+    tally.rounds += 1
+    run.checkpoints.after_round(
+        tally.rounds, run.learner.rate.decays_taken,
+        new_best_margin=run.window.best_margin if is_best else None,
+    )
+    if _run_control_stops(run):
         return False
+    return not run.drafts.interrupted
 
-    # --- closing ---
 
-    def _close(self, run: _OnlineRun, tally: _RunTally) -> None:
-        """The final snapshot and the closing summary, on every termination path."""
-        checkpoints = run.checkpoints
-        checkpoints.snapshot(tally.rounds, run.learner.rate.decays_taken)
-        outcome = RunOutcome(
-            rounds=tally.rounds, total_drafts=tally.total_drafts,
-            learner_picks=tally.total_picks, latest_path=checkpoints.latest_path,
-            snapshot_path=checkpoints.snapshot_path, best_path=checkpoints.best_path,
+def _pull_round(
+    records: Iterator[DraftRecord], n: int, out: Any, window: AnchorWindow,
+) -> list[DraftRecord]:
+    """Pull ``n`` fresh records, persisting and windowing each as it arrives.
+
+    Between rounds the generator stays suspended and the worker stays
+    resident. Each record is appended the moment it arrives, so a round that
+    later no-ops still leaves its drafts on disk.
+    """
+    fresh: list[DraftRecord] = []
+    for record in records:
+        append_record(out, record)
+        window.add(record)
+        fresh.append(record)
+        if len(fresh) >= n:
+            break
+    return fresh
+
+
+def _train_round(
+    run: _OnlineRun, tally: _RunTally, fresh: list[DraftRecord], gen_seconds: float,
+) -> RoundDiagnostics:
+    """Build the round's batch and advantages, and update unless the round is degenerate."""
+    learner_label = run.config.learner_label
+    train_start = time.monotonic()
+    batch = run.loader.build(fresh, learner_label)
+    batch.index = tally.rounds
+    batch.gen_seconds = gen_seconds
+    stats = assign_advantages(batch)
+
+    diag = RoundDiagnostics(
+        learner_label=learner_label,
+        anchor_label=run.seeded.anchor,
+        index=tally.rounds,
+        drafts=len(fresh),
+        total_drafts=tally.total_drafts,
+        learner_drafters=len(batch.learner_rewards),
+        dropped_drafters=batch.dropped_drafters,
+        learner_picks=len(batch.examples),
+        gen_seconds=gen_seconds,
+        reward=stats,
+    )
+    if stats.degenerate:
+        diag.skipped = True
+        diag.skip_reason = stats.reason
+    else:
+        tally.total_picks += len(batch.examples)
+        _update(run, batch, diag)
+    diag.train_seconds = time.monotonic() - train_start
+    diag.lr = run.learner.rate.current
+    return diag
+
+
+def _update(run: _OnlineRun, batch: RoundBatch, diag: RoundDiagnostics) -> None:
+    """The one-pass update from πₖ to πₖ₊₁, then the sweep that measures it."""
+    policies = run.policies
+    policies.prev_model.load_state_dict(policies.model.state_dict())
+    update = run_update_pass(
+        run.learner, batch, settings=run.update_settings, rng=run.seeded.rng,
+    )
+    # Back to eval before the sweep: with dropout active the
+    # entropy/off-argmax/KL figures would measure noise.
+    policies.model.eval()
+    diag.policy_loss = update.policy_loss
+    diag.grad_norm = update.grad_norm
+    diag.sweep = diagnostics_sweep(
+        policies, batch.examples, batch.table, settings=run.sweep_settings,
+    )
+
+
+def _report_round(run: _OnlineRun, diag: RoundDiagnostics, round_index: int) -> bool:
+    """Close the round in the anchor window and log it; ``True`` on a new best margin."""
+    window = run.window
+    is_best = window.observe_round(round_index)
+    diag.anchor_margin = window.margin
+    diag.label_means = window.label_means()
+    diag.window_drafts = window.window_drafts
+    for line in format_round_lines(diag):
+        log(line)
+    return is_best
+
+
+def _run_control_stops(run: _OnlineRun) -> bool:
+    """Anneal on a stalled margin, or stop when patience runs out; ``True`` to stop.
+
+    A stalled margin anneals before it stops: the decay resets the shared
+    counter, so patience can only fire at the floor (FR-035). Both knobs are
+    None unless the operator armed them.
+    """
+    config, window, rate = run.config, run.window, run.learner.rate
+    new_lr = rate.after_eval(window.rounds_since_best)
+    if new_lr is not None:
+        log(
+            f"LR decay #{rate.decays_taken} -> {new_lr:.2e} after "
+            f"{config.lr_decay_patience} rounds without a new best "
+            "margin"
         )
-        for line in format_final_summary(
-            outcome, elapsed=time.monotonic() - run.start_time, window=run.window,
-        ):
-            log(line)
+        window.note_lr_decay()
+        return False
+    if config.patience is not None and window.rounds_since_best >= config.patience:
+        log(f"Stopping: {_stop_reason(config, rate)}")
+        return True
+    return False
+
+
+def _close(run: _OnlineRun, tally: _RunTally) -> None:
+    """The final snapshot and the closing summary, on every termination path."""
+    checkpoints = run.checkpoints
+    checkpoints.snapshot(tally.rounds, run.learner.rate.decays_taken)
+    outcome = RunOutcome(
+        rounds=tally.rounds, total_drafts=tally.total_drafts,
+        learner_picks=tally.total_picks, latest_path=checkpoints.latest_path,
+        snapshot_path=checkpoints.snapshot_path, best_path=checkpoints.best_path,
+    )
+    for line in format_final_summary(
+        outcome, elapsed=time.monotonic() - run.start_time, window=run.window,
+    ):
+        log(line)
 
 
 def _stop_reason(config: TrainDraftAgentOnlineConfig, rate: LearningRate) -> str:

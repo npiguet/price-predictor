@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 import torch
 
-from draft.application.train_draft_agent.rl import TrainDraftAgentRLConfig, TrainDraftAgentRLUseCase
+from draft.application.train_draft_agent.rl import TrainDraftAgentRLConfig, train_draft_agent_rl
 from draft.domain.agent_model import CriticScale, DraftAgentConfig, DraftAgentModel
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from draft.infrastructure.drafts_corpus import append_record
@@ -83,7 +83,7 @@ def config(tmp_path: Path) -> TrainDraftAgentRLConfig:
 
 
 def test_rl_training_writes_gen2_checkpoint(config: TrainDraftAgentRLConfig) -> None:
-    result = TrainDraftAgentRLUseCase().execute(config)
+    result = train_draft_agent_rl(config)
 
     assert result.generation == 2
     assert result.best_path is not None
@@ -103,12 +103,12 @@ def test_a_resumed_run_without_a_new_best_names_no_best_checkpoint(
     config: TrainDraftAgentRLConfig, capsys,
 ) -> None:
     """It inherits the best loss of the run it continues, whose own file holds that best."""
-    TrainDraftAgentRLUseCase().execute(config)
+    train_draft_agent_rl(config)
     latest = config.checkpoint_dir / "latest.pt"
     unbeatable_best(latest)
     capsys.readouterr()
 
-    result = TrainDraftAgentRLUseCase().execute(replace(config, checkpoint=None, resume=latest))
+    result = train_draft_agent_rl(replace(config, checkpoint=None, resume=latest))
 
     assert result.best_path is None
     last_line = capsys.readouterr().out.splitlines()[-1]

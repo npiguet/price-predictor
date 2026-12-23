@@ -97,34 +97,32 @@ class TrainDraftAgentRLResult:
     generation: int
 
 
-class TrainDraftAgentRLUseCase:
-    """On-policy policy-critic RL fine-tuning (spec 020 FR-001 … FR-021)."""
+def train_draft_agent_rl(config: TrainDraftAgentRLConfig) -> TrainDraftAgentRLResult:
+    """Fine-tune the policy against its critic and a frozen reference (spec 020)."""
+    _validate_config(config)
+    torch.manual_seed(RANDOM_SEED)
+    np.random.seed(RANDOM_SEED)
+    device = select_device()
 
-    def execute(self, config: TrainDraftAgentRLConfig) -> TrainDraftAgentRLResult:
-        self._validate_config(config)
-        torch.manual_seed(RANDOM_SEED)
-        np.random.seed(RANDOM_SEED)
-        device = select_device()
+    corpus = load_corpus(config)
+    start = start_models(config, corpus, device)
+    data = split_corpus(config, corpus, start, device)
+    report_behaviour_check(_behaviour_anomaly_summary(
+        start.models.reference, corpus.examples, data.source, config,
+    ))
+    learner = build_learner(config, start, data.n_steps)
+    checkpoints = RunCheckpoints(
+        config, start.models.model, learner.optimizer, start.critic_scale)
+    RLTrainingLoop(config, learner, data, checkpoints).run(start.progress)
+    return _finish(start.progress, start.generation)
 
-        corpus = load_corpus(config)
-        start = start_models(config, corpus, device)
-        data = split_corpus(config, corpus, start, device)
-        report_behaviour_check(_behaviour_anomaly_summary(
-            start.models.reference, corpus.examples, data.source, config,
-        ))
-        learner = build_learner(config, start, data.n_steps)
-        checkpoints = RunCheckpoints(
-            config, start.models.model, learner.optimizer, start.critic_scale)
-        RLTrainingLoop(config, learner, data, checkpoints).run(start.progress)
-        return _finish(start.progress, start.generation)
 
-    @staticmethod
-    def _validate_config(config: TrainDraftAgentRLConfig) -> None:
-        """Startup validation (FR-017, SC-003): the first rule broken is refused."""
-        _check_one_start(config)
-        _check_learner_agents(config)
-        _check_rollout_temperature(config)
-        _check_lr_decay(config)
+def _validate_config(config: TrainDraftAgentRLConfig) -> None:
+    """Startup validation (FR-017, SC-003): the first rule broken is refused."""
+    _check_one_start(config)
+    _check_learner_agents(config)
+    _check_rollout_temperature(config)
+    _check_lr_decay(config)
 
 
 def _check_one_start(config: TrainDraftAgentRLConfig) -> None:

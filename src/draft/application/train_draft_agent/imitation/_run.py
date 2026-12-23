@@ -11,7 +11,7 @@ Follows the ``train_picker`` / ``train_scorer`` / ``train_encoder`` scaffolding
 best-by-validation + ``latest.pt``, early stop) without extracting a shared trainer —
 see research §Third-instance check.
 
-This module holds the config and the use case; the run's start is in
+This module holds the config and the training; the run's start is in
 ``_start`` and its epochs in ``_loop``.
 """
 
@@ -95,23 +95,21 @@ class TrainDraftAgentResult:
     best_path: Path | None
 
 
-class TrainDraftAgentUseCase:
-    """Joint policy + critic training (FR-030 … FR-039)."""
+def train_draft_agent(config: TrainDraftAgentConfig) -> TrainDraftAgentResult:
+    """Train both heads from a drafts corpus (FR-030 … FR-039)."""
+    torch.manual_seed(RANDOM_SEED)
+    np.random.seed(RANDOM_SEED)
+    device = select_device()
+    _validate_lr_decay(config)
 
-    def execute(self, config: TrainDraftAgentConfig) -> TrainDraftAgentResult:
-        torch.manual_seed(RANDOM_SEED)
-        np.random.seed(RANDOM_SEED)
-        device = select_device()
-        _validate_lr_decay(config)
-
-        corpus = load_corpus(config)
-        start = start_model(config, corpus)
-        data = training_data(config, corpus, start.critic_scale, device)
-        learner = build_learner(config, start, data.n_steps, device)
-        checkpoints = RunCheckpoints(
-            config, learner.model, learner.optimizer, start.critic_scale)
-        ImitationTrainingLoop(config, learner, data, checkpoints).run(start.progress)
-        return _finish(start.progress)
+    corpus = load_corpus(config)
+    start = start_model(config, corpus)
+    data = training_data(config, corpus, start.critic_scale, device)
+    learner = build_learner(config, start, data.n_steps, device)
+    checkpoints = RunCheckpoints(
+        config, learner.model, learner.optimizer, start.critic_scale)
+    ImitationTrainingLoop(config, learner, data, checkpoints).run(start.progress)
+    return _finish(start.progress)
 
 
 def _finish(progress: TrainingProgress) -> TrainDraftAgentResult:

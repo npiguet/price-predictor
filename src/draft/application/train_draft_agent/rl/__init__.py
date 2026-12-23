@@ -1,4 +1,4 @@
-"""``train-draft-agent-rl`` (gen-2): policy-critic RL on a recorded corpus.
+"""[train-draft-agent-rl] Gen-2: policy-critic RL on a recorded corpus.
 
 The corpus is one the reference checkpoint generated: its learner drafters' picks
 feed the policy gradient, weighted by advantages from the critic, and a KL penalty
@@ -10,7 +10,7 @@ the checkpoint belong together, the coefficient schedules and the loop.
 
 from draft.application.train_draft_agent.rl._run import (
     TrainDraftAgentRLConfig,
-    TrainDraftAgentRLUseCase,
+    train_draft_agent_rl,
 )
 
-__all__ = ["TrainDraftAgentRLConfig", "TrainDraftAgentRLUseCase"]
+__all__ = ["TrainDraftAgentRLConfig", "train_draft_agent_rl"]

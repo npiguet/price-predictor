@@ -275,7 +275,7 @@ def _online_config_refusal(config) -> bool:
     """Print the error and return True when the config breaks a startup rule.
 
     Every rule runs before the Forge worker launches and before any update
-    (FR-024, SC-006); execute() re-runs it so the use case is safe standalone.
+    (FR-024, SC-006); the trainer re-runs it, so it is safe standalone.
     """
     from draft.application.train_draft_agent.online import OnlineConfigError, validate_config
 
@@ -288,13 +288,13 @@ def _online_config_refusal(config) -> bool:
 
 
 def _execute_train_draft_agent_online(config) -> int:
-    """Run the use case; map its refusals to exit codes."""
+    """Run the trainer; map its refusals to exit codes."""
     from draft.application.generate_draft_data import MaxConsecutiveFaultsError
-    from draft.application.train_draft_agent.online import TrainDraftAgentOnlineUseCase
+    from draft.application.train_draft_agent.online import train_draft_agent_online
     from draft.domain.agent_model import DraftAgentArchitectureError
 
     try:
-        TrainDraftAgentOnlineUseCase().execute(config)
+        train_draft_agent_online(config)
     except DraftAgentArchitectureError as exc:  # a ValueError subclass — catch first
         print(f"Error: {exc}", file=sys.stderr)
         return 6

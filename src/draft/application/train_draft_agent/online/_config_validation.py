@@ -111,7 +111,7 @@ def validate_config(config: TrainDraftAgentOnlineConfig) -> str:
     Raises :class:`OnlineConfigError` on the first violation. Every check here
     runs before the Forge worker launches and before any update (FR-024,
     SC-006); the checkpoint-width / geometry checks (rule 7) need the embedding
-    cache and so run inside :meth:`TrainDraftAgentOnlineUseCase.execute`.
+    cache and so run inside :func:`train_draft_agent_online`.
     """
     _refuse(_checkpoints_problem(config))  # rule 1
     _refuse(_learner_in_mix_problem(config))  # rule 2

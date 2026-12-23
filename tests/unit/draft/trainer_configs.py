@@ -1,4 +1,4 @@
-"""The config an offline draft trainer hands its use case, for a command line
+"""The config an offline draft trainer is run with, for a command line
 and, on ``--resume``, for what the resumed checkpoint recorded."""
 
 from __future__ import annotations
@@ -11,9 +11,9 @@ from draft.infrastructure.cli import build_parser
 #: The paths a fresh offline trainer must be given.
 FRESH_PATHS = ["--drafts-path", "d.jsonl", "--cards-path", "cards", "--checkpoint-dir", "run"]
 
-_USE_CASES = {
-    "train-draft-agent": "draft.application.train_draft_agent.imitation.TrainDraftAgentUseCase",
-    "train-draft-agent-rl": "draft.application.train_draft_agent.rl.TrainDraftAgentRLUseCase",
+_TRAINERS = {
+    "train-draft-agent": "draft.application.train_draft_agent.imitation.train_draft_agent",
+    "train-draft-agent-rl": "draft.application.train_draft_agent.rl.train_draft_agent_rl",
 }
 
 
@@ -28,7 +28,7 @@ def recorded(**entries: Any) -> dict[str, Any]:
 
 
 def trainer_config(monkeypatch, argv: list[str], training_config: dict[str, Any] | None = None):
-    """The config the trainer command ``argv`` hands its use case; a
+    """The config the trainer command ``argv`` is run with; a
     ``--resume`` in ``argv`` resumes a checkpoint that recorded
     ``training_config``."""
     handed: list[Any] = []
@@ -36,9 +36,7 @@ def trainer_config(monkeypatch, argv: list[str], training_config: dict[str, Any]
         "draft.infrastructure.agent_checkpoints.load_checkpoint",
         lambda _path: SimpleNamespace(training_config=training_config),
     )
-    monkeypatch.setattr(
-        f"{_USE_CASES[argv[0]]}.execute", lambda _self, config: handed.append(config),
-    )
+    monkeypatch.setattr(_TRAINERS[argv[0]], handed.append)
     args = build_parser().parse_args(argv)
     assert args.func(args) == 0
     return handed[0]

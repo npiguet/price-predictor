@@ -11,7 +11,7 @@ import torch
 
 from draft.application.train_draft_agent.imitation import (
     TrainDraftAgentConfig,
-    TrainDraftAgentUseCase,
+    train_draft_agent,
 )
 from draft.domain.agent_model import PickBatch
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
@@ -78,7 +78,7 @@ def _config(tmp_path: Path, **overrides) -> TrainDraftAgentConfig:
 def test_train_draft_agent_smoke(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     config = _config(tmp_path)
-    result = TrainDraftAgentUseCase().execute(config)
+    result = train_draft_agent(config)
 
     latest = tmp_path / "models" / "draft" / "agent" / "latest.pt"
     assert latest.exists()
@@ -96,12 +96,12 @@ def test_train_draft_agent_smoke(tmp_path: Path, monkeypatch) -> None:
 
 def test_a_resumed_run_without_a_new_best_names_no_best_checkpoint(tmp_path: Path, capsys) -> None:
     """It inherits the best loss of the run it continues, whose own file holds that best."""
-    TrainDraftAgentUseCase().execute(_config(tmp_path, epochs=1))
+    train_draft_agent(_config(tmp_path, epochs=1))
     latest = tmp_path / "models" / "draft" / "agent" / "latest.pt"
     unbeatable_best(latest)
     capsys.readouterr()
 
-    result = TrainDraftAgentUseCase().execute(_config(tmp_path, epochs=1, resume=latest))
+    result = train_draft_agent(_config(tmp_path, epochs=1, resume=latest))
 
     assert result.best_path is None
     assert result.best_validation_loss == -1.0

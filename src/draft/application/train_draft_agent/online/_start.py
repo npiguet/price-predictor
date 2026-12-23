@@ -2,7 +2,7 @@
 diagnostic references, the optimizer with its LR schedule, and the pick services
 (FR-002, FR-025, research D5, D17).
 
-Each step runs once, in the order :class:`TrainDraftAgentOnlineUseCase` calls it;
+Each step runs once, in the order :func:`train_draft_agent_online` calls it;
 the order is load-bearing, because building a model draws from the torch RNG
 that :func:`seed_run` seeds.
 """

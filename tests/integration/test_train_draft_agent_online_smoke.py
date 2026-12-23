@@ -3,7 +3,7 @@
 
 The two rounds run once; the tests that only read what they left share them.
 
-Drives :class:`TrainDraftAgentOnlineUseCase` over stub Forge transcripts using
+Drives :func:`train_draft_agent_online` over stub Forge transcripts using
 a fake draft worker.
 Asserts the four diagnostic axes are logged every round, the checkpoint is a
 loadable gen-3 one, round 2 trained on drafts generated *after* round 1's update
@@ -27,8 +27,8 @@ import torch
 from draft.application.generate_draft_data import _live_drafts
 from draft.application.train_draft_agent.online import (
     TrainDraftAgentOnlineConfig,
-    TrainDraftAgentOnlineUseCase,
     _run,
+    train_draft_agent_online,
 )
 from draft.domain.agent_model import CriticScale
 from draft.infrastructure.draft_worker import DraftTranscript, DraftWorkerLaunch
@@ -175,7 +175,7 @@ def run(tmp_path_factory: pytest.TempPathFactory, inputs: _Inputs):
     out = io.StringIO()
     with pytest.MonkeyPatch.context() as patch, contextlib.redirect_stdout(out):
         _stub_field(patch, launch)
-        rounds = TrainDraftAgentOnlineUseCase().execute(config)
+        rounds = train_draft_agent_online(config)
     return rounds, out.getvalue(), corpus, checkpoint_dir, launched
 
 
@@ -311,7 +311,7 @@ def test_best_checkpoint_is_written_once_the_window_fills(
 
     corpus = tmp_path / "drafts.jsonl"
     corpus.write_text("", encoding="utf-8")
-    TrainDraftAgentOnlineUseCase().execute(TrainDraftAgentOnlineConfig(
+    train_draft_agent_online(TrainDraftAgentOnlineConfig(
         learner_label=LEARNER,
         learner_checkpoint=base_checkpoint,
         frozen={ANCHOR: base_checkpoint},
@@ -355,7 +355,7 @@ def test_the_corpus_is_appended_never_truncated(
     })
     corpus.write_text(pre_existing + "\n", encoding="utf-8")
 
-    TrainDraftAgentOnlineUseCase().execute(TrainDraftAgentOnlineConfig(
+    train_draft_agent_online(TrainDraftAgentOnlineConfig(
         learner_label=LEARNER,
         learner_checkpoint=base_checkpoint,
         frozen={ANCHOR: base_checkpoint},
