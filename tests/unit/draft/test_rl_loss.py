@@ -11,6 +11,7 @@ import torch
 from draft.application.imitation_batches import BatchSource
 from draft.application.rl_batches import LossSettings, PolicyPair, _collate, _compute_loss
 from draft.application.rl_examples import RLExample
+from draft.application.rl_validation import _validate
 from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig
 from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
 from draft.domain.draft_state import TYPE_PACK, TYPE_POOL, TYPE_TAKEN
@@ -160,3 +161,15 @@ def test_temperature_changes_entropy() -> None:
     )
     # Higher temperature flattens the PACK softmax → higher entropy.
     assert float(hot.entropy.detach()) > float(cold.entropy.detach())
+
+
+def test_validating_on_no_drafts_leaves_the_model_training() -> None:
+    """The rest of the epoch would otherwise run without dropout."""
+    model = _model().train()
+    report = _validate(
+        PolicyPair(model, _model()), [],
+        BatchSource(_table(), 0.0, 1.0, torch.device("cpu")),
+        LossSettings(_config(), entropy_coef=0.0, kl_coef=0.0),
+    )
+    assert model.training
+    assert report.loss == 0.0

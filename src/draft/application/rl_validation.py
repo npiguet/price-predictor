@@ -28,11 +28,11 @@ def _validate(
     settings: LossSettings,
 ) -> _ValidationReport:
     """The RL objective on the validation set (the best-checkpoint metric, research D9)."""
+    if not validation_examples:
+        return _ValidationReport(0.0, 0.0, 0.0, 0.0, 0.0)
     model = models.model
     batch_size = settings.config.batch_size
     model.eval()
-    if not validation_examples:
-        return _ValidationReport(0.0, 0.0, 0.0, 0.0, 0.0)
     tot = pol = value_loss = ent = kl = 0.0
     n = 0
     with torch.no_grad():
