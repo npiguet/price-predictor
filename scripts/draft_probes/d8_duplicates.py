@@ -61,7 +61,7 @@ from draft_probes.probe_lib import (
     payload_of,
 )
 
-from draft.domain.draft_state import TYPE_POOL
+from draft.domain.pick_state import TYPE_POOL
 
 # What this script writes into --out-dir.
 OUTPUT = "d8_duplicates.json"

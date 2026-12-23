@@ -11,8 +11,8 @@ import torch
 import torch.nn.functional as F
 
 from draft.application.imitation_examples import DraftExample
-from draft.domain.draft_agent_model import DraftAgentModel
-from draft.domain.draft_state import TYPE_PACK
+from draft.domain.agent_model import DraftAgentModel
+from draft.domain.pick_state import TYPE_PACK
 from run_files.torch_training import masked_log_softmax
 
 

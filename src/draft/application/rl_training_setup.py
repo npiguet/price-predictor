@@ -22,7 +22,7 @@ from draft.application.rl_examples import RLExample, _Loader, split_draft_disjoi
 from draft.application.rl_log import _log
 from draft.application.rl_model_setup import _Resume, _resume_or_build
 from draft.application.rl_training_loop import RLCheckpointTargets, RLLearner
-from draft.domain.draft_geometry import DraftRecord
+from draft.domain.draft_record import DraftRecord
 from draft.infrastructure.draft_agent_store import DraftAgentStore
 from draft.infrastructure.draft_record_io import read_records
 from sealed.infrastructure.card_files import ConvertedCards

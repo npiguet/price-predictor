@@ -155,7 +155,7 @@ def _learner_in_mix_problem(config: TrainDraftAgentOnlineConfig) -> str | None:
 
 def _unknown_mix_label_problem(config: TrainDraftAgentOnlineConfig) -> str | None:
     """Rule 3 — every agent name is a built-in, a frozen agent, or the learner."""
-    from draft.application.agent_registry import FORGE_BUILTINS
+    from draft.domain.agent_mix import FORGE_BUILTINS
 
     mix_labels = {label for label, _ in config.mix}
     known = FORGE_BUILTINS | set(config.frozen) | {config.learner_label}
@@ -217,7 +217,7 @@ def _temperature_entry_problem(
     label: str, temperature: float, config: TrainDraftAgentOnlineConfig,
 ) -> str | None:
     """Rule 5, one entry: a learner or frozen label, never a built-in, never negative."""
-    from draft.application.agent_registry import FORGE_BUILTINS
+    from draft.domain.agent_mix import FORGE_BUILTINS
 
     if label in FORGE_BUILTINS:
         return (

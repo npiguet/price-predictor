@@ -26,7 +26,7 @@ from typing import NamedTuple
 from _lib.corpora import load_winnability_labels
 
 from cards.domain.mana_cost import cost_colours
-from draft.domain.draft_geometry import DraftGeometry, DraftRecord
+from draft.domain.draft_record import DraftGeometry, DraftRecord
 from draft.infrastructure import draft_record_io
 from sealed.infrastructure.card_files import ConvertedCards
 

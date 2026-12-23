@@ -10,7 +10,7 @@ import pytest
 from draft_probes import d3_exchange as d3
 from draft_probes import probe_lib as pl
 
-from draft.application.draft_pick_states import RawPickState
+from draft.domain.pick_state import RawPickState
 
 
 def _sample(pack_names: list[str], taken: str) -> pl.PickSample:

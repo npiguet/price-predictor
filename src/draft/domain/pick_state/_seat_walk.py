@@ -1,23 +1,17 @@
-"""Shared per-pick typed-token state walk for draft corpora (spec 020 FR-007).
+"""Every pick state of one seat, in one walk over its booster sightings.
 
-For the drafter at one seat, walk its booster sightings once and yield the raw typed-token state
-at every pick — the four mutually-exclusive token blocks
-(``POOL``/``PACK``/``PASSED``/``TAKEN``) with per-card recency, plus the position
-of the taken action. The state is identical to building each pick via
-:func:`draft.domain.draft_state.build_state` (locked by the gen-1 equivalence
-test); recency follows FR-019/FR-021 of the gen-1 spec.
+Yields the raw typed-token state at every pick: the four mutually-exclusive
+token blocks (``POOL``/``PACK``/``PASSED``/``TAKEN``) with per-card recency, plus
+the position of the taken action. The state is the one
+:func:`~draft.domain.pick_state.build_state` gives for that pick (held by the
+equivalence test), built without going over the draft again for each: every
+trainer's loader reads whole corpora through this walk.
 
-This logic was previously inlined in the gen-1 loader's ``_Loader._emit_drafter``
-(now in ``imitation_examples``) / ``_emit_example``. It is extracted here so
-both the gen-1 imitation loader and the gen-2 RL loader build per-pick states
-from one implementation (research §Overlapping vocabulary — extract, don't
-duplicate). The caller owns the shared
-embedding table via the ``card_index`` callable (name → int row, or ``None`` when
-the card has no ``.npz``); each distinct card is resolved/last-seen exactly once
-on entry to a block, so per-pick assembly is a list-concat plus vectorized
-recency in numpy with only a small Python loop over the PACK/PASSED blocks.
-
-Pure domain-adjacent helper: numpy only, no torch.
+The caller owns the shared embedding table via the ``card_index`` callable
+(name → int row, or ``None`` when the card has no ``.npz``); each distinct card is
+resolved/last-seen exactly once on entry to a block, so per-pick assembly is a
+list-concat plus vectorized recency in numpy with only a small Python loop over
+the PACK/PASSED blocks.
 """
 
 from __future__ import annotations
@@ -27,13 +21,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from draft.domain.draft_geometry import Booster, DraftGeometry
-from draft.domain.draft_state import (
-    TYPE_PACK,
-    TYPE_PASSED,
-    TYPE_POOL,
-    TYPE_TAKEN,
-)
+from draft.domain.draft_record import Booster, DraftGeometry
+from draft.domain.pick_state._tokens import TYPE_PACK, TYPE_PASSED, TYPE_POOL, TYPE_TAKEN
 
 
 @dataclass(slots=True)
@@ -55,6 +44,11 @@ class RawPickState:
     pick_number: int
     action_position: int
 
+    @property
+    def n_tokens(self) -> int:
+        """How many card tokens the state holds."""
+        return int(self.card_idx.shape[0])
+
 
 def iter_seat_pick_states(
     geo: DraftGeometry,
@@ -68,7 +62,7 @@ def iter_seat_pick_states(
     cards (the wheel/flush logic needs them); POOL/TAKEN/PACK/PASSED *emission*
     drops cards with no ``.npz`` (consistent with the missing-embedding policy).
     A pick whose entire PACK is un-embeddable yields nothing (a gap in the
-    sequence), matching the gen-1 loader.
+    sequence).
     """
     walk = _DrafterWalk(geo, card_index)
     for p in range(1, geo.packs + 1):

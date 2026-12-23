@@ -13,7 +13,7 @@ import torch
 from draft.application.draft_lr_schedule import _maybe_decay, _PlateauLR
 from draft.application.online_anchor_window import AnchorWindow
 from draft.application.online_config_validation import resolve_min_lr
-from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
+from draft.domain.draft_record import Booster, Drafter, DraftRecord
 
 LEARNER = "gen-3"
 ANCHOR = "gen-1"

@@ -1,12 +1,11 @@
-"""Loss gating, leave-one-out reward, and critic z-scoring (FR-032, FR-033)."""
+"""Loss gating and critic z-scoring (FR-032, FR-033)."""
 
 from __future__ import annotations
 
 import numpy as np
 
-from draft.application.draft_training_common import leave_one_out_rewards
 from draft.application.imitation_examples import _Loader, critic_standardization
-from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
+from draft.domain.draft_record import Booster, Drafter, DraftRecord
 
 
 class _FakeLocator:
@@ -34,14 +33,6 @@ def _record() -> DraftRecord:
         Booster("TST", [f"k{k}c{j}" for j in range(2)]) for k in range(4)
     ]
     return DraftRecord("d", "r", "t", drafters, boosters)
-
-
-def test_leave_one_out_excludes_failed_drafters() -> None:
-    rewards = leave_one_out_rewards(_record())
-    assert rewards[0] == 10.0 - (6.0 + 2.0) / 2  # 6.0
-    assert rewards[1] == 6.0 - (10.0 + 2.0) / 2  # 0.0
-    assert rewards[2] is None                    # failed build, no critic
-    assert rewards[3] == 2.0 - (10.0 + 6.0) / 2  # -6.0
 
 
 def test_loss_gating_flags() -> None:

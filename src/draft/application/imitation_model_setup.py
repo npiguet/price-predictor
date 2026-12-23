@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 import torch
 
-from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentStore, LoadedDraftAgentCheckpoint
 
 if TYPE_CHECKING:

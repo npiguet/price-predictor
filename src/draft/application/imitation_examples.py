@@ -12,13 +12,10 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from draft.application.draft_pick_states import iter_seat_pick_states
-from draft.application.draft_training_common import (
-    leave_one_out_rewards,
-    missing_cards_sample,
-)
+from draft.application.draft_training_common import missing_cards_sample
 from draft.application.imitation_log import _fmt_dur, _log
-from draft.domain.draft_geometry import DraftGeometry, DraftRecord
+from draft.domain.draft_record import DraftGeometry, DraftRecord, leave_one_out_rewards
+from draft.domain.pick_state import iter_seat_pick_states
 from sealed.infrastructure.card_files import CardEmbeddingTable, ConvertedCards
 
 RANDOM_SEED = 42  # hardcoded (FR-035): governs init, the draft-disjoint split.
@@ -159,7 +156,7 @@ class _Loader:
         """Emit one ``DraftExample`` per pick for ``labels.seat``.
 
         Thin adapter over the shared per-pick state walk
-        (:func:`draft.application.draft_pick_states.iter_seat_pick_states`),
+        (:func:`draft.domain.pick_state.iter_seat_pick_states`),
         which yields the typed-token state at each pick; this wraps each in a
         ``DraftExample`` with the imitation target + critic label. The walk is
         shared with the gen-2 RL loader so the two cannot drift (research

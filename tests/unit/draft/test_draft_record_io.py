@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
+from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from draft.infrastructure import cli
 from draft.infrastructure.draft_record_io import (
     MissingDraftField,

@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from statistics import mean, median
 
-from draft.domain.draft_geometry import Drafter, DraftRecord
+from draft.domain.draft_record import Drafter, DraftRecord
 from sealed.domain.deck import Deck, GeneratedDeck
 
 

@@ -13,9 +13,9 @@ from draft.application.train_draft_agent import (
     TrainDraftAgentConfig,
     TrainDraftAgentUseCase,
 )
-from draft.domain.draft_agent_model import DraftAgentModel
-from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
-from draft.domain.draft_state import NUM_TYPES
+from draft.domain.agent_model import DraftAgentModel
+from draft.domain.draft_record import Booster, Drafter, DraftRecord
+from draft.domain.pick_state import NUM_TYPES
 from draft.infrastructure.draft_agent_store import DraftAgentStore
 from draft.infrastructure.draft_record_io import append_record
 from tests.draft_checkpoints import unbeatable_best

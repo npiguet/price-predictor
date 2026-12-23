@@ -138,7 +138,7 @@ def _load_play_corpus(
     args: argparse.Namespace, drafts_path: Path, run_ids: tuple[str, ...],
 ) -> _PlayCorpus | None:
     """The corpus in scope, or None after printing why no pairing can be drawn from it."""
-    from draft.domain.pod_table import project
+    from draft.infrastructure.pod_table import project
 
     records = _read_play_records(drafts_path, run_ids)
     if records is None:

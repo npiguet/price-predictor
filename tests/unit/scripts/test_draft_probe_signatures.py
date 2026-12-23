@@ -10,8 +10,7 @@ import pytest
 from draft_probes import d9_signatures as d9
 from draft_probes import probe_lib as pl
 
-from draft.application.draft_pick_states import RawPickState
-from draft.domain.draft_state import TYPE_PACK
+from draft.domain.pick_state import TYPE_PACK, RawPickState
 
 COLOURS = {"white": frozenset("W"), "selesnya": frozenset("WG"), "blue": frozenset("U"),
            "izzet": frozenset("UR"), "black": frozenset("B"), "relic": frozenset()}

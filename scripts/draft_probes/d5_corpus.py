@@ -78,9 +78,8 @@ from _lib.markdown import print_table
 from _lib.probe_run import add_out_dir_argument, run_probe
 from _lib.stats import cluster_mean_se, ols_cluster
 
-from draft.application.draft_training_common import leave_one_out_rewards
 from draft.application.online_round_log import parse_round_log
-from draft.domain.draft_geometry import DraftGeometry, DraftRecord
+from draft.domain.draft_record import DraftGeometry, DraftRecord, leave_one_out_rewards
 from draft.infrastructure.draft_record_io import exit_2_on_missing_draft_field, read_records
 
 

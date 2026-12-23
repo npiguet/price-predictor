@@ -19,8 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from draft.domain.draft_state import TYPE_PACK
-from draft.domain.online_draft_state import OnlineDraftStateTracker
+from draft.domain.pick_state import TYPE_PACK, OnlineDraftStateTracker
 
 if TYPE_CHECKING:  # avoid a runtime import cycle with generate_draft_data
     from draft.application.generate_draft_data import PickRequest

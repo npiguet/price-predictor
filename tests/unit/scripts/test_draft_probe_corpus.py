@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from draft_probes import d5_corpus as d5
 
-from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
+from draft.domain.draft_record import Booster, Drafter, DraftRecord
 
 FLAGGED = {"trap"}
 

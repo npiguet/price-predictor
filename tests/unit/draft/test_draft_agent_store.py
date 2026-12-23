@@ -12,8 +12,8 @@ from draft.application.imitation_examples import (
     DraftExample,
     split_draft_disjoint,
 )
-from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from draft.domain.draft_state import NUM_TYPES
+from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.pick_state import NUM_TYPES
 from draft.infrastructure.cli import build_parser
 from draft.infrastructure.cli_train_draft_agent import run_train_draft_agent
 from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore

@@ -10,7 +10,7 @@ and the small colour and logit helpers several of them use:
 
 - :class:`CardTable` — one shared ``name -> row`` embedding table over the
   corpus, built lazily from the stored card embeddings, plus the reverse ``row -> name``
-  the analyses need (``draft_pick_states`` keeps only rows).
+  the analyses need (the trainers' walk keeps only rows).
 - :func:`iter_corpus_states` — every recorded pick a :class:`StateFilter`
   keeps, as :class:`PickSample` (a ``RawPickState`` plus provenance).
 - :class:`PolicyRunner` — batched forward passes returning per-PACK logits, with
@@ -19,7 +19,7 @@ and the small colour and logit helpers several of them use:
 The context-free pick order d2 measures and d9 tracks across checkpoints is
 here too: :func:`p1p1_samples`, :func:`card_scalars`, :func:`static_agreement`.
 
-States come from :func:`draft.domain.draft_state.build_state`, the oracle the
+States come from :func:`draft.domain.pick_state.build_state`, the oracle the
 live tracker is pinned to, so a replayed state is the one the deployed policy saw
 (see :func:`iter_corpus_states`).
 """
@@ -37,9 +37,15 @@ import numpy as np
 from draft_corpus_common import BASIC_LAND_TYPES, ColourResolver, ranked_colours
 
 from cards.domain.mana_cost import WUBRG
-from draft.application.draft_pick_states import RawPickState
-from draft.domain.draft_geometry import Drafter, DraftGeometry, DraftRecord
-from draft.domain.draft_state import TYPE_PACK, TYPE_POOL, DraftState, PickPosition, build_state
+from draft.domain.draft_record import Drafter, DraftGeometry, DraftRecord
+from draft.domain.pick_state import (
+    TYPE_PACK,
+    TYPE_POOL,
+    DraftState,
+    PickPosition,
+    RawPickState,
+    build_state,
+)
 from draft.infrastructure.draft_record_io import exit_2_on_missing_draft_field, read_records
 from sealed.infrastructure.card_files import ConvertedCards
 
@@ -274,7 +280,7 @@ def iter_corpus_states(
     few of them, so a probe reading one pick per booster passes that pick
     rather than filtering 45 states per drafter afterwards.
 
-    States come from :func:`draft.domain.draft_state.build_state`, the full-record
+    States come from :func:`draft.domain.pick_state.build_state`, the full-record
     oracle the live :class:`OnlineDraftStateTracker` is pinned to. That matters:
     replaying an argmax corpus through its own checkpoint reproduces 100 % of the
     recorded picks this way, against 97.7 % through the *trainers'* walk

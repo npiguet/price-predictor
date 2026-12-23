@@ -13,8 +13,8 @@ from draft.application.rl_batches import LossSettings, PolicyPair, _collate, _co
 from draft.application.rl_examples import RLExample
 from draft.application.rl_validation import _validate
 from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig
-from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from draft.domain.draft_state import TYPE_PACK, TYPE_POOL, TYPE_TAKEN
+from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.pick_state import TYPE_PACK, TYPE_POOL, TYPE_TAKEN
 
 DIM = 8  # concat_width 8+4+4+8 = 24 is divisible by the default 8 heads
 

@@ -10,9 +10,8 @@ import pytest
 from draft_probes import d1_channels as d1
 from draft_probes import probe_lib as pl
 
-from draft.application.draft_pick_states import RawPickState
-from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from draft.domain.draft_state import TYPE_PACK, TYPE_POOL
+from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.pick_state import TYPE_PACK, TYPE_POOL, RawPickState
 
 
 def _sample(n_pool: int) -> pl.PickSample:

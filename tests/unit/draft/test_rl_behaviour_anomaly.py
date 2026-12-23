@@ -12,8 +12,8 @@ from draft.application.imitation_batches import BatchSource
 from draft.application.rl_behaviour_check import _behaviour_anomaly_summary
 from draft.application.rl_examples import RLExample
 from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig
-from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from draft.domain.draft_state import TYPE_PACK, TYPE_POOL
+from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.pick_state import TYPE_PACK, TYPE_POOL
 
 DIM = 8  # concat_width 8+4+4+8 = 24 is divisible by the default 8 heads
 

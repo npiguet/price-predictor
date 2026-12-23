@@ -23,7 +23,7 @@ from draft.application.online_config_validation import (
 )
 from draft.application.online_diagnostics import SweepPolicies
 from draft.application.online_update import Learner
-from draft.domain.draft_agent_model import DraftAgentModel
+from draft.domain.agent_model import DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentStore
 
 if TYPE_CHECKING:

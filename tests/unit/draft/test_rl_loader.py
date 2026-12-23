@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from draft.application.rl_examples import _Loader
-from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
+from draft.domain.draft_record import Booster, Drafter, DraftRecord
 
 
 class _FakeLocator:

@@ -13,7 +13,7 @@ from pathlib import Path
 import torch
 
 from draft.application.draft_lr_schedule import _make_scheduler, _reapply_resume_lr
-from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
+from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from draft.infrastructure.draft_record_io import (
     append_record,
     count_complete_records,

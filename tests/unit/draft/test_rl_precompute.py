@@ -12,8 +12,8 @@ from draft.application.rl_advantage_refresh import (
     _precompute_advantages,
 )
 from draft.application.rl_examples import RLExample
-from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from draft.domain.draft_state import TYPE_PACK, TYPE_POOL
+from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.pick_state import TYPE_PACK, TYPE_POOL
 
 DIM = 8  # concat_width 24 divisible by the default 8 heads
 

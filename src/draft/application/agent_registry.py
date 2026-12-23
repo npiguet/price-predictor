@@ -22,9 +22,7 @@ from typing import Any
 
 from draft.application.agent_pick_service import AgentPickService, PickFault, Picking
 from draft.application.generate_draft_data import PACKS
-
-# Forge AI built-in agent labels (no checkpoint binding required).
-FORGE_BUILTINS = frozenset({"forge-full", "forge-r30", "forge-r100"})
+from draft.domain.agent_mix import FORGE_BUILTINS
 
 
 class AgentRegistryError(ValueError):

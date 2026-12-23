@@ -21,8 +21,10 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from draft.domain.draft_state import NUM_TYPES
+from draft.domain.pick_state import NUM_TYPES
 from sealed.domain.deck_scorer import SAB
+
+__all__ = ["DraftAgentArchitectureError", "DraftAgentConfig", "DraftAgentModel"]
 
 
 class DraftAgentArchitectureError(ValueError):

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentStore, LoadedDraftAgentCheckpoint
 
 if TYPE_CHECKING:

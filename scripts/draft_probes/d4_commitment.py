@@ -54,8 +54,7 @@ from draft_probes.probe_lib import (
 )
 
 from cards.domain.mana_cost import WUBRG
-from draft.application.draft_pick_states import RawPickState
-from draft.domain.draft_state import TYPE_POOL
+from draft.domain.pick_state import TYPE_POOL, RawPickState
 
 # What this script writes into --out-dir.
 OUTPUT = "d4_commitment.json"

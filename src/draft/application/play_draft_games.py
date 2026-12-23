@@ -18,13 +18,13 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from draft.domain.pod_table import (
+from draft.infrastructure.draft_game_connector import DraftGameConnector, DraftGameLaunch
+from draft.infrastructure.draft_record_io import read_records
+from draft.infrastructure.pod_table import (
     FORGE_NATIVE_LABEL,
     FORGE_REFERENCE_LABEL,
     write_pod_table,
 )
-from draft.infrastructure.draft_game_connector import DraftGameConnector, DraftGameLaunch
-from draft.infrastructure.draft_record_io import read_records
 from forge_runner.worker_pool import ForgeWorkerPool, PoolOptions
 
 DEFAULT_WORKERS = 12

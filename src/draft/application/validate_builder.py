@@ -15,7 +15,7 @@ torch/Forge); the surrounding builder/scorer wiring reuses ``sealed``.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -115,7 +115,7 @@ class ValidateBuilderConfig:
 
 def draft_pools_from_corpus(path: Path, limit: int) -> list[list[str]]:
     """Every drafter's draft pool from a ``drafts.jsonl``, up to ``limit`` pools."""
-    from draft.domain.draft_geometry import DraftGeometry
+    from draft.domain.draft_record import DraftGeometry
     from draft.infrastructure.draft_record_io import read_records
 
     pools: list[list[str]] = []
@@ -199,7 +199,7 @@ def fresh_draft_pools(set_code: str | None, limit: int) -> list[list[str]]:
     ``DraftWorkerMain`` (restarting on crash) and reconstructs each drafter's draft pool
     from the booster transcript until ``limit`` pools are collected.
     """
-    from draft.application.agent_mix import format_agent_mix, parse_agent_mix
+    from draft.domain.agent_mix import format_agent_mix, parse_agent_mix
     from draft.infrastructure.draft_worker_connector import (
         DraftWorkerConnector,
         DraftWorkerLaunch,
@@ -224,22 +224,12 @@ def fresh_draft_pools(set_code: str | None, limit: int) -> list[list[str]]:
     return collector.pools
 
 
-def _draft_pools(transcript: dict) -> Iterator[list[str]]:
+def _draft_pools(transcript: dict) -> list[list[str]]:
     """Each drafter's draft pool, rebuilt from a worker transcript's boosters."""
-    from draft.domain.draft_geometry import Booster, Drafter, DraftGeometry, DraftRecord
+    from draft.domain.draft_record import Booster, DraftGeometry
 
-    boosters = [
-        Booster(b["set_code"], list(b["picks"]))
-        for b in transcript["boosters"]
-    ]
-    agents = [s["agent"] for s in transcript["drafters"]]
-    record = DraftRecord(
-        transcript["draft_id"], "", "",
-        [Drafter(a, [], None) for a in agents], boosters,
-    )
-    geo = DraftGeometry.from_record(record)
-    for seat_idx in range(geo.pod_size):
-        yield geo.draft_pool(record, seat_idx)
+    boosters = [Booster(b["set_code"], list(b["picks"])) for b in transcript["boosters"]]
+    return DraftGeometry.of_pod(len(transcript["drafters"]), boosters).draft_pools(boosters)
 
 
 class _FreshPools:

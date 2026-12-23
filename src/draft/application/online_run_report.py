@@ -68,7 +68,7 @@ def format_startup_echo(
     checkpoint is gen-1 prints ``generation 1 -> 2``. The label names a kind of
     drafter; the counter records how many training generations deep the weights are.
     """
-    from draft.application.agent_mix import format_agent_mix
+    from draft.domain.agent_mix import format_agent_mix
 
     run_id, anchor, generation = startup.run_id, startup.anchor, startup.generation
     rounds = window_rounds(config)

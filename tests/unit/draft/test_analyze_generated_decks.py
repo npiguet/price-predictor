@@ -10,7 +10,7 @@ from draft.application.analyze_generated_decks import (
     format_deck_score_section,
     generated_decks_from_drafts,
 )
-from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
+from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from draft.infrastructure.cli import build_parser
 from draft.infrastructure.cli_analyze_generated_decks import run_analyze_generated_decks
 

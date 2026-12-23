@@ -29,7 +29,7 @@ from draft.application.train_draft_agent_online import (
     TrainDraftAgentOnlineConfig,
     TrainDraftAgentOnlineUseCase,
 )
-from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 from draft.infrastructure.draft_record_io import read_records
 

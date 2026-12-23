@@ -18,7 +18,7 @@ from typing import Any
 import torch.nn as nn
 import torch.optim
 
-from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from run_files.torch_checkpoint import load_checkpoint, required_entry, save_checkpoint
 
 _RETRAIN = (

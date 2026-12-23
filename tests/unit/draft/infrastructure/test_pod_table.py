@@ -12,8 +12,8 @@ import random
 
 import pytest
 
-from draft.domain.draft_geometry import Booster, Drafter, DraftGeometry, DraftRecord
-from draft.domain.pod_table import (
+from draft.domain.draft_record import Booster, Drafter, DraftGeometry, DraftRecord
+from draft.infrastructure.pod_table import (
     FORGE_NATIVE_LABEL,
     KIND_DECK,
     KIND_POOL,

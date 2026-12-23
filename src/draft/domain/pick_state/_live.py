@@ -4,26 +4,18 @@ A live model-piloted drafter is shown one pack at a time: at pick ``(pack, pick)
 the worker sends the cards currently in the drafter's held pack and asks the policy
 for a choice. This tracker rebuilds — incrementally, from that stream of
 sightings plus the drafter's own committed picks — the *identical* typed-token
-:class:`~draft.domain.draft_state.DraftState` that
-:func:`draft.domain.draft_state.build_state` produces for the same
+:class:`~draft.domain.pick_state.DraftState` that
+:func:`~draft.domain.pick_state.build_state` produces for the same
 ``(seat, pack, pick)`` from a *finished* :class:`DraftRecord`.
 
 It is a thin sibling of ``build_state`` (research §third-instance check): it
 reuses ``CardInstance`` / ``DraftState`` / ``RecencyClock`` and the pod/pack/pick
-conventions of :mod:`draft.domain.draft_geometry`, and is pinned to ``build_state``
+conventions of :mod:`draft.domain.draft_record`, and is pinned to ``build_state``
 by a gating equivalence test (SC-003). It is *not* a silent duplicate — its
 input is a partial request stream, which no existing reconstruction consumes
 (``build_state`` and the training loader both require a complete record).
 
 Pure domain logic: no torch, no IO. One tracker per ``(draft_id, seat)``.
-
-TODO(shared-reconstruction): typed-token reconstruction now lives in three
-places — ``draft_state.build_state`` (full-record oracle),
-``imitation_examples._Loader._emit_drafter`` (full-record incremental), and this
-request-stream tracker. A shared ``wheel-diff / pack-flush / recency`` kernel
-across all three is a non-blocking follow-up (research §third-instance check),
-deferred because the input contracts differ (complete record vs. partial
-stream) and the training walk is numpy-vectorized for throughput.
 
 Unlike the offline walk, the taken card at each pick is **not** positionally
 ``vis[0]`` (the live model picks any card), so the wheel diff is computed as a
@@ -36,7 +28,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from draft.domain.draft_state import (
+from draft.domain.pick_state._tokens import (
     TYPE_PACK,
     TYPE_PASSED,
     TYPE_POOL,

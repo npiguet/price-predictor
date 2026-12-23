@@ -8,8 +8,8 @@ from __future__ import annotations
 import numpy as np
 
 from draft.application.online_round_loader import RoundLoader
-from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
-from draft.domain.draft_state import TYPE_PACK
+from draft.domain.draft_record import Booster, Drafter, DraftRecord
+from draft.domain.pick_state import TYPE_PACK
 
 _POD = 4
 _PACK_SIZE = 2

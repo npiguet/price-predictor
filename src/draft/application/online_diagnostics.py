@@ -11,7 +11,7 @@ import numpy as np
 import torch
 
 from draft.application.online_examples import OnlineExample, _collate, _forward
-from draft.domain.draft_agent_model import DraftAgentModel
+from draft.domain.agent_model import DraftAgentModel
 from run_files.torch_training import kl_divergence, masked_log_softmax, policy_entropy
 
 # --------------------------------------------------------------------------- #

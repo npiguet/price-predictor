@@ -16,7 +16,7 @@ from draft.application.generate_draft_data import (
     GenerateDraftDataConfig,
     GenerateDraftDataSupervisor,
 )
-from draft.domain.draft_geometry import DraftGeometry
+from draft.domain.draft_record import DraftGeometry
 from draft.infrastructure.draft_record_io import read_records
 from forge_runner.jvm import resolve_connector_jar
 

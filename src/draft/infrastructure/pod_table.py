@@ -20,7 +20,7 @@ import random as random_module
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
-from draft.domain.draft_geometry import DraftGeometry, DraftRecord
+from draft.domain.draft_record import DraftGeometry, DraftRecord
 
 FIELD_SEPARATOR = ";"
 CARD_SEPARATOR = "|"

@@ -63,7 +63,7 @@ from draft_probes.probe_lib import (
     static_agreement,
 )
 
-from draft.domain.draft_state import TYPE_POOL, TYPE_TAKEN
+from draft.domain.pick_state import TYPE_POOL, TYPE_TAKEN
 
 
 @dataclass(frozen=True)

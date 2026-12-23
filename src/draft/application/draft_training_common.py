@@ -1,13 +1,9 @@
 """Corpus-shaping helpers shared by every draft-agent trainer.
 
-Sibling of :mod:`draft.application.draft_pick_states` (the shared per-pick state
-walk): the pieces of the training pipeline that sit *between* a ``DraftRecord``
-and a minibatch, and that the imitation (gen-1), offline-RL (gen-2), and online
-GRPO (gen-3) trainers all need identically.
-
-Both helpers are generic over the example type — ``length_bucketed_batches`` only
-requires an ``n_tokens`` attribute — so each trainer keeps its own example
-dataclass.
+The pieces that sit *between* a ``DraftRecord`` and a minibatch and that the
+imitation (gen-1), offline-RL (gen-2), and online GRPO (gen-3) trainers all need
+identically. ``length_bucketed_batches`` is generic over the example type: it
+only requires an ``n_tokens`` attribute.
 """
 
 from __future__ import annotations
@@ -16,8 +12,6 @@ import random
 from collections.abc import Sequence
 from typing import Protocol, TypeVar
 
-from draft.domain.draft_geometry import DraftRecord
-
 _MISSING_SAMPLE_SIZE = 20
 
 
@@ -25,25 +19,6 @@ def missing_cards_sample(missing: Sequence[str]) -> str:
     """The cards a loader names in its log line out of all those it dropped for
     having no embedding: the first ones it met, sorted."""
     return ", ".join(sorted(missing[:_MISSING_SAMPLE_SIZE]))
-
-
-def leave_one_out_rewards(record: DraftRecord) -> list[float | None]:
-    """Per-drafter ``deck_score − mean(other non-failed deck_scores)``.
-
-    The pod-relative (RLOO / group-baseline) reward. A drafter with a failed build
-    (``deck_score is None``) yields ``None`` and is excluded from every other
-    drafter's baseline.
-    """
-    scores = [s.deck_score for s in record.drafters]
-    rewards: list[float | None] = []
-    for i, score in enumerate(scores):
-        if score is None:
-            rewards.append(None)
-            continue
-        others = [s for j, s in enumerate(scores) if j != i and s is not None]
-        mean_others = sum(others) / len(others) if others else 0.0
-        rewards.append(score - mean_others)
-    return rewards
 
 
 class _HasTokenCount(Protocol):

@@ -196,7 +196,6 @@ class _OnlineAgents:
 
 def _parse_online_agents(args: argparse.Namespace) -> _OnlineAgents | None:
     """The agent wiring, or None after printing the first parse error."""
-    from draft.application.agent_mix import AgentMixError, parse_agent_mix
     from draft.application.agent_registry import AgentRegistryError
     from draft.application.online_agent_specs import (
         parse_agent_temperatures,
@@ -204,6 +203,7 @@ def _parse_online_agents(args: argparse.Namespace) -> _OnlineAgents | None:
         parse_learner_spec,
     )
     from draft.application.online_config_validation import OnlineConfigError
+    from draft.domain.agent_mix import AgentMixError, parse_agent_mix
 
     try:
         learner_label, learner_checkpoint = parse_learner_spec(args.learner)
@@ -293,11 +293,11 @@ def _online_config_refusal(config) -> bool:
 
 def _execute_train_draft_agent_online(config) -> int:
     """Run the use case; map its refusals to exit codes."""
-    from draft.application.agent_mix import AgentMixError
     from draft.application.agent_registry import AgentRegistryError
     from draft.application.generate_draft_data import MaxConsecutiveFaultsError
     from draft.application.train_draft_agent_online import TrainDraftAgentOnlineUseCase
-    from draft.domain.draft_agent_model import DraftAgentArchitectureError
+    from draft.domain.agent_mix import AgentMixError
+    from draft.domain.agent_model import DraftAgentArchitectureError
 
     try:
         TrainDraftAgentOnlineUseCase().execute(config)

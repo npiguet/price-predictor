@@ -19,7 +19,7 @@ from draft.application.train_draft_agent import (
     _validate_lr_decay,
 )
 from draft.application.train_draft_agent_rl import TrainDraftAgentRLConfig
-from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 
 # --------------------------------------------------------------------------- #

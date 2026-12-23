@@ -62,7 +62,7 @@ from draft_probes.probe_lib import (
     zero_recency,
 )
 
-from draft.domain.draft_state import TYPE_PACK, TYPE_PASSED, TYPE_POOL, TYPE_TAKEN
+from draft.domain.pick_state import TYPE_PACK, TYPE_PASSED, TYPE_POOL, TYPE_TAKEN
 
 # What this script writes into --out-dir.
 OUTPUT = "d1_channels.json"

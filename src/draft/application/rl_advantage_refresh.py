@@ -16,7 +16,7 @@ from draft.application.rl_advantage import gae_advantages
 from draft.application.rl_batches import _collate, _forward_logits_critic
 from draft.application.rl_examples import RLExample
 from draft.application.rl_log import _STEP_LOG_INTERVAL, _fmt_dur, _log
-from draft.domain.draft_agent_model import DraftAgentModel
+from draft.domain.agent_model import DraftAgentModel
 
 _GAMMA = 1.0  # draft reward is terminal, so the return is R (research D2).
 

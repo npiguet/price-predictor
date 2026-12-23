@@ -9,8 +9,8 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 
-from draft.domain.draft_agent_model import DraftAgentModel
-from draft.domain.draft_state import TYPE_PACK
+from draft.domain.agent_model import DraftAgentModel
+from draft.domain.pick_state import TYPE_PACK
 
 # --------------------------------------------------------------------------- #
 # Training examples (data-model §3) — a trimmed sibling of RLExample

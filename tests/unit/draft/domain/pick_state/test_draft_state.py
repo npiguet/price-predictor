@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from draft.domain.draft_geometry import Booster, Drafter, DraftGeometry, DraftRecord
-from draft.domain.draft_state import (
+from draft.domain.draft_record import Booster, Drafter, DraftGeometry, DraftRecord
+from draft.domain.pick_state import (
     TYPE_PACK,
     TYPE_PASSED,
     TYPE_POOL,

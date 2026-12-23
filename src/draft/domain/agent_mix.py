@@ -1,17 +1,17 @@
-"""Parse and sample the ``--agent-mix`` categorical (FR-006).
+"""Agent names, and the ``--agent-mix`` a pod's drafters are drawn from (FR-006).
 
-``--agent-mix`` is a comma-separated ``label:weight`` spec, e.g.
+An agent mix is a comma-separated ``label:weight`` spec, e.g.
 ``forge-full:6,forge-r30:1,forge-r100:1``. Each drafter draws its agent
-independently from this categorical (weights honored, identifier recorded
-verbatim). The supervisor validates and normalizes the spec here, then forwards
-it to the Java worker, which performs the actual per-drafter sampling + override
-application; this module is the single owner of the spec's grammar and the
-sampling contract (also used by tests and any Python-side draw).
+independently from this categorical, in the Java worker; this module is the
+single owner of the spec's grammar.
 """
 
 from __future__ import annotations
 
-import random
+__all__ = ["FORGE_BUILTINS", "AgentMixError", "format_agent_mix", "parse_agent_mix"]
+
+#: The agents Forge itself drafts as: they need no checkpoint.
+FORGE_BUILTINS = frozenset({"forge-full", "forge-r30", "forge-r100"})
 
 
 class AgentMixError(ValueError):
@@ -63,12 +63,3 @@ def _parse_weight(label: str, weight_str: str) -> int:
 def format_agent_mix(mix: list[tuple[str, int]]) -> str:
     """Render the canonical ``label:weight,…`` form (for forwarding to the worker)."""
     return ",".join(f"{label}:{weight}" for label, weight in mix)
-
-
-def sample_agents(
-    mix: list[tuple[str, int]], pod_size: int, rng: random.Random,
-) -> list[str]:
-    """Draw ``pod_size`` agent labels, each an independent weighted categorical draw."""
-    labels = [label for label, _ in mix]
-    weights = [weight for _, weight in mix]
-    return [rng.choices(labels, weights=weights, k=1)[0] for _ in range(pod_size)]

@@ -10,7 +10,7 @@ import pytest
 from draft_probes import d2_pickorder as d2
 from draft_probes import probe_lib as pl
 
-from draft.application.draft_pick_states import RawPickState
+from draft.domain.pick_state import RawPickState
 
 COLOURS = {"white": frozenset("W"), "azorius": frozenset("WU"), "relic": frozenset()}
 

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections import deque
 
-from draft.domain.draft_geometry import DraftRecord
+from draft.domain.draft_record import DraftRecord
 
 # --------------------------------------------------------------------------- #
 # Anchor window (data-model §7, FR-017/FR-019/FR-021)

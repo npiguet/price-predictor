@@ -73,8 +73,7 @@ from draft_corpus_common import (
     seat_decisions,
 )
 
-from draft.application.draft_training_common import leave_one_out_rewards
-from draft.domain.draft_geometry import DraftGeometry, DraftRecord
+from draft.domain.draft_record import DraftGeometry, DraftRecord, leave_one_out_rewards
 
 # Gap buckets on shrunk_play_score: best off-lane card minus best on-lane card.
 BUCKETS = [(-9.0, -0.05, "much worse"), (-0.05, -0.01, "worse"),

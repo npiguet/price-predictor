@@ -4,12 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from draft.domain.draft_geometry import (
-    Booster,
-    Drafter,
-    DraftGeometry,
-    DraftRecord,
-)
+from draft.domain.draft_record import Booster, Drafter, DraftGeometry, DraftRecord
 
 
 def _make_record(pod_size: int, packs: int, pack_size: int) -> DraftRecord:
@@ -84,6 +79,10 @@ def test_hand_worked_draft_pools() -> None:
 
     assert geo.draft_pool(record, 0) == ["a0", "b1", "c0", "d1"]
     assert geo.draft_pool(record, 1) == ["b0", "a1", "d0", "c1"]
+    # The same from the boosters alone, before the draft has a record.
+    assert DraftGeometry.of_pod(2, boosters).draft_pools(boosters) == [
+        ["a0", "b1", "c0", "d1"], ["b0", "a1", "d0", "c1"],
+    ]
 
 
 def test_legal_actions_and_taken_card() -> None:

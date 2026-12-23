@@ -1,10 +1,10 @@
-"""Booster↔seat/pick geometry for a recorded draft (FR-016).
+"""A recorded draft, the geometry its booster order pins, and each drafter's
+pod-relative reward (FR-016).
 
 A ``DraftRecord`` is self-contained: the *ordering* of its ``boosters`` array
 plus a small set of fixed conventions pins which seat made every pick, with no
-external state. This module is the single owner of those conventions; the
-data-gen supervisor (US1) and the training loader (US2) both reconstruct seat
-observation histories through it.
+external state. This module is the single owner of those conventions: whatever
+reads a drafter's picks or pool out of a draft goes through it.
 
 Conventions (all 0-indexed seats; packs and picks are 1-indexed in the public
 API to match the spec's prose):
@@ -17,12 +17,13 @@ API to match the spec's prose):
   ``-1`` for pack 2 (even, pass right). The pick at 0-indexed position ``j`` of
   ``boosters[k]`` was made by seat ``(opening_seat + j * dir_p) mod pod_size``.
 
-Pure functions, no torch — mirrors ``sealed/domain`` purity conventions.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+__all__ = ["Booster", "Drafter", "DraftGeometry", "DraftRecord", "leave_one_out_rewards"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,8 +74,12 @@ class DraftGeometry:
 
     @classmethod
     def from_record(cls, record: DraftRecord) -> "DraftGeometry":
-        pod_size = len(record.drafters)
-        n_boosters = len(record.boosters)
+        return cls.of_pod(len(record.drafters), record.boosters)
+
+    @classmethod
+    def of_pod(cls, pod_size: int, boosters: list[Booster]) -> "DraftGeometry":
+        """The geometry of a pod of ``pod_size`` that opened ``boosters``."""
+        n_boosters = len(boosters)
         if pod_size == 0:
             raise ValueError("DraftRecord has no drafters")
         if n_boosters % pod_size != 0:
@@ -83,7 +88,7 @@ class DraftGeometry:
                 f"({pod_size}); record geometry is inconsistent"
             )
         packs = n_boosters // pod_size
-        pack_size = len(record.boosters[0].picks)
+        pack_size = len(boosters[0].picks)
         return cls(pod_size=pod_size, packs=packs, pack_size=pack_size)
 
     # -- forward map (booster index → pack / opening seat / pick author) ----- #
@@ -147,11 +152,38 @@ class DraftGeometry:
         """Reconstruct one drafter's full draft pool (``packs × pack_size`` cards).
 
         Walks every booster position and collects the cards this seat authored,
-        in (pack, pick) order. Used by the US1 supervisor to rebuild the pool a
-        deck is then built and scored from.
+        in (pack, pick) order.
         """
+        return self._pool_of(record.boosters, seat)
+
+    def draft_pools(self, boosters: list[Booster]) -> list[list[str]]:
+        """Every seat's draft pool, in seat order, from the boosters alone: what a
+        draft that has no record yet is labeled from."""
+        return [self._pool_of(boosters, seat) for seat in range(self.pod_size)]
+
+    def _pool_of(self, boosters: list[Booster], seat: int) -> list[str]:
         pool: list[str] = []
         for pack in range(1, self.packs + 1):
             for pick in range(1, self.pack_size + 1):
-                pool.append(self.taken_card(record, seat, pack, pick))
+                k, offset = self.booster_for_pick(seat, pack, pick)
+                pool.append(boosters[k].picks[offset])
         return pool
+
+
+def leave_one_out_rewards(record: DraftRecord) -> list[float | None]:
+    """Per-drafter ``deck_score − mean(other non-failed deck_scores)``.
+
+    The pod-relative (RLOO / group-baseline) reward. A drafter with a failed build
+    (``deck_score is None``) yields ``None`` and is excluded from every other
+    drafter's baseline.
+    """
+    scores = [s.deck_score for s in record.drafters]
+    rewards: list[float | None] = []
+    for i, score in enumerate(scores):
+        if score is None:
+            rewards.append(None)
+            continue
+        others = [s for j, s in enumerate(scores) if j != i and s is not None]
+        mean_others = sum(others) / len(others) if others else 0.0
+        rewards.append(score - mean_others)
+    return rewards

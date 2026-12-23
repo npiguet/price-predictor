@@ -262,7 +262,7 @@ def run_train_draft_agent_rl(args: argparse.Namespace) -> int:
 def _execute_train_draft_agent_rl(config) -> int:
     """Run the use case; map its refusals to exit codes."""
     from draft.application.train_draft_agent_rl import TrainDraftAgentRLUseCase
-    from draft.domain.draft_agent_model import DraftAgentArchitectureError
+    from draft.domain.agent_model import DraftAgentArchitectureError
 
     try:
         TrainDraftAgentRLUseCase().execute(config)

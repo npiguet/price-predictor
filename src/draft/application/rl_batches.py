@@ -14,8 +14,8 @@ import torch.nn.functional as F
 
 from draft.application.imitation_batches import BatchSource
 from draft.application.rl_examples import RLExample
-from draft.domain.draft_agent_model import DraftAgentModel
-from draft.domain.draft_state import TYPE_PACK
+from draft.domain.agent_model import DraftAgentModel
+from draft.domain.pick_state import TYPE_PACK
 from run_files.torch_training import kl_divergence, masked_log_softmax, policy_entropy
 
 if TYPE_CHECKING:

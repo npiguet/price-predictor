@@ -7,7 +7,7 @@ complete records toward ``--n-drafts``. The partial-line rule is the shared
 readers use too.
 
 Serialization lives here (infrastructure); the in-memory shape is the pure
-``DraftRecord`` domain dataclass from ``draft_geometry``.
+``DraftRecord`` domain dataclass from ``draft_record``.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from itertools import islice
 from pathlib import Path
 from typing import IO, Any
 
-from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
+from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from run_files.append_only import count_complete_lines, iter_complete_lines
 
 _JSON_SEPARATORS = (",", ":")  # compact, newline-free

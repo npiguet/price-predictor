@@ -19,8 +19,8 @@ from draft.application.train_draft_agent_rl import (
     TrainDraftAgentRLConfig,
     TrainDraftAgentRLUseCase,
 )
-from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
+from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 from draft.infrastructure.draft_record_io import format_record_line
 from tests.draft_checkpoints import unbeatable_best

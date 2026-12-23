@@ -10,8 +10,7 @@ import pytest
 from draft_probes import d8_duplicates as d8
 from draft_probes import probe_lib as pl
 
-from draft.application.draft_pick_states import RawPickState
-from draft.domain.draft_state import TYPE_PACK, TYPE_POOL
+from draft.domain.pick_state import TYPE_PACK, TYPE_POOL, RawPickState
 
 W, U = frozenset("W"), frozenset("U")
 

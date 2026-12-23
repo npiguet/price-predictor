@@ -333,7 +333,7 @@ def test_architecture_error_exits_six(
     ckpt: Path, scorer: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import draft.application.train_draft_agent_online as online
-    from draft.domain.draft_agent_model import DraftAgentArchitectureError
+    from draft.domain.agent_model import DraftAgentArchitectureError
 
     def boom(*_args, **_kwargs):
         raise DraftAgentArchitectureError("d_model must be divisible by n_heads")

@@ -15,7 +15,7 @@ all of a drafter's picks and detached.
 
 There is deliberately no critic term, GAE, KL penalty, entropy bonus, validation
 split, early stop, or best-checkpoint guard — see :class:`TrainDraftAgentOnlineConfig`.
-The per-pick state walk is the shared :mod:`draft.application.draft_pick_states`;
+The per-pick state walk is the shared :mod:`draft.domain.pick_state`;
 the reward and batching helpers are :mod:`draft.application.draft_training_common`;
 the masked-distribution math is
 :mod:`run_files.torch_training`.
@@ -57,7 +57,7 @@ from draft.application.online_startup import (
     seed_run,
 )
 from draft.application.online_update import Learner, UpdateSettings, run_update_pass
-from draft.domain.draft_geometry import DraftRecord
+from draft.domain.draft_record import DraftRecord
 
 
 @dataclass(kw_only=True)

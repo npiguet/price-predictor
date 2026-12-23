@@ -9,7 +9,7 @@ import numpy as np
 
 from draft.application.online_advantages import standardize_round_advantages
 from draft.application.online_round_loader import learner_drafter_rewards
-from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
+from draft.domain.draft_record import Booster, Drafter, DraftRecord
 
 
 def _record(drafters: list[Drafter], pod_size: int = 4, pack_size: int = 2) -> DraftRecord:

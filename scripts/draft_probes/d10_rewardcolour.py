@@ -70,7 +70,7 @@ from draft_probes.probe_lib import (
 )
 
 from cards.domain.mana_cost import WUBRG
-from draft.domain.draft_geometry import Drafter
+from draft.domain.draft_record import Drafter
 
 COLOURS = WUBRG
 # What this script writes into --out-dir.
@@ -190,7 +190,7 @@ def pod_relative(pods: dict[str, list[ScoredDrafter]]) -> list[list[tuple[Scored
     """Per pod with at least two scored drafters, each drafter beside its reward
     centred on the mean of the *other* drafters, as the reward is.
 
-    Unlike ``draft_training_common.leave_one_out_rewards``, the baseline is
+    Unlike ``draft_record.leave_one_out_rewards``, the baseline is
     over the drafters this probe keeps: a deck with too few graded cards leaves
     its pod's baseline as well as the regression.
     """

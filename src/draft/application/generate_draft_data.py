@@ -29,8 +29,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
-from draft.application.agent_mix import format_agent_mix
-from draft.domain.draft_geometry import Booster, Drafter, DraftGeometry, DraftRecord
+from draft.domain.agent_mix import format_agent_mix
+from draft.domain.draft_record import Booster, Drafter, DraftGeometry, DraftRecord
 from draft.infrastructure.draft_record_io import append_record, count_complete_records
 
 if TYPE_CHECKING:
@@ -320,7 +320,7 @@ def assemble_record(
 ) -> DraftRecord:
     """Turn a worker transcript into a complete, self-contained ``DraftRecord``.
 
-    Reconstructs every drafter's drafted pool via :mod:`draft.domain.draft_geometry`
+    Reconstructs every drafter's drafted pool via :mod:`draft.domain.draft_record`
     and labels each with ``labeler``. A drafter whose pool yields no legal deck gets
     ``deck=[]`` / ``deck_score=None`` (FR-007, FR-014).
     """
@@ -329,16 +329,7 @@ def assemble_record(
         for b in transcript["boosters"]
     ]
     agents = [s["agent"] for s in transcript["drafters"]]
-    # Placeholder drafters let the geometry helper reconstruct each drafted pool.
-    placeholder = DraftRecord(
-        draft_id=transcript["draft_id"],
-        run_id=run_id,
-        timestamp="",
-        drafters=[Drafter(agent=a, deck=[], deck_score=None) for a in agents],
-        boosters=boosters,
-    )
-    geo = DraftGeometry.from_record(placeholder)
-    pools = [geo.draft_pool(placeholder, i) for i in range(len(agents))]
+    pools = DraftGeometry.of_pod(len(agents), boosters).draft_pools(boosters)
     labeled = _label_pools(labeler, pools)
     drafters = [
         Drafter(agent=agent, deck=deck, deck_score=score)

@@ -5,12 +5,8 @@ from __future__ import annotations
 import pytest
 import torch
 
-from draft.domain.draft_agent_model import (
-    DraftAgentArchitectureError,
-    DraftAgentConfig,
-    DraftAgentModel,
-)
-from draft.domain.draft_state import NUM_TYPES
+from draft.domain.agent_model import DraftAgentArchitectureError, DraftAgentConfig, DraftAgentModel
+from draft.domain.pick_state import NUM_TYPES
 
 
 def test_default_d_model_is_concat_width_no_projection() -> None:

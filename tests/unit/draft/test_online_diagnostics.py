@@ -14,9 +14,9 @@ import torch
 from draft.application.online_anchor_window import AnchorWindow
 from draft.application.online_diagnostics import SweepPolicies, SweepSettings, diagnostics_sweep
 from draft.application.online_examples import OnlineExample
-from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
-from draft.domain.draft_state import TYPE_PACK, TYPE_POOL
+from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.draft_record import Booster, Drafter, DraftRecord
+from draft.domain.pick_state import TYPE_PACK, TYPE_POOL
 
 _DIM = 8
 

@@ -19,7 +19,7 @@ from draft.application.imitation_batches import BatchSource, _collate, _compute_
 from draft.application.imitation_examples import RANDOM_SEED, DraftExample
 from draft.application.imitation_log import _fmt_dur, _log
 from draft.application.imitation_validation import _validate, _ValidationReport
-from draft.domain.draft_agent_model import DraftAgentModel
+from draft.domain.agent_model import DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
 
 if TYPE_CHECKING:

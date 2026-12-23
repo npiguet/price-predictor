@@ -138,11 +138,8 @@ def _generate_flag_error(args: argparse.Namespace) -> bool:
 def _parse_generate_agents(args: argparse.Namespace) -> tuple | None:
     """The parsed ``--agent-mix`` and ``--agent-checkpoint`` bindings, or None after
     printing the first refusal (each of them exits 2)."""
-    from draft.application.agent_mix import AgentMixError, parse_agent_mix
-    from draft.application.agent_registry import (
-        AgentRegistryError,
-        parse_agent_checkpoints,
-    )
+    from draft.application.agent_registry import AgentRegistryError, parse_agent_checkpoints
+    from draft.domain.agent_mix import AgentMixError, parse_agent_mix
 
     if args.n_drafts < 1:
         print("Error: --n-drafts must be >= 1.", file=sys.stderr)

@@ -10,8 +10,8 @@ import torch
 
 from draft.application.online_examples import OnlineExample, _collate
 from draft.application.online_update import _compute_loss
-from draft.domain.draft_agent_model import DraftAgentConfig, DraftAgentModel
-from draft.domain.draft_state import TYPE_PACK, TYPE_POOL
+from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
+from draft.domain.pick_state import TYPE_PACK, TYPE_POOL
 from run_files.torch_training import masked_log_softmax
 
 _DIM = 8

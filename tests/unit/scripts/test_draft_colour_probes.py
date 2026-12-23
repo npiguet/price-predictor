@@ -11,7 +11,7 @@ from draft_probes import d10_rewardcolour as d10
 from draft_probes import d11_winratecolour as d11
 from draft_probes.probe_lib import colours_best_first
 
-from draft.domain.draft_geometry import Drafter
+from draft.domain.draft_record import Drafter
 
 COLOURS = {"white": frozenset("W"), "azorius": frozenset("WU"), "relic": frozenset()}
 

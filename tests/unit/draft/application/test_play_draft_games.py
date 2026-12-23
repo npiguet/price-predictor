@@ -59,7 +59,7 @@ class TestRunIdScope:
     """The pod table must carry exactly what startup validated (US2)."""
 
     def _records(self):
-        from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
+        from draft.domain.draft_record import Booster, Drafter, DraftRecord
 
         def rec(draft_id, run_id):
             return DraftRecord(
@@ -179,7 +179,7 @@ class TestUnboundedRunAndExitCodes:
         args = build_parser().parse_args(
             ["play-draft-games", "--drafts-path", "corpus.jsonl", "--output-path", "out.txt"]
         )
-        from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
+        from draft.domain.draft_record import Booster, Drafter, DraftRecord
 
         record = DraftRecord(
             draft_id="d1",
@@ -223,7 +223,7 @@ class TestPodTableLifetime:
     """The pod table is scratch: created in the temp dir, gone when the run ends."""
 
     def _run(self, tmp_path, corpus_rows=1, pool_raises=False):
-        from draft.domain.draft_geometry import Booster, Drafter, DraftRecord
+        from draft.domain.draft_record import Booster, Drafter, DraftRecord
 
         record = DraftRecord(
             draft_id="d1",

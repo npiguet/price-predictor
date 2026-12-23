@@ -16,7 +16,7 @@ from draft.application.imitation_batches import BatchSource
 from draft.application.rl_batches import _collate, _forward_logits_critic
 from draft.application.rl_examples import RANDOM_SEED, RLExample
 from draft.application.rl_log import _log
-from draft.domain.draft_agent_model import DraftAgentModel
+from draft.domain.agent_model import DraftAgentModel
 from run_files.torch_training import masked_log_softmax
 
 if TYPE_CHECKING:

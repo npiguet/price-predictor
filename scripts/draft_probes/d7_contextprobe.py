@@ -53,7 +53,7 @@ from draft_probes.probe_lib import (
 )
 
 from cards.domain.mana_cost import WUBRG
-from draft.application.draft_training_common import leave_one_out_rewards
+from draft.domain.draft_record import leave_one_out_rewards
 
 PROBED = ("gen1", "gen3", "gen4")
 RIDGE_ALPHA = 30.0

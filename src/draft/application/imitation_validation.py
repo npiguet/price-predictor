@@ -12,8 +12,8 @@ import torch
 
 from draft.application.imitation_batches import BatchSource, _collate, _compute_loss
 from draft.application.imitation_examples import DraftExample
-from draft.domain.draft_agent_model import DraftAgentModel
-from draft.domain.draft_state import TYPE_PACK
+from draft.domain.agent_model import DraftAgentModel
+from draft.domain.pick_state import TYPE_PACK
 
 if TYPE_CHECKING:
     from draft.application.train_draft_agent import TrainDraftAgentConfig
