@@ -85,6 +85,15 @@ def test_a_corpus_without_a_pairing_is_refused_naming_its_labels(command, capsys
     assert command(mirrors, "--include-mirrors")[0] == 0
 
 
+def test_what_is_checked_and_echoed_is_the_table_that_is_played(command, capsys):
+    """Diverted drafters play as ``forge-native``, which is no mirror of ``forge-full``."""
+    corpus = [pod(*["forge-full"] * 8, draft_id=f"d{n}") for n in range(20)]
+    code, pods = command(corpus, "--forge-native-fraction", "0.5")
+    assert code == 0
+    assert pods.labels == ["forge-full", "forge-native"]
+    assert "Labels:      forge-full, forge-native" in capsys.readouterr().out
+
+
 @pytest.mark.parametrize(("flag", "value"), [
     ("--best-of", "2"), ("--best-of", "-1"), ("--n-pairings", "0"),
     ("--forge-native-fraction", "1.5"),

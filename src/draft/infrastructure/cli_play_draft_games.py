@@ -77,11 +77,11 @@ def run_play_draft_games(args: argparse.Namespace) -> int:
 
     from draft.infrastructure.draft_game_worker import PodTable
 
-    recorded = PodTable.of(records)
-    if _nothing_to_pair(args, recorded):
+    pods = PodTable.of(records, args.forge_native_fraction)
+    if _nothing_to_pair(args, pods):
         return 2
-    _echo_play_startup(args, len(records), recorded)
-    return _play(args, PodTable.of(records, args.forge_native_fraction))
+    _echo_play_startup(args, len(records), pods)
+    return _play(args, pods)
 
 
 def _play_flag_refusal(args: argparse.Namespace) -> bool:
