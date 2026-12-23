@@ -106,7 +106,8 @@ class TrainPickerResult:
     model: DeckPicker
     best_validation_reward: float
     best_epoch: int
-    best_path: Path
+    #: None when no validation of this run beat the best reward it started from.
+    best_path: Path | None
 
 
 def _prepare_training_pools(
@@ -190,9 +191,9 @@ def train_picker(config: TrainPickerConfig) -> TrainPickerResult:
     best = BestSoFar(resume.best_validation_reward, resume.start_epoch)
     last_epoch = PickerTrainingLoop(run, best).train()
 
-    best_path = run.checkpoints.best_path
+    best_path = run.checkpoints.best_path if best.improved else None
     _log(
         f"Done (last epoch {last_epoch}). Best validation_reward={best.reward:.4f} "
-        f"at epoch {best.epoch}; best checkpoint: {best_path}"
+        f"at epoch {best.epoch}; best checkpoint: {best_path or 'none written by this run'}"
     )
     return TrainPickerResult(picker, best.reward, best.epoch, best_path)

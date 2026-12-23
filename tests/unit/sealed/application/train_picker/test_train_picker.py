@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 import torch
@@ -52,6 +54,25 @@ class TestUseCaseEndToEnd:
         assert loaded.model.config.embedding_dim == WIDTH
         assert np.isfinite(result.best_validation_reward)
         assert loaded.training_config is not None
+
+    def test_a_resumed_run_without_a_new_best_names_no_checkpoint(self, tmp_path, capsys):
+        make_scorer_checkpoint(tmp_path / "scorer.pt")
+        names = make_cards(tmp_path / "cardsfolder")
+        (tmp_path / "pools.txt").write_text(f"SET;{'|'.join(names)}\n" * 5, encoding="utf-8")
+        config = TrainPickerConfig(
+            pools_path=tmp_path / "pools.txt", scorer_checkpoint=tmp_path / "scorer.pt",
+            cards_path=tmp_path / "cardsfolder", checkpoint_dir=tmp_path / "picker",
+            epochs=1, batch_size=2, n_samples=4, validation_fraction=0.2,
+        )
+        train_picker(config)
+        latest = tmp_path / "picker" / "latest.pt"
+        payload = torch.load(latest, weights_only=True)
+        torch.save({**payload, "best_validation_reward": 1e9}, latest)
+
+        result = train_picker(replace(config, resume=latest, epochs=2))
+
+        assert result.best_path is None
+        assert "best checkpoint: none written by this run" in capsys.readouterr().out
 
     def test_resumed_kl_run_keeps_its_reference_picker(self, tmp_path, monkeypatch):
         import sealed.application.train_picker._run as tp

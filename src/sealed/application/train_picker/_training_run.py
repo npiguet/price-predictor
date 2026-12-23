@@ -66,6 +66,7 @@ class BestSoFar:
     reward: float
     epoch: int
     evals_since: int = 0
+    improved: bool = False  # whether a validation of this run set the best
 
     def record(self, reward: float, epoch: int) -> bool:
         """Count one validation's reward; True when it is a new best."""
@@ -73,6 +74,7 @@ class BestSoFar:
         if new_best:
             self.reward = reward
             self.epoch = epoch
+            self.improved = True
             self.evals_since = 0
         else:
             self.evals_since += 1
