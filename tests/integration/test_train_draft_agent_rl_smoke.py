@@ -19,7 +19,7 @@ from draft.application.train_draft_agent.rl import TrainDraftAgentRLConfig, Trai
 from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
-from draft.infrastructure.draft_record_io import format_record_line
+from draft.infrastructure.drafts_corpus import append_record
 from tests.draft_checkpoints import unbeatable_best
 
 pytestmark = pytest.mark.integration
@@ -44,16 +44,16 @@ def _write_embeddings(cards_path: Path, names: Iterable[str]) -> None:
 
 def _write_corpus(path: Path, n_drafts: int) -> list[str]:
     """``n_drafts`` tiny drafts at ``path``; the names of their cards."""
-    lines, names = [], []
-    for d in range(n_drafts):
-        drafters = [Drafter("gen-k", [], 2.0 + d), Drafter("forge-full", [], 1.0)]
-        boosters = [
-            Booster("TST", [f"d{d}_k{k}_{j}" for j in range(4)]) for k in range(2)
-        ]
-        rec = DraftRecord(f"draft{d}", "run", "2026-06-14T00:00:00Z", drafters, boosters)
-        lines.append(format_record_line(rec))
-        names.extend(card for booster in boosters for card in booster.picks)
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    names = []
+    with open(path, "w", encoding="utf-8") as out:
+        for d in range(n_drafts):
+            drafters = [Drafter("gen-k", [], 2.0 + d), Drafter("forge-full", [], 1.0)]
+            boosters = [
+                Booster("TST", [f"d{d}_k{k}_{j}" for j in range(4)]) for k in range(2)
+            ]
+            rec = DraftRecord(f"draft{d}", "run", "2026-06-14T00:00:00Z", drafters, boosters)
+            append_record(out, rec)
+            names.extend(card for booster in boosters for card in booster.picks)
     return names
 
 

@@ -17,7 +17,7 @@ from draft.application.generate_draft_data import (
     GenerateDraftDataSupervisor,
 )
 from draft.domain.draft_record import DraftGeometry
-from draft.infrastructure.draft_record_io import read_records
+from draft.infrastructure.drafts_corpus import read_records
 from forge_runner.jvm import resolve_connector_jar
 
 pytestmark = pytest.mark.integration

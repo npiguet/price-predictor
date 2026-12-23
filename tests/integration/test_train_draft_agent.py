@@ -17,7 +17,7 @@ from draft.domain.agent_model import DraftAgentModel, PickBatch
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from draft.domain.pick_state import TYPE_PACK
 from draft.infrastructure.draft_agent_store import DraftAgentStore
-from draft.infrastructure.draft_record_io import append_record
+from draft.infrastructure.drafts_corpus import append_record
 from tests.draft_checkpoints import unbeatable_best
 from tests.unit.draft.pick_states import pick_state
 

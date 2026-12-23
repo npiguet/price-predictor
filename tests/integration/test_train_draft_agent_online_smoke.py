@@ -31,7 +31,7 @@ from draft.application.train_draft_agent.online import (
 )
 from draft.domain.agent_model import DraftAgentConfig, DraftAgentModel
 from draft.infrastructure.draft_agent_store import DraftAgentSnapshot, DraftAgentStore
-from draft.infrastructure.draft_record_io import read_records
+from draft.infrastructure.drafts_corpus import read_records
 
 pytestmark = pytest.mark.integration
 

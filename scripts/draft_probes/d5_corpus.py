@@ -80,7 +80,7 @@ from _lib.stats import cluster_mean_se, ols_cluster
 
 from draft.application.train_draft_agent.online import parse_round_log
 from draft.domain.draft_record import DraftGeometry, DraftRecord, leave_one_out_rewards
-from draft.infrastructure.draft_record_io import exit_2_on_missing_draft_field, read_records
+from draft.infrastructure.drafts_corpus import exit_2_on_missing_draft_field, read_records
 
 
 class Run(NamedTuple):

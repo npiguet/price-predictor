@@ -46,7 +46,7 @@ from draft.domain.pick_state import (
     RawPickState,
     build_state,
 )
-from draft.infrastructure.draft_record_io import exit_2_on_missing_draft_field, read_records
+from draft.infrastructure.drafts_corpus import exit_2_on_missing_draft_field, read_records
 from sealed.infrastructure.card_files import ConvertedCards
 
 # The draft agents the probes compare, by name, and the flag naming each checkpoint.

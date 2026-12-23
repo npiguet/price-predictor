@@ -10,14 +10,14 @@ import pytest
 
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from draft.infrastructure import cli
-from draft.infrastructure.draft_record_io import (
+from draft.infrastructure.drafts_corpus import (
     MissingDraftField,
+    _format_record_line,
+    _record_from_dict,
+    _record_to_dict,
     append_record,
     count_complete_records,
-    format_record_line,
     read_records,
-    record_from_dict,
-    record_to_dict,
 )
 
 
@@ -39,7 +39,7 @@ def _record(draft_id: str) -> DraftRecord:
 
 def test_dict_round_trip() -> None:
     rec = _record("d1")
-    assert record_from_dict(record_to_dict(rec)) == rec
+    assert _record_from_dict(_record_to_dict(rec)) == rec
 
 
 def test_write_read_round_trip(tmp_path: Path) -> None:
@@ -52,13 +52,13 @@ def test_write_read_round_trip(tmp_path: Path) -> None:
 
 
 def test_line_is_newline_free() -> None:
-    line = format_record_line(_record("d1"))
+    line = _format_record_line(_record("d1"))
     assert "\n" not in line
 
 
 def test_trailing_partial_line_tolerated(tmp_path: Path) -> None:
     path = tmp_path / "drafts.jsonl"
-    good = format_record_line(_record("d1"))
+    good = _format_record_line(_record("d1"))
     # Two complete lines, then a partial (truncated, no trailing newline).
     path.write_text(good + "\n" + good + "\n" + good[: len(good) // 2], encoding="utf-8")
     read = list(read_records(path))
@@ -68,7 +68,7 @@ def test_trailing_partial_line_tolerated(tmp_path: Path) -> None:
 
 def test_count_complete_records(tmp_path: Path) -> None:
     path = tmp_path / "drafts.jsonl"
-    good = format_record_line(_record("d1"))
+    good = _format_record_line(_record("d1"))
     path.write_text(good + "\n" + good + "\n" + "partial-no-newline", encoding="utf-8")
     assert count_complete_records(path) == 2
 
@@ -81,14 +81,14 @@ def test_count_and_read_missing_file(tmp_path: Path) -> None:
 
 def _without_drafters(record: DraftRecord) -> str:
     """``record``'s corpus line with its ``drafters`` field left out."""
-    data = record_to_dict(record)
+    data = _record_to_dict(record)
     del data["drafters"]
     return json.dumps(data)
 
 
 def _corpus_without_drafters(path: Path) -> Path:
     """A corpus whose second record has no ``drafters`` field."""
-    lines = [format_record_line(_record("d1")), _without_drafters(_record("d2"))]
+    lines = [_format_record_line(_record("d1")), _without_drafters(_record("d2"))]
     path.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
     return path
 

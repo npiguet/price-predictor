@@ -120,7 +120,7 @@ def _play_flag_refusal(args: argparse.Namespace) -> bool:
 
 def _read_play_records(drafts_path: Path, run_ids: tuple[str, ...]) -> list | None:
     """The corpus records in the --run-id scope, or None after printing why there are none."""
-    from draft.infrastructure.draft_record_io import read_records
+    from draft.infrastructure.drafts_corpus import read_records
 
     if not drafts_path.exists():
         print(f"Error: corpus not found: {drafts_path}", file=sys.stderr)

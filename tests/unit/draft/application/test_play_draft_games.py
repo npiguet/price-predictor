@@ -192,7 +192,7 @@ class TestUnboundedRunAndExitCodes:
             boosters=[Booster(set_code="BLB", picks=["Forest"])],
         )
         with patch("pathlib.Path.exists", return_value=True), patch(
-            "draft.infrastructure.draft_record_io.read_records", return_value=[record]
+            "draft.infrastructure.drafts_corpus.read_records", return_value=[record]
         ), patch(
             "draft.application.play_draft_games.PlayDraftGamesUseCase.execute",
             return_value=summary,

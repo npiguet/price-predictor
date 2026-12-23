@@ -18,7 +18,7 @@ from draft.application.generate_draft_data import (
     GenerateDraftDataConfig,
     GenerateDraftDataSupervisor,
 )
-from draft.infrastructure.draft_record_io import read_records
+from draft.infrastructure.drafts_corpus import read_records
 
 pytestmark = pytest.mark.integration
 

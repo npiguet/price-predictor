@@ -381,7 +381,7 @@ class TrainDraftAgentOnlineUseCase:
         resident. Each record is appended the moment it arrives, so a round that
         later no-ops still leaves its drafts on disk.
         """
-        from draft.infrastructure.draft_record_io import append_record
+        from draft.infrastructure.drafts_corpus import append_record
 
         fresh: list[DraftRecord] = []
         for record in records:

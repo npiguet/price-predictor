@@ -7,7 +7,6 @@ line format is a cross-language contract.
 from __future__ import annotations
 
 import io
-import json
 import random
 
 import pytest
@@ -228,12 +227,13 @@ class TestTrailingPartialLine:
     """FR-016: a corpus cut off mid-write projects its complete records only."""
 
     def test_partial_final_record_is_ignored(self, tmp_path):
-        from draft.infrastructure.draft_record_io import read_records, record_to_dict
+        from draft.infrastructure.drafts_corpus import append_record, read_records
 
         corpus = tmp_path / "drafts.jsonl"
-        complete = json.dumps(record_to_dict(_record("d1")))
-        partial = json.dumps(record_to_dict(_record("d2")))[:40]
-        corpus.write_text(f"{complete}\n{partial}", encoding="utf-8")
+        with open(corpus, "w", encoding="utf-8") as out:
+            append_record(out, _record("d1"))
+            append_record(out, _record("d2"))
+        corpus.write_bytes(corpus.read_bytes()[:-40])
 
         rows = list(project(read_records(corpus)))
 

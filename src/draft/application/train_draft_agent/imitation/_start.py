@@ -28,7 +28,7 @@ from draft.application.train_draft_agent.imitation._model_setup import (
 )
 from draft.domain.agent_model import CriticScale
 from draft.infrastructure.draft_agent_store import DraftAgentStore
-from draft.infrastructure.draft_record_io import read_records
+from draft.infrastructure.drafts_corpus import read_records
 from sealed.infrastructure.card_files import ConvertedCards
 from sealed.infrastructure.trainer_resume import recorded_config
 

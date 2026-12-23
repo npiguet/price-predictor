@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 from draft.application.progress_log import format_duration, log
 from draft.domain.agent_mix import format_agent_mix
 from draft.domain.draft_record import Booster, Drafter, DraftGeometry, DraftRecord
-from draft.infrastructure.draft_record_io import append_record, count_complete_records
+from draft.infrastructure.drafts_corpus import append_record, count_complete_records
 
 if TYPE_CHECKING:
     from sealed.application.deck_building import Builder

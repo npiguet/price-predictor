@@ -29,7 +29,7 @@ from draft.infrastructure.cli_train_draft_agent_rl import (
     _build_train_draft_agent_rl_parser,
 )
 from draft.infrastructure.cli_validate_builder import _build_validate_builder_parser
-from draft.infrastructure.draft_record_io import exit_2_on_missing_draft_field
+from draft.infrastructure.drafts_corpus import exit_2_on_missing_draft_field
 from run_files.run_manifest import (
     READ_ONLY,
     ManifestTable,

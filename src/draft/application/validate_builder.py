@@ -112,7 +112,7 @@ class ValidateBuilderConfig:
 def draft_pools_from_corpus(path: Path, limit: int) -> list[list[str]]:
     """Every drafter's draft pool from a ``drafts.jsonl``, up to ``limit`` pools."""
     from draft.domain.draft_record import DraftGeometry
-    from draft.infrastructure.draft_record_io import read_records
+    from draft.infrastructure.drafts_corpus import read_records
 
     pools: list[list[str]] = []
     for record in read_records(path):

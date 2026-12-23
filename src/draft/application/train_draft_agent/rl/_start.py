@@ -27,7 +27,7 @@ from draft.application.train_draft_agent.rl._loss import PolicyPair
 from draft.application.train_draft_agent.rl._model_setup import _Resume, _resume_or_build
 from draft.domain.draft_record import DraftRecord
 from draft.infrastructure.draft_agent_store import DraftAgentStore
-from draft.infrastructure.draft_record_io import read_records
+from draft.infrastructure.drafts_corpus import read_records
 from sealed.infrastructure.card_files import ConvertedCards
 
 if TYPE_CHECKING:

@@ -1,13 +1,7 @@
-"""JSONL corpus IO for a ``drafts.jsonl`` (FR-012, FR-013).
+"""The drafts corpus, ``drafts.jsonl``: one self-contained JSON record per line,
+only ever appended to.
 
-One self-contained JSON record per line, append-only. Readers tolerate a
-trailing partial final line (supervisor crash mid-write); ``--resume`` counts
-complete records toward ``--n-drafts``. The partial-line rule is the shared
-``run_files.append_only`` primitive, which the sealed
-readers use too.
-
-Serialization lives here (infrastructure); the in-memory shape is the pure
-``DraftRecord`` domain dataclass from ``draft_record``.
+A run killed in the middle of a write leaves a partial last line; every reader skips it.
 """
 
 from __future__ import annotations
@@ -22,6 +16,14 @@ from typing import IO, Any
 
 from draft.domain.draft_record import Booster, Drafter, DraftRecord
 from run_files.append_only import count_complete_lines, iter_complete_lines
+
+__all__ = [
+    "MissingDraftField",
+    "append_record",
+    "count_complete_records",
+    "exit_2_on_missing_draft_field",
+    "read_records",
+]
 
 _JSON_SEPARATORS = (",", ":")  # compact, newline-free
 _RECORD_FIELDS = ("draft_id", "run_id", "timestamp", "drafters", "boosters")
@@ -42,7 +44,7 @@ def exit_2_on_missing_draft_field() -> Iterator[None]:
         raise SystemExit(2) from exc
 
 
-def record_to_dict(record: DraftRecord) -> dict[str, Any]:
+def _record_to_dict(record: DraftRecord) -> dict[str, Any]:
     """Convert a ``DraftRecord`` to its JSON-serializable dict form."""
     return {
         "draft_id": record.draft_id,
@@ -59,7 +61,7 @@ def record_to_dict(record: DraftRecord) -> dict[str, Any]:
     }
 
 
-def record_from_dict(data: dict[str, Any], source: str = "A drafts record") -> DraftRecord:
+def _record_from_dict(data: dict[str, Any], source: str = "A drafts record") -> DraftRecord:
     """Parse a JSON dict (one corpus line) into a ``DraftRecord``.
 
     Raises :class:`MissingDraftField` naming ``source`` and each top-level field
@@ -93,9 +95,9 @@ def record_from_dict(data: dict[str, Any], source: str = "A drafts record") -> D
     )
 
 
-def format_record_line(record: DraftRecord) -> str:
+def _format_record_line(record: DraftRecord) -> str:
     """Render one corpus line (compact JSON, no trailing newline)."""
-    return json.dumps(record_to_dict(record), separators=_JSON_SEPARATORS)
+    return json.dumps(_record_to_dict(record), separators=_JSON_SEPARATORS)
 
 
 def append_record(out: IO[str], record: DraftRecord) -> None:
@@ -104,7 +106,7 @@ def append_record(out: IO[str], record: DraftRecord) -> None:
     The caller owns the handle (opened in append mode, line-buffered) so a
     long supervisor run keeps it open across many drafts.
     """
-    out.write(format_record_line(record))
+    out.write(_format_record_line(record))
     out.write("\n")
     out.flush()
 
@@ -121,7 +123,7 @@ def read_records(path: Path) -> Iterator[DraftRecord]:
         stripped = line.strip()
         if not stripped:
             continue
-        yield record_from_dict(
+        yield _record_from_dict(
             json.loads(stripped), source=f"Drafts corpus {path}, line {number},",
         )
 

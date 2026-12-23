@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from draft.infrastructure.draft_game_connector import DraftGameConnector, DraftGameLaunch
-from draft.infrastructure.draft_record_io import read_records
+from draft.infrastructure.drafts_corpus import read_records
 from draft.infrastructure.pod_table import (
     FORGE_NATIVE_LABEL,
     FORGE_REFERENCE_LABEL,

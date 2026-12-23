@@ -11,7 +11,7 @@ from draft_probes import probe_lib as pl
 
 from draft.domain.draft_record import Booster, Drafter, DraftGeometry, DraftRecord
 from draft.domain.pick_state import TYPE_PACK, TYPE_POOL, RawPickState
-from draft.infrastructure.draft_record_io import format_record_line
+from draft.infrastructure.drafts_corpus import append_record
 
 COLOURS = {"white": frozenset("W"), "azorius": frozenset("WU"), "relic": frozenset(),
            "red": frozenset("R"), "green": frozenset("G"), "gruul": frozenset("RG")}
@@ -33,12 +33,11 @@ def _table(missing: frozenset = frozenset()) -> pl.CardTable:
 def _corpus(tmp_path: Path) -> Path:
     """Two drafts, two drafters, two packs of two; booster k holds ``c{k}a``, ``c{k}b``."""
     path = tmp_path / "drafts.jsonl"
-    lines = []
-    for d, agents in enumerate((("gen4", "gen1"), ("gen1", "gen4"))):
-        seats = [Drafter(agent, [], 0.0) for agent in agents]
-        boosters = [Booster("TST", [f"c{k}a", f"c{k}b"]) for k in range(4)]
-        lines.append(format_record_line(DraftRecord(f"d{d}", "r", "t", seats, boosters)))
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    with open(path, "w", encoding="utf-8") as out:
+        for d, agents in enumerate((("gen4", "gen1"), ("gen1", "gen4"))):
+            seats = [Drafter(agent, [], 0.0) for agent in agents]
+            boosters = [Booster("TST", [f"c{k}a", f"c{k}b"]) for k in range(4)]
+            append_record(out, DraftRecord(f"d{d}", "r", "t", seats, boosters))
     return path
 
 

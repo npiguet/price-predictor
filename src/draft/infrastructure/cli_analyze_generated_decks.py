@@ -47,7 +47,7 @@ def run_analyze_generated_decks(args: argparse.Namespace) -> int:
         format_deck_score_section,
         generated_decks_from_drafts,
     )
-    from draft.infrastructure.draft_record_io import read_records
+    from draft.infrastructure.drafts_corpus import read_records
     from sealed.application.analyze_generated_decks import analyze_decks
 
     drafts_path = Path(args.drafts_path)
