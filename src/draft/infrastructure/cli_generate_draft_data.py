@@ -135,31 +135,41 @@ def _generate_flag_error(args: argparse.Namespace) -> bool:
     return _picker_checkpoint_missing(args)
 
 
+def _parse_agent_checkpoints(specs: list[str]) -> dict[str, Path]:
+    """The repeatable ``--agent-checkpoint``, label to path. Raises ``ValueError`` on a
+    malformed spec or a label given twice."""
+    bindings: dict[str, Path] = {}
+    for label, path in map(_agent_binding, specs):
+        if label in bindings:
+            raise ValueError(f"duplicate --agent-checkpoint label {label!r}")
+        bindings[label] = path
+    return bindings
+
+
+def _agent_binding(spec: str) -> tuple[str, Path]:
+    """``LABEL=PATH``, or a bare ``PATH``, which is named ``draft-agent``."""
+    label, named, path = (part.strip() for part in spec.partition("="))
+    if not named:
+        label, path = "draft-agent", label
+    if not (label and path):
+        raise ValueError(f"--agent-checkpoint {spec!r} must be 'LABEL=PATH' or a bare PATH")
+    return label, Path(path)
+
+
 def _parse_generate_agents(args: argparse.Namespace) -> tuple | None:
     """The parsed ``--agent-mix`` and ``--agent-checkpoint`` bindings, or None after
     printing the first refusal (each of them exits 2)."""
-    from draft.application.agent_registry import AgentRegistryError, parse_agent_checkpoints
-    from draft.domain.agent_mix import AgentMixError, parse_agent_mix
+    from draft.domain.agent_mix import parse_agent_mix
 
     if args.n_drafts < 1:
         print("Error: --n-drafts must be >= 1.", file=sys.stderr)
         return None
-
     try:
-        agent_mix = parse_agent_mix(args.agent_mix)
-    except AgentMixError as exc:
+        agents = parse_agent_mix(args.agent_mix), _parse_agent_checkpoints(args.agent_checkpoints)
+    except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return None
-
-    try:
-        agent_checkpoints = parse_agent_checkpoints(args.agent_checkpoints)
-    except AgentRegistryError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return None
-
-    if _generate_flag_error(args):
-        return None
-    return agent_mix, agent_checkpoints
+    return None if _generate_flag_error(args) else agents
 
 
 def run_generate_draft_data(args: argparse.Namespace) -> int:
@@ -194,7 +204,6 @@ def run_generate_draft_data(args: argparse.Namespace) -> int:
 
 def _execute_generate_draft_data(config) -> int:
     """Run the supervisor; map its refusals to exit codes."""
-    from draft.application.agent_registry import AgentRegistryError
     from draft.application.generate_draft_data import (
         GenerateDraftDataSupervisor,
         MaxConsecutiveFaultsError,
@@ -202,9 +211,6 @@ def _execute_generate_draft_data(config) -> int:
 
     try:
         GenerateDraftDataSupervisor(config).run()
-    except AgentRegistryError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 2
     except MaxConsecutiveFaultsError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

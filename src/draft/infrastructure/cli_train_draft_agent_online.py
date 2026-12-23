@@ -196,7 +196,6 @@ class _OnlineAgents:
 
 def _parse_online_agents(args: argparse.Namespace) -> _OnlineAgents | None:
     """The agent wiring, or None after printing the first parse error."""
-    from draft.application.agent_registry import AgentRegistryError
     from draft.application.online_agent_specs import (
         parse_agent_temperatures,
         parse_frozen_specs,
@@ -210,7 +209,7 @@ def _parse_online_agents(args: argparse.Namespace) -> _OnlineAgents | None:
         frozen = parse_frozen_specs(args.frozen)
         mix = parse_agent_mix(args.mix)
         agent_temperatures = parse_agent_temperatures(args.agent_temp)
-    except (OnlineConfigError, AgentMixError, AgentRegistryError) as exc:
+    except (OnlineConfigError, AgentMixError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return None
     return _OnlineAgents(
@@ -290,10 +289,8 @@ def _online_config_refusal(config) -> bool:
 
 def _execute_train_draft_agent_online(config) -> int:
     """Run the use case; map its refusals to exit codes."""
-    from draft.application.agent_registry import AgentRegistryError
     from draft.application.generate_draft_data import MaxConsecutiveFaultsError
     from draft.application.train_draft_agent.online import TrainDraftAgentOnlineUseCase
-    from draft.domain.agent_mix import AgentMixError
     from draft.domain.agent_model import DraftAgentArchitectureError
 
     try:
@@ -309,7 +306,7 @@ def _execute_train_draft_agent_online(config) -> int:
         # final summary; reaching here means the interrupt landed during startup.
         print("\nInterrupted.", file=sys.stderr)
         return 130
-    except (AgentRegistryError, AgentMixError, FileNotFoundError, ValueError) as exc:
+    except (FileNotFoundError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
     return 0

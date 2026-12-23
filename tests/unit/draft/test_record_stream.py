@@ -218,7 +218,7 @@ class _StubRegistry:
         self.reset_ids: list[str] = []
 
     def pick(self, request) -> str:
-        from draft.application.agent_pick_service import PickFault
+        from draft.application.piloted_drafters import PickFault
 
         if self._pick is None:
             raise PickFault("no genuine pick")

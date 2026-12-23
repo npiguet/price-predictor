@@ -1,36 +1,28 @@
-"""Live policy inference glue: a pick-request → a chosen card (data-model §2.5).
+"""A pick request turned into the card one agent takes (data-model §2.5).
 
-Wraps one loaded draft-agent checkpoint and turns each external drafter
-``PickRequest`` into the card the trained policy would take: reconstruct the
-typed-token state with a per-drafter :class:`OnlineDraftStateTracker`, embed it
-(dropping un-embeddable cards as in training), run one policy forward, mask the
-logits to the ``PACK`` positions, and pick (argmax or seeded temperature
-sample). Raises :class:`PickFault` when no genuine pick is possible.
-
-Performance (Principle VIII): the model and locator load once; ``.npz``
-embeddings are memoized by the locator; tensorization builds one tiny example on
-the model device and reads back a single chosen index (one host↔device sync per
-pick). Strict single-pick synchrony makes batching inapplicable (plan §Perf).
+A pick is one forward pass over one state, with a single read back from the device: the
+worker waits for each answer, so there is never a second pick to batch it with.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
+import torch
 
+from draft.domain.agent_model import DraftAgentModel, PickBatch
 from draft.domain.pick_state import (
     TYPE_PACK,
     DraftState,
     OnlineDraftStateTracker,
     RawPickState,
 )
+from sealed.infrastructure.card_files import ConvertedCards
 
-if TYPE_CHECKING:  # the first avoids an import cycle, the second loading torch
+if TYPE_CHECKING:  # an import cycle
     from draft.application.generate_draft_data import PickRequest
-    from draft.domain.agent_model import PickBatch
 
 
 class PickFault(Exception):
@@ -73,80 +65,37 @@ def _table_state(state: DraftState, cards: list) -> RawPickState:
 
 
 class AgentPickService:
-    """One loaded checkpoint serving live picks for its agent name."""
+    """One agent serving live picks.
+
+    The caller owns ``model``, its mode and its device: the service holds it by reference
+    and never switches it, so a trainer that updates it is piloting with the new weights
+    at the very next pick (spec 021 FR-012).
+    """
 
     def __init__(
-        self,
-        checkpoint_path: Path,
-        locator,
-        *,
-        device=None,
-        picking: Picking = Picking(),
+        self, model: DraftAgentModel, cards: ConvertedCards, picking: Picking = Picking(),
     ) -> None:
-        from draft.infrastructure.agent_checkpoints import load_agent
-        from run_files.torch_training import select_device
-
-        # This constructor owns the model it loads, so it also owns its mode
-        # and placement (``from_model`` deliberately does not).
-        device = device or select_device()
-        model = load_agent(checkpoint_path, device)
-        self._init(model, locator, device=device, picking=picking)
-
-    @classmethod
-    def from_model(
-        cls,
-        model,
-        locator,
-        *,
-        device,
-        picking: Picking = Picking(),
-    ) -> "AgentPickService":
-        """Wrap an **already-constructed** model instead of loading a checkpoint.
-
-        The service holds the model by reference, so a weight update is visible
-        to the very next pick with no copy and no explicit push — which is how
-        the online trainer's learner drafters are guaranteed to be piloted by the
-        current in-training policy (spec 021 FR-012).
-
-        The **caller owns the model**: this does not call ``.eval()``,
-        ``.train()``, or ``.to(device)``. The online trainer switches the model
-        to ``eval()`` for generation and ``train()`` for the update, and would
-        be fighting the service if the service touched mode too.
-        """
-        service = cls.__new__(cls)
-        service._init(model, locator, device=device, picking=picking)
-        return service
-
-    def _init(self, model, locator, *, device, picking: Picking) -> None:
-        import torch
-
-        self._torch = torch
         self._model = model
-        self._config = model.config
-        self._device = device
-        self._locator = locator
+        self._cards = cards
         self._picking = picking
-        # Per-service RNG so two services seeded identically reproduce picks
-        # (SC-007); a CPU generator keeps the single per-pick sync on the readout.
+        # A generator of its own, so two services seeded alike reproduce their picks
+        # (SC-007); on the CPU, where the logits are read back.
         self._generator = torch.Generator()
         if picking.seed is not None:
             self._generator.manual_seed(picking.seed)
         self._trackers: dict[tuple[str, int], OnlineDraftStateTracker] = {}
 
     @property
-    def config(self):
-        return self._config
-
-    @property
-    def picking(self) -> Picking:
-        return self._picking
+    def packs(self) -> int:
+        """The packs per drafter the agent was trained for."""
+        return self._model.config.packs
 
     def reset_draft(self, draft_id: str) -> None:
         """Discard all trackers for a finished/abandoned draft."""
         for key in [k for k in self._trackers if k[0] == draft_id]:
             del self._trackers[key]
 
-    def pick(self, request: "PickRequest") -> str:
+    def pick(self, request: PickRequest) -> str:
         """Return the policy's chosen card for ``request``; raise on any fault.
 
         Any tracker/policy error is surfaced as a :class:`PickFault` so the
@@ -161,11 +110,11 @@ class AgentPickService:
         except Exception as exc:  # tracker/tensor/forward error → abandon, don't crash
             raise PickFault(f"policy error: {exc}") from exc
 
-    def _pick(self, request: "PickRequest") -> str:
-        if request.pick_number > self._config.P:
+    def _pick(self, request: PickRequest) -> str:
+        if request.pick_number > self._model.config.P:
             raise PickFault(
                 f"pick_number {request.pick_number} exceeds checkpoint capacity "
-                f"P={self._config.P}"
+                f"P={self._model.config.P}"
             )
         tracker = self._trackers.get((request.draft_id, request.seat))
         if tracker is None:
@@ -183,7 +132,6 @@ class AgentPickService:
         return chosen
 
     def _select(self, state: DraftState) -> str:
-        torch = self._torch
         batch, pack_cards = self._embed(state)
         with torch.no_grad():
             policy_logits, _ = self._model(batch)
@@ -195,9 +143,7 @@ class AgentPickService:
         """The state as the model reads it, and the ``(token, card name)`` of every
         card that can be picked. A card without an embedding is no token, as in
         training."""
-        from draft.domain.agent_model import PickBatch
-
-        embedded = [(card, self._locator.embedding(card.name)) for card in state.cards]
+        embedded = [(card, self._cards.embedding(card.name)) for card in state.cards]
         embedded = [(card, vector) for card, vector in embedded if vector is not None]
         pack_cards = [
             (i, card.name) for i, (card, _) in enumerate(embedded) if card.token_type == TYPE_PACK]
@@ -205,11 +151,13 @@ class AgentPickService:
             raise PickFault("every legal action is un-embeddable")
         raw = _table_state(state, [card for card, _ in embedded])
         table = np.stack([vector for _, vector in embedded]).astype(np.float32)
-        return PickBatch.padded([raw], table, self._device), pack_cards
+        return PickBatch.padded([raw], table, self._device()), pack_cards
+
+    def _device(self) -> torch.device:
+        return next(self._model.parameters()).device
 
     def _choose(self, pack_logits) -> int:
         """The index into ``pack_logits`` the picking mode takes."""
-        torch = self._torch
         if self._picking.mode == "sample":
             probs = torch.softmax(pack_logits / self._picking.temperature, dim=-1)
             return int(torch.multinomial(probs, 1, generator=self._generator).item())

@@ -24,7 +24,7 @@ from draft.application.train_draft_agent.online._config_validation import (
 from draft.application.train_draft_agent.online._diagnostics import SweepPolicies
 from draft.application.train_draft_agent.online._update import Learner
 from draft.domain.agent_model import DraftAgentModel
-from draft.infrastructure.agent_checkpoints import load_checkpoint
+from draft.infrastructure.agent_checkpoints import load_agent, load_checkpoint
 from run_files.torch_training import select_device
 
 if TYPE_CHECKING:
@@ -115,14 +115,14 @@ def build_pick_services(
     evaluation field, where every agent plays argmax. Naming a frozen label
     anyway buys pod diversity at that price; the operator decides.
     """
-    from draft.application.agent_pick_service import AgentPickService, Picking
+    from draft.application.piloted_drafters import AgentPickService, Picking
 
     services = {}
     for index, (label, path) in enumerate(sorted(config.frozen.items())):
         frozen_temperature = config.temperature_for(label)
         services[label] = AgentPickService(
-            path, locator, device=loaded.device,
-            picking=Picking(
+            load_agent(path, loaded.device), locator,
+            Picking(
                 "sample" if frozen_temperature > 0 else "argmax",
                 temperature=frozen_temperature or 1.0,
                 # A distinct stream per sampled agent: sharing the learner's seed
@@ -130,8 +130,8 @@ def build_pick_services(
                 seed=config.seed + 1 + index if frozen_temperature > 0 else None,
             ),
         )
-    services[config.learner_label] = AgentPickService.from_model(
-        loaded.policies.model, locator, device=loaded.device,
-        picking=Picking("sample", temperature=temperature, seed=config.seed),
+    services[config.learner_label] = AgentPickService(
+        loaded.policies.model, locator,
+        Picking("sample", temperature=temperature, seed=config.seed),
     )
     return services

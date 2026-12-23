@@ -11,7 +11,6 @@ from dataclasses import dataclass
 
 import pytest
 
-from draft.application.agent_pick_service import PickFault
 from draft.application.generate_draft_data import (
     PICK_REQUEST_SENTINEL,
     PICK_RESPONSE_SENTINEL,
@@ -21,6 +20,7 @@ from draft.application.generate_draft_data import (
     MaxConsecutiveFaultsError,
     parse_abandoned,
 )
+from draft.application.piloted_drafters import PickFault
 
 
 class _FakeStdin:

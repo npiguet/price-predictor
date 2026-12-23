@@ -448,22 +448,14 @@ class GenerateDraftDataSupervisor:
         return self._run_id
 
     def _build_registry(self) -> Any:
-        from draft.application.agent_pick_service import Picking
-        from draft.application.agent_registry import AgentRegistry, BuildOptions
+        from draft.application.piloted_drafters import AgentRegistry, Picking
         from sealed.infrastructure.card_files import ConvertedCards
 
-        locator = ConvertedCards(
-            self._config.cards_path, card_embeddings_path=self._config.card_embeddings_path,
-        )
-        mix_labels = {label for label, _ in self._config.agent_mix}
-        return AgentRegistry.build(
-            self._config.agent_checkpoints, mix_labels,
-            BuildOptions(
-                locator=locator,
-                picking=Picking(
-                    self._config.pick_mode, self._config.temperature, self._config.seed,
-                ),
-            ),
+        config = self._config
+        return AgentRegistry.from_checkpoints(
+            config.agent_checkpoints, {label for label, _ in config.agent_mix},
+            ConvertedCards(config.cards_path, card_embeddings_path=config.card_embeddings_path),
+            Picking(config.pick_mode, config.temperature, config.seed),
         )
 
     def _default_launch_worker(self, external_labels: frozenset[str]) -> Callable[[], Any]:
@@ -701,7 +693,7 @@ class GenerateDraftDataSupervisor:
         return False
 
     def _answer_pick(self, request: "PickRequest", proc: Any) -> None:
-        from draft.application.agent_pick_service import PickFault
+        from draft.application.piloted_drafters import PickFault
 
         try:
             card = self._registry.pick(request)

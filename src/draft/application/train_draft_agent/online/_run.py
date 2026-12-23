@@ -270,22 +270,16 @@ class TrainDraftAgentOnlineUseCase:
         temperature: float,
     ) -> _DraftField:
         """The labeler, the pick registry over every preloaded service, and the supervisor."""
-        from draft.application.agent_registry import AgentRegistry, BuildOptions
         from draft.application.generate_draft_data import (
             GenerateDraftDataSupervisor,
             build_labeler,
         )
+        from draft.application.piloted_drafters import AgentRegistry
 
         gen_config = self._generation_config(config, temperature)
         labeler = build_labeler(gen_config, locator=locator)
         services = build_pick_services(config, loaded, locator, temperature)
-        # Every service is preloaded, so `build`'s single picking never applies;
-        # it still validates the labels and geometry-checks all of them (D4).
-        registry = AgentRegistry.build(
-            {},
-            {label for label, _ in config.mix},
-            BuildOptions(locator=locator, device=loaded.device, preloaded=services),
-        )
+        registry = AgentRegistry.of_services(services, {label for label, _ in config.mix})
         supervisor = GenerateDraftDataSupervisor(
             gen_config, labeler=labeler, registry=registry,
         )
