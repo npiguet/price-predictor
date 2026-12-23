@@ -4,6 +4,8 @@ and ``generate-draft-data`` would skip draft after draft and record nothing."""
 
 from __future__ import annotations
 
+import subprocess
+
 import pytest
 
 from draft.infrastructure.cli import build_parser
@@ -29,8 +31,7 @@ def test_a_picker_of_another_width_is_refused_before_a_worker_starts(
     def no_worker(*_args, **_kwargs):
         raise AssertionError("a refused run must not start a worker")
 
-    monkeypatch.setattr(
-        "draft.infrastructure.draft_worker_connector.DraftWorkerConnector.start", no_worker)
+    monkeypatch.setattr(subprocess, "Popen", no_worker)
     card_tree(tmp_path / "cards", pool_of("a"))
     save_scorer_checkpoint(tmp_path / "scorer.pt", tiny_scorer())
     save_picker_checkpoint(tmp_path / "picker.pt", DeckPicker(

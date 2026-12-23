@@ -214,7 +214,7 @@ class PoolScorer:
 
     def built(self, chunk: list[PrefixJob]) -> list[float]:
         pools = [job.pool for job in chunk]
-        return [sc for _, sc in self.kit.labeler.build_and_score_many(pools)]
+        return [sc for _, sc in self.kit.labeler.label(pools)]
 
 
 def build_missing(corpus: Path, raw_path: Path, settings: ScoreSettings,

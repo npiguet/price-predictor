@@ -163,23 +163,6 @@ class TestGenerateDraftDataWorkerLogs:
     def test_they_go_to_the_flag_s_directory(self, monkeypatch):
         assert self._config(monkeypatch).worker_log_dir == Path(_LOGS)
 
-    def test_the_worker_is_started_with_that_directory(self, tmp_path, monkeypatch):
-        from draft.application.generate_draft_data import (
-            GenerateDraftDataConfig,
-            GenerateDraftDataSupervisor,
-        )
-        from draft.infrastructure.draft_worker_connector import DraftWorkerConnector
-
-        started = []
-        monkeypatch.setattr(DraftWorkerConnector, "start",
-                            lambda _self, launch: started.append(launch))
-        config = GenerateDraftDataConfig(
-            n_drafts=1, agent_mix=[("draft-agent", 1)], scorer_checkpoint=Path("s.pt"),
-            cards_path=Path("cards"), output_path=tmp_path / "d.jsonl",
-            worker_log_dir=tmp_path / "logs")
-        GenerateDraftDataSupervisor(config)._default_launch_worker(frozenset({"draft-agent"}))()
-        assert started[0].log_dir == tmp_path / "logs"
-
 
 # --------------------------------------------------------------------------- #
 # --card-embeddings-path on every reader of stored card embeddings

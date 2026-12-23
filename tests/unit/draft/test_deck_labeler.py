@@ -8,7 +8,6 @@ import torch
 
 from draft.application.generate_draft_data import (
     GenerateDraftDataConfig,
-    _label_pools,
     build_labeler,
 )
 from sealed.domain.deck_picker import DeckPicker, DeckPickerConfig
@@ -68,8 +67,8 @@ def test_batched_picker_matches_per_pool(lab) -> None:
         ["only", "two"],                  # < 23 -> failed build
         [f"p3_{i}" for i in range(60)],   # longer (padding stress)
     ]
-    single = [lab.build_and_score(p) for p in pools]
-    batched = lab.build_and_score_many(pools)
+    single = [lab.label([p])[0] for p in pools]
+    batched = lab.label(pools)
 
     assert len(batched) == len(pools)
     assert [deck for deck, _ in batched] == [deck for deck, _ in single]  # identical picks
@@ -87,37 +86,6 @@ def _assert_same_score(single: float | None, batched: float | None) -> None:
 
 
 def test_too_small_pool_fails_in_batch(lab) -> None:
-    results = lab.build_and_score_many([["a", "b"], [f"c{i}" for i in range(45)]])
+    results = lab.label([["a", "b"], [f"c{i}" for i in range(45)]])
     assert results[0] == ([], None)        # < 23 embeddable cards
     assert results[1][0] and results[1][1] is not None
-
-
-class _RecordingLabeler:
-    """Implements both methods; records which one _label_pools calls."""
-
-    def __init__(self) -> None:
-        self.many_calls = 0
-
-    def build_and_score(self, pool):
-        return (["x"], 1.0)
-
-    def build_and_score_many(self, pools):
-        self.many_calls += 1
-        return [(["x"], float(len(p))) for p in pools]
-
-
-class _SingleOnlyLabeler:
-    def build_and_score(self, pool):
-        return (list(pool), float(len(pool)))
-
-
-def test_label_pools_prefers_batch_method() -> None:
-    lab = _RecordingLabeler()
-    out = _label_pools(lab, [["a"], ["b", "c"]])
-    assert lab.many_calls == 1
-    assert out == [(["x"], 1.0), (["x"], 2.0)]
-
-
-def test_label_pools_falls_back_to_per_pool() -> None:
-    out = _label_pools(_SingleOnlyLabeler(), [["a"], ["b", "c"]])
-    assert out == [(["a"], 1.0), (["b", "c"], 2.0)]

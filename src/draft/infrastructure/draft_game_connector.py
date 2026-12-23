@@ -1,6 +1,6 @@
 """Launch Java DraftGameWorkerMain subprocesses.
 
-Mirrors ``draft_worker_connector`` and the sealed connectors: the JVM command is
+Mirrors ``draft_worker`` and the sealed connectors: the JVM command is
 assembled by ``forge_runner.jvm``, so every worker in the repo is launched the
 same way.
 

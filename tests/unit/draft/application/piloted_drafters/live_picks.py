@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from draft.application.generate_draft_data import PickRequest
+from draft.infrastructure.draft_worker import PickRequest
 
 
 class KnownCards:

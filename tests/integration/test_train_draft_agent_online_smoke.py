@@ -4,7 +4,7 @@
 The two rounds run once; the tests that only read what they left share them.
 
 Drives :class:`TrainDraftAgentOnlineUseCase` over stub Forge transcripts using
-the ``tests/integration/test_draft_supervisor_restart.py`` fake-worker pattern.
+a fake draft worker.
 Asserts the four diagnostic axes are logged every round, the checkpoint is a
 loadable gen-3 one, round 2 trained on drafts generated *after* round 1's update
 (SC-008), and the corpus grew by exactly ``2 x --drafts-per-round`` records.
@@ -24,18 +24,20 @@ import numpy as np
 import pytest
 import torch
 
-from draft.application.generate_draft_data import POD_SIZE, SENTINEL
 from draft.application.train_draft_agent.online import (
     TrainDraftAgentOnlineConfig,
     TrainDraftAgentOnlineUseCase,
 )
 from draft.domain.agent_model import CriticScale
+from draft.infrastructure.draft_worker import DraftTranscript
 from draft.infrastructure.drafts_corpus import read_records
 from tests.unit.draft.agent_files import run_checkpoints, small_agent, stored
+from tests.unit.draft.fake_worker import FakeDraftWorker
 
 pytestmark = pytest.mark.integration
 
 EMB_DIM = 8
+POD_SIZE = 8
 PACKS = 3
 PACK_SIZE = 4
 DRAFTS_PER_ROUND = 2
@@ -43,25 +45,12 @@ LEARNER = "gen-3"
 ANCHOR = "gen-1"
 
 
-class _FakeProc:
-    """A stub worker yielding transcripts, then EOF."""
-
-    def __init__(self, lines: list[str]) -> None:
-        self.stdout = iter(lines)
-
-    def poll(self):
-        return 0
-
-    def wait(self, timeout=None):
-        return 0
-
-
 def _cards() -> list[str]:
     """Every distinct card name the fake boosters use."""
     return [f"c{i}" for i in range(PACKS * POD_SIZE * PACK_SIZE)]
 
 
-def _transcript(draft_id: str) -> str:
+def _transcript(draft_id: str) -> DraftTranscript:
     """A full-geometry pod: 8 drafters, 3 packs, 4 cards per booster."""
     names = _cards()
     boosters = []
@@ -71,11 +60,11 @@ def _transcript(draft_id: str) -> str:
     # A learner-heavy pod with the frozen anchor and a Forge AI present, so the
     # anchor margin is defined and the leave-one-out baseline is populated.
     agents = [LEARNER, ANCHOR, LEARNER, ANCHOR, LEARNER, "forge-r30", LEARNER, ANCHOR]
-    return SENTINEL + json.dumps({
+    return DraftTranscript({
         "draft_id": draft_id,
         "boosters": boosters,
         "drafters": [{"agent": a} for a in agents],
-    }) + "\n"
+    })
 
 
 class _VaryingLabeler:
@@ -84,7 +73,10 @@ class _VaryingLabeler:
     def __init__(self) -> None:
         self.calls = 0
 
-    def build_and_score(self, pool):
+    def label(self, pools):
+        return [self._label() for _ in pools]
+
+    def _label(self):
         self.calls += 1
         # A spread of scores across the pod keeps reward std well above the
         # degenerate-round epsilon.
@@ -146,11 +138,7 @@ def _stub_field(patch: pytest.MonkeyPatch, launch) -> None:
         "draft.application.generate_draft_data.build_labeler",
         lambda config, *, locator=None: labeler,
     )
-    patch.setattr(
-        "draft.application.generate_draft_data.GenerateDraftDataSupervisor."
-        "_default_launch_worker",
-        lambda self, external_labels: launch,
-    )
+    patch.setattr("draft.application.generate_draft_data.start_draft_worker", launch)
 
 
 @pytest.fixture(scope="module")
@@ -160,10 +148,10 @@ def run(tmp_path_factory: pytest.TempPathFactory, inputs: _Inputs):
     checkpoint_dir = folder / "models"
     launched: list[int] = []
 
-    def launch():
+    def launch(_launch):
         launched.append(len(launched))
         # One worker serves every round: enough transcripts for both rounds.
-        return _FakeProc([_transcript(f"d{i}") for i in range(DRAFTS_PER_ROUND * 4)])
+        return FakeDraftWorker([_transcript(f"d{i}") for i in range(DRAFTS_PER_ROUND * 4)])
 
     corpus = folder / "drafts.jsonl"
     corpus.write_text("", encoding="utf-8")
@@ -311,7 +299,7 @@ def test_best_checkpoint_is_written_once_the_window_fills(
     cards_path, base_checkpoint = inputs.cards_path, inputs.base_checkpoint
     checkpoint_dir = tmp_path / "models"
     _stub_field(
-        monkeypatch, lambda: _FakeProc([_transcript(f"b{i}") for i in range(8)]),
+        monkeypatch, lambda _launch: FakeDraftWorker([_transcript(f"b{i}") for i in range(8)]),
     )
 
     corpus = tmp_path / "drafts.jsonl"
@@ -349,7 +337,7 @@ def test_the_corpus_is_appended_never_truncated(
 ) -> None:
     """drafts.jsonl is the canonical shared corpus — opening it "w" destroys it."""
     _stub_field(
-        monkeypatch, lambda: _FakeProc([_transcript(f"n{i}") for i in range(4)]),
+        monkeypatch, lambda _launch: FakeDraftWorker([_transcript(f"n{i}") for i in range(4)]),
     )
 
     corpus = tmp_path / "drafts.jsonl"

@@ -7,7 +7,6 @@ worker waits for each answer, so there is never a second pick to batch it with.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 import numpy as np
 import torch
@@ -19,10 +18,8 @@ from draft.domain.pick_state import (
     OnlineDraftStateTracker,
     RawPickState,
 )
+from draft.infrastructure.draft_worker import PickRequest
 from sealed.infrastructure.card_files import ConvertedCards
-
-if TYPE_CHECKING:  # an import cycle
-    from draft.application.generate_draft_data import PickRequest
 
 
 class PickFault(Exception):

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from draft.application.generate_draft_data import PACKS, PickRequest
 from draft.application.piloted_drafters._service import AgentPickService, PickFault, Picking
 from draft.domain.agent_mix import FORGE_BUILTINS
 from draft.infrastructure.agent_checkpoints import load_agent
+from draft.infrastructure.draft_worker import LIVE_PACKS, PickRequest
 from run_files.torch_training import select_device
 from sealed.infrastructure.card_files import ConvertedCards
 
@@ -85,8 +85,8 @@ def _load_service(
 
 
 def _check_packs(label: str, service: AgentPickService) -> None:
-    if service.packs != PACKS:
+    if service.packs != LIVE_PACKS:
         raise AgentRegistryError(
             f"checkpoint {label!r} trained for {service.packs} packs, but the "
-            f"live draft has {PACKS}"
+            f"live draft has {LIVE_PACKS}"
         )

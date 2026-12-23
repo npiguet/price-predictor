@@ -23,6 +23,12 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from draft.application.progress_log import log
+from draft.infrastructure.draft_worker import (
+    DraftTranscript,
+    DraftWorker,
+    DraftWorkerLaunch,
+    start_draft_worker,
+)
 
 if TYPE_CHECKING:
     from sealed.application.deck_building import Builder
@@ -195,37 +201,22 @@ def fresh_draft_pools(set_code: str | None, limit: int) -> list[list[str]]:
     ``DraftWorkerMain`` (restarting on crash) and reconstructs each drafter's draft pool
     from the booster transcript until ``limit`` pools are collected.
     """
-    from draft.domain.agent_mix import format_agent_mix, parse_agent_mix
-    from draft.infrastructure.draft_worker_connector import (
-        DraftWorkerConnector,
-        DraftWorkerLaunch,
-    )
-    from forge_runner.jvm import kill_process_tree
-
-    mix = format_agent_mix(parse_agent_mix("forge-full:6,forge-r30:1,forge-r100:1"))
-    connector = DraftWorkerConnector()
+    launch = DraftWorkerLaunch(
+        agent_mix=[("forge-full", 6), ("forge-r30", 1), ("forge-r100", 1)], set_code=set_code)
     collector = _FreshPools(limit)
     attempts = 0
     max_attempts = 50  # bound restarts so a broken Forge can't loop forever
     log(f"Drafting fresh pools (target {limit}, set={set_code or 'random per draft'})...")
     while len(collector.pools) < limit and attempts < max_attempts:
         attempts += 1
-        proc = connector.start(DraftWorkerLaunch(agent_mix=mix, set_code=set_code))
+        worker = start_draft_worker(launch)
         try:
-            if collector.read_worker(proc):
+            if collector.read_worker(worker):
                 return collector.pools
         finally:
-            kill_process_tree(proc)
+            worker.stop()
     log(f"  collected {len(collector.pools)} pools from {collector.drafts} drafts")
     return collector.pools
-
-
-def _draft_pools(transcript: dict) -> list[list[str]]:
-    """Each drafter's draft pool, rebuilt from a worker transcript's boosters."""
-    from draft.domain.draft_record import Booster, DraftGeometry
-
-    boosters = [Booster(b["set_code"], list(b["picks"])) for b in transcript["boosters"]]
-    return DraftGeometry.of_pod(len(transcript["drafters"]), boosters).draft_pools(boosters)
 
 
 class _FreshPools:
@@ -237,20 +228,17 @@ class _FreshPools:
         self.pools: list[list[str]] = []
         self.drafts = 0
 
-    def read_worker(self, proc) -> bool:
-        """Take the pools of every draft ``proc`` streams; True once ``limit``
+    def read_worker(self, worker: DraftWorker) -> bool:
+        """Take the pools of every draft ``worker`` finishes; True once ``limit``
         pools are collected."""
-        from draft.application.generate_draft_data import parse_sentinel_line
+        return any(
+            isinstance(event, DraftTranscript) and self._add_draft(event)
+            for event in worker.events()
+        )
 
-        for line in proc.stdout:
-            transcript = parse_sentinel_line(line)
-            if transcript is not None and self._add_draft(transcript):
-                return True
-        return False
-
-    def _add_draft(self, transcript: dict) -> bool:
+    def _add_draft(self, transcript: DraftTranscript) -> bool:
         """Take one draft's draft pools; True when that reached ``limit``."""
-        for pool in _draft_pools(transcript):
+        for pool in transcript.draft_pools():
             self.pools.append(pool)
             if len(self.pools) >= self.limit:
                 log(f"  collected {len(self.pools)} pools from {self.drafts + 1} drafts")

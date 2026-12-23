@@ -18,7 +18,6 @@ live JVM.
 
 from __future__ import annotations
 
-import json
 import signal
 import threading
 import time
@@ -30,21 +29,20 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
 from draft.application.progress_log import format_duration, log
-from draft.domain.agent_mix import format_agent_mix
-from draft.domain.draft_record import Booster, Drafter, DraftGeometry, DraftRecord
+from draft.domain.draft_record import Drafter, DraftRecord
+from draft.infrastructure.draft_worker import (
+    Abandoned,
+    DraftTranscript,
+    DraftWorker,
+    DraftWorkerLaunch,
+    MalformedPickRequest,
+    PickRequest,
+    start_draft_worker,
+)
 from draft.infrastructure.drafts_corpus import append_record, count_complete_records
 
 if TYPE_CHECKING:
     from sealed.application.deck_building import Builder
-
-SENTINEL = "<<DRAFT-EVENT-JSON>>"
-PICK_REQUEST_SENTINEL = "<<DRAFT-PICK-REQUEST>>"
-PICK_RESPONSE_SENTINEL = "<<DRAFT-PICK-RESPONSE>>"
-ABANDONED_SENTINEL = "<<DRAFT-ABANDONED>>"
-
-# Live draft geometry (fixed on both sides; the Java worker mirrors these).
-POD_SIZE = 8
-PACKS = 3
 
 
 def _progress_line(
@@ -96,235 +94,29 @@ class GenerateDraftDataConfig:
     worker_log_dir: Path
 
 
-# --------------------------------------------------------------------------- #
-# Sentinel parsing + record assembly (pure, Forge-free)
-# --------------------------------------------------------------------------- #
-
-def parse_sentinel_line(line: str) -> dict[str, Any] | None:
-    """Return the parsed transcript dict for a sentinel line, else ``None``.
-
-    Keeps only lines starting with ``SENTINEL``; defensively ``json.loads`` the
-    suffix and returns ``None`` on any parse failure (Forge stdout noise is
-    silently dropped — FR-010, worker-protocol.md).
-    """
-    if not line.startswith(SENTINEL):
-        return None
-    suffix = line[len(SENTINEL):].strip()
-    try:
-        parsed = json.loads(suffix)
-    except (ValueError, TypeError):
-        return None
-    if not isinstance(parsed, dict):
-        return None
-    return parsed
-
-
-# --------------------------------------------------------------------------- #
-# Live-pick side-channel messages (contracts/pick-protocol.md, data-model §2.1–2.3)
-# --------------------------------------------------------------------------- #
-
-@dataclass(frozen=True)
-class PickRequest:
-    """Worker→supervisor request for one external (model-piloted) drafter's pick.
-
-    Parsed from a ``<<DRAFT-PICK-REQUEST>>`` line. ``pack`` holds the card names
-    remaining in the held pack, in pick (offset) order (order is insignificant
-    to the model); ``set_code`` is informational (data-model §2.1).
-    """
-
-    draft_id: str
-    seat: int
-    agent: str
-    pod_size: int
-    pack_number: int
-    pick_number: int
-    set_code: str
-    pack: list[str]
-
-    @classmethod
-    def from_payload(cls, payload: dict[str, Any]) -> "PickRequest":
-        """Build + validate a request from its JSON payload (data-model §2.1).
-
-        Raises ``ValueError`` on a structurally invalid request (a protocol
-        desync the supervisor treats as a pick fault).
-        """
-        request = cls._parse(payload)
-        request._check_live_geometry()
-        request._check_pick()
-        return request
-
-    @classmethod
-    def _parse(cls, payload: dict[str, Any]) -> "PickRequest":
-        """Read every field of ``payload``; ``ValueError`` on a missing or
-        mistyped one."""
-        try:
-            return cls(
-                draft_id=str(payload["draft_id"]),
-                seat=int(payload["seat"]),
-                agent=str(payload["agent"]),
-                pod_size=int(payload["pod_size"]),
-                pack_number=int(payload["pack_number"]),
-                pick_number=int(payload["pick_number"]),
-                set_code=str(payload.get("set_code", "")),
-                pack=[str(c) for c in payload["pack"]],
-            )
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError(f"malformed pick request: {exc}") from exc
-
-    def _check_live_geometry(self) -> None:
-        """Refuse a request outside the live pod size and pack count
-        (``ValueError``)."""
-        if self.pod_size != POD_SIZE:
-            raise ValueError(
-                f"pick request pod_size {self.pod_size} != live pod size {POD_SIZE}"
-            )
-        if not 1 <= self.pack_number <= PACKS:
-            raise ValueError(
-                f"pick request pack_number {self.pack_number} out of range 1..{PACKS}"
-            )
-
-    def _check_pick(self) -> None:
-        """Refuse a request with no pick number or no pack (``ValueError``)."""
-        if self.pick_number < 1:
-            raise ValueError(f"pick request pick_number {self.pick_number} < 1")
-        if not self.pack:
-            raise ValueError("pick request has an empty pack")
-
-
-def parse_pick_request(line: str) -> PickRequest | None:
-    """Parse a ``<<DRAFT-PICK-REQUEST>>`` line, else ``None`` for any other line.
-
-    Returns ``None`` when the line is not a pick request or its JSON suffix is
-    not a dict; raises ``ValueError`` (via :meth:`PickRequest.from_payload`) for
-    a pick request whose fields are invalid.
-    """
-    if not line.startswith(PICK_REQUEST_SENTINEL):
-        return None
-    suffix = line[len(PICK_REQUEST_SENTINEL):].strip()
-    try:
-        payload = json.loads(suffix)
-    except (ValueError, TypeError):
-        return None
-    if not isinstance(payload, dict):
-        return None
-    return PickRequest.from_payload(payload)
-
-
-@dataclass(frozen=True)
-class PickResponse:
-    """Supervisor→worker response for one pick (data-model §2.2).
-
-    Exactly one of ``pick`` (the chosen card) or ``abort`` (supervisor-initiated
-    draft abandonment on a Python-side fault) is meaningful.
-    """
-
-    draft_id: str
-    seat: int
-    pack_number: int
-    pick_number: int
-    pick: str | None = None
-    abort: bool = False
-
-    def __post_init__(self) -> None:
-        if (self.pick is None) == (not self.abort):
-            raise ValueError(
-                "PickResponse must carry exactly one of `pick` or `abort=True`"
-            )
-
-    def serialize(self) -> str:
-        """Render the ``<<DRAFT-PICK-RESPONSE>>`` line (newline-free, UTF-8)."""
-        payload: dict[str, Any] = {
-            "draft_id": self.draft_id,
-            "seat": self.seat,
-            "pack_number": self.pack_number,
-            "pick_number": self.pick_number,
-        }
-        if self.abort:
-            payload["abort"] = True
-        else:
-            payload["pick"] = self.pick
-        return PICK_RESPONSE_SENTINEL + json.dumps(payload, separators=(",", ":"))
-
-
-@dataclass(frozen=True)
-class AbandonedNotice:
-    """Worker→supervisor notice that the worker self-detected a fault (§2.3)."""
-
-    draft_id: str
-    reason: str
-
-
-def parse_abandoned(line: str) -> AbandonedNotice | None:
-    """Parse a ``<<DRAFT-ABANDONED>>`` line, else ``None`` for any other line."""
-    if not line.startswith(ABANDONED_SENTINEL):
-        return None
-    suffix = line[len(ABANDONED_SENTINEL):].strip()
-    try:
-        payload = json.loads(suffix)
-    except (ValueError, TypeError):
-        return None
-    if not isinstance(payload, dict):
-        return None
-    return AbandonedNotice(
-        draft_id=str(payload.get("draft_id", "")),
-        reason=str(payload.get("reason", "")),
-    )
-
-
 class DeckLabeler(Protocol):
-    """Builds + scores a 40-card deck from one drafter's drafted pool.
+    """Builds and scores the decks of one pod's draft pools."""
 
-    A labeler MAY additionally implement ``build_and_score_many(pools)`` to label
-    a whole pod's drafters in one batched GPU pass; :func:`_label_pools` uses it when
-    present and otherwise falls back to per-pool ``build_and_score``.
-    """
-
-    def build_and_score(self, pool: list[str]) -> tuple[list[str], float | None]:
-        """Return ``(deck, deck_score)``; ``([], None)`` on a failed build."""
+    def label(self, pools: list[list[str]]) -> list[tuple[list[str], float | None]]:
+        """Each pool's deck and deck score; ``([], None)`` where none could be built."""
         ...
 
 
-def _label_pools(
-    labeler: DeckLabeler, pools: list[list[str]],
-) -> list[tuple[list[str], float | None]]:
-    """Label all of a pod's draft pools, batching when the labeler supports it.
-
-    The real picker/search labelers expose ``build_and_score_many`` so the 8
-    drafters of a draft go through one picker forward + one scorer forward instead
-    of 16 batch-of-1 calls; simple test doubles only need ``build_and_score``.
-    """
-    batch = getattr(labeler, "build_and_score_many", None)
-    if batch is not None:
-        return batch(pools)
-    return [labeler.build_and_score(p) for p in pools]
-
-
 def assemble_record(
-    transcript: dict[str, Any], run_id: str, labeler: DeckLabeler,
+    transcript: DraftTranscript, run_id: str, labeler: DeckLabeler,
 ) -> DraftRecord:
-    """Turn a worker transcript into a complete, self-contained ``DraftRecord``.
-
-    Reconstructs every drafter's drafted pool via :mod:`draft.domain.draft_record`
-    and labels each with ``labeler``. A drafter whose pool yields no legal deck gets
-    ``deck=[]`` / ``deck_score=None`` (FR-007, FR-014).
-    """
-    boosters = [
-        Booster(set_code=b["set_code"], picks=list(b["picks"]))
-        for b in transcript["boosters"]
-    ]
-    agents = [s["agent"] for s in transcript["drafters"]]
-    pools = DraftGeometry.of_pod(len(agents), boosters).draft_pools(boosters)
-    labeled = _label_pools(labeler, pools)
-    drafters = [
-        Drafter(agent=agent, deck=deck, deck_score=score)
-        for agent, (deck, score) in zip(agents, labeled)
-    ]
+    """A finished draft as a complete record, every drafter's pool labeled. A pool that
+    yields no legal deck gives an empty deck and no score (FR-007, FR-014)."""
+    labeled = labeler.label(transcript.draft_pools())
     return DraftRecord(
-        draft_id=transcript["draft_id"],
+        draft_id=transcript.draft_id,
         run_id=run_id,
         timestamp=datetime.now(timezone.utc).isoformat(),
-        drafters=drafters,
-        boosters=boosters,
+        drafters=[
+            Drafter(agent=agent, deck=deck, deck_score=score)
+            for agent, (deck, score) in zip(transcript.agents, labeled)
+        ],
+        boosters=transcript.boosters,
     )
 
 
@@ -372,12 +164,7 @@ class _BuilderLabeler:
         self._scorer = scorer
         self._cards = cards
 
-    def build_and_score(self, pool: list[str]) -> tuple[list[str], float | None]:
-        return self.build_and_score_many([pool])[0]
-
-    def build_and_score_many(
-        self, pools: list[list[str]],
-    ) -> list[tuple[list[str], float | None]]:
+    def label(self, pools: list[list[str]]) -> list[tuple[list[str], float | None]]:
         """Label a whole pod, its decks scored in one forward pass. A pool the
         builder cannot build from (< 23 embeddable cards) is a failed build,
         ``([], None)``."""
@@ -397,15 +184,6 @@ class MaxConsecutiveFaultsError(RuntimeError):
     """Raised when too many consecutive drafts abandon on a pick fault (FR-016)."""
 
 
-class _WorkerRestart(Exception):
-    """Internal: force the current worker to be terminated + restarted.
-
-    Used for an unanswerable protocol desync (a malformed pick request leaves
-    the worker blocked on stdin) and for a worker found dead when it is
-    answered; restarting is the gen-1 crash path.
-    """
-
-
 @dataclass(frozen=True)
 class _SupervisedRun:
     """What :meth:`GenerateDraftDataSupervisor._supervise` consumes records
@@ -413,7 +191,7 @@ class _SupervisedRun:
     records exist (``count``, of which ``start_count`` predate this run) and the
     ``target``, and the monotonic time the run started."""
 
-    launch: Callable[[], Any]
+    launch: Callable[[], DraftWorker]
     labeler: DeckLabeler
     out: Any
     count: int
@@ -432,7 +210,7 @@ class GenerateDraftDataSupervisor:
         config: GenerateDraftDataConfig,
         *,
         labeler: DeckLabeler | None = None,
-        launch_worker: Callable[[], Any] | None = None,
+        launch_worker: Callable[[], DraftWorker] | None = None,
         registry: Any | None = None,
     ) -> None:
         self._config = config
@@ -458,27 +236,16 @@ class GenerateDraftDataSupervisor:
             Picking(config.pick_mode, config.temperature, config.seed),
         )
 
-    def _default_launch_worker(self, external_labels: frozenset[str]) -> Callable[[], Any]:
-        from draft.infrastructure.draft_worker_connector import (
-            DraftWorkerConnector,
-            DraftWorkerLaunch,
-        )
-
-        connector = DraftWorkerConnector()
-        mix = format_agent_mix(self._config.agent_mix)
-        run_id = self._run_id
-
-        launch_spec = DraftWorkerLaunch(
-            agent_mix=mix, set_code=self._config.set_code,
-            external_agents=external_labels, run_id=run_id,
+    def _default_launch_worker(
+        self, external_labels: frozenset[str],
+    ) -> Callable[[], DraftWorker]:
+        launch = DraftWorkerLaunch(
+            agent_mix=self._config.agent_mix, set_code=self._config.set_code,
+            external_agents=external_labels, run_id=self._run_id,
             required_agent=self._config.required_agent,
             log_dir=self._config.worker_log_dir,
         )
-
-        def launch() -> Any:
-            return connector.start(launch_spec)
-
-        return launch
+        return lambda: start_draft_worker(launch)
 
     def run(self) -> int:
         """Generate drafts until ``--n-drafts`` complete records exist. Returns the count."""
@@ -540,7 +307,7 @@ class GenerateDraftDataSupervisor:
     RATE_WINDOW_SECONDS = 20  # rolling window for the reported drafts/min
 
     def iter_records(
-        self, launch: Callable[[], Any], labeler: DeckLabeler,
+        self, launch: Callable[[], DraftWorker], labeler: DeckLabeler,
     ) -> Iterator[DraftRecord]:
         """Yield fully assembled, labeled draft records — endlessly.
 
@@ -561,57 +328,76 @@ class GenerateDraftDataSupervisor:
         collection) runs the ``finally`` that terminates the worker.
         """
         while not self._shutdown.is_set():
-            proc = launch()
-            exited_cleanly = yield from self._serve_worker(proc, labeler)
+            worker = launch()
+            exited = yield from self._records_of(worker, labeler)
             if not self._shutdown.is_set():
-                reason = "exited" if exited_cleanly else "crashed"
-                log(f"Worker {reason} (code {self._returncode(proc)}); restarting...")
+                reason = "exited" if exited else "crashed"
+                log(f"Worker {reason} (code {worker.returncode}); restarting...")
 
-    def _serve_worker(
-        self, proc: Any, labeler: DeckLabeler,
+    def _records_of(
+        self, worker: DraftWorker, labeler: DeckLabeler,
     ) -> Generator[DraftRecord, None, bool]:
-        """Yield one worker's records, then terminate it. Returns whether its
-        stdout ended without a forced restart."""
-        from forge_runner.jvm import kill_process_tree
-
+        """One worker's records; then it is stopped. Returns whether its output ended by
+        itself, and not because it could no longer be answered."""
         try:
-            yield from self._records_of(proc, labeler)
+            for event in worker.events(self._shutdown):
+                if isinstance(event, DraftTranscript):
+                    yield from self._recorded(event, labeler)
+                elif not self._handled(event, worker):
+                    return False
             return True
-        except _WorkerRestart:
-            return False  # terminate + relaunch (gen-1 crash path)
+        except MalformedPickRequest as exc:
+            log(f"ERROR malformed pick request — dropping draft, restarting worker: {exc}")
+            self._register_fault()
+            return False
         finally:
-            self._terminate(proc, kill_process_tree)
+            worker.stop()
 
-    def _records_of(self, proc: Any, labeler: DeckLabeler) -> Iterator[DraftRecord]:
-        """The records one worker's stdout carries, until it ends or shutdown."""
-        for line in proc.stdout:
-            if self._shutdown.is_set():
-                break
-            record = self._record_of_line(line, proc, labeler)
-            if record is not None:
-                yield record
-
-    def _record_of_line(
-        self, line: str, proc: Any, labeler: DeckLabeler,
-    ) -> DraftRecord | None:
-        """The record a worker line completes, or ``None`` for any other line."""
-        # Live pick side-channel (only when model-piloted drafters are bound).
-        if self._registry is not None and self._route_pick_line(line, proc):
-            return None  # answered a request / logged an abandonment
-        transcript = parse_sentinel_line(line)
-        if transcript is None:
-            return None
+    def _recorded(
+        self, transcript: DraftTranscript, labeler: DeckLabeler,
+    ) -> Iterator[DraftRecord]:
+        """The draft's record, or nothing when it is malformed or cannot be labeled."""
         try:
             record = assemble_record(transcript, self._run_id, labeler)
-        except Exception as exc:  # malformed transcript — skip, keep going
+        except Exception as exc:  # noqa: BLE001 — skip the draft, keep the worker
             log(f"Skipping unparseable transcript: {exc}")
-            return None
-        # A completed draft resets the consecutive-fault counter and
-        # discards that draft's trackers (FR-016).
+            return
         self._consecutive_faults = 0
+        self._forget(record.draft_id)
+        yield record
+
+    def _handled(self, event: PickRequest | Abandoned, worker: DraftWorker) -> bool:
+        """Answer a pick request, or count an abandoned draft. False when the worker is
+        gone: it died while the pick was computed, which is no pick fault."""
+        if isinstance(event, PickRequest):
+            return self._answered(event, worker)
+        log(f"ERROR worker abandoned draft {event.draft_id}: {event.reason} — not recorded")
+        self._forget(event.draft_id)
+        self._register_fault()
+        return True
+
+    def _answered(self, request: PickRequest, worker: DraftWorker) -> bool:
+        from draft.application.piloted_drafters import PickFault
+
+        try:
+            card = self._registry.pick(request)
+        except PickFault as exc:
+            log(
+                f"ERROR pick fault on draft {request.draft_id} seat {request.seat} "
+                f"(pack {request.pack_number} pick {request.pick_number}): {exc} "
+                "— draft abandoned, not recorded"
+            )
+            self._forget(request.draft_id)
+            self._register_fault()
+            return worker.abort(request)
+        if worker.answer(request, card):
+            return True
+        self._forget(request.draft_id)
+        return False
+
+    def _forget(self, draft_id: str) -> None:
         if self._registry is not None:
-            self._registry.reset_draft(record.draft_id)
-        return record
+            self._registry.reset_draft(draft_id)
 
     def _supervise(self, run: _SupervisedRun) -> int:
         """Consume :meth:`iter_records` until ``run.target`` records exist on disk."""
@@ -660,73 +446,7 @@ class GenerateDraftDataSupervisor:
             records.close()
         return count
 
-    def _route_pick_line(self, line: str, proc: Any) -> bool:
-        """Handle a live-pick side-channel line; return True if it was one.
-
-        A ``<<DRAFT-PICK-REQUEST>>`` is answered with the policy's pick (or an
-        ``abort`` on a Python-side fault); a ``<<DRAFT-ABANDONED>>`` is logged +
-        counted. Both kinds of fault feed the consecutive-fault auto-abort
-        (FR-016), which raises :class:`MaxConsecutiveFaultsError`.
-        """
-        try:
-            request = parse_pick_request(line)
-        except ValueError as exc:
-            # A pick-request sentinel with invalid fields is a protocol desync we
-            # cannot answer; force a worker restart (the gen-1 crash path) and
-            # count it as a fault.
-            log(f"ERROR malformed pick request — dropping draft, restarting worker: {exc}")
-            self._register_fault("")
-            raise _WorkerRestart from exc
-        if request is not None:
-            self._answer_pick(request, proc)
-            return True
-        notice = parse_abandoned(line)
-        if notice is not None:
-            log(
-                f"ERROR worker abandoned draft {notice.draft_id}: {notice.reason} "
-                "— not recorded"
-            )
-            if self._registry is not None:
-                self._registry.reset_draft(notice.draft_id)
-            self._register_fault(notice.draft_id)
-            return True
-        return False
-
-    def _answer_pick(self, request: "PickRequest", proc: Any) -> None:
-        from draft.application.piloted_drafters import PickFault
-
-        try:
-            card = self._registry.pick(request)
-        except PickFault as exc:
-            log(
-                f"ERROR pick fault on draft {request.draft_id} seat {request.seat} "
-                f"(pack {request.pack_number} pick {request.pick_number}): {exc} "
-                "— draft abandoned, not recorded"
-            )
-            self._registry.reset_draft(request.draft_id)
-            self._register_fault(request.draft_id)
-            self._send_response(proc, PickResponse(
-                request.draft_id, request.seat, request.pack_number,
-                request.pick_number, abort=True,
-            ))
-            return
-        self._send_response(proc, PickResponse(
-            request.draft_id, request.seat, request.pack_number,
-            request.pick_number, pick=card,
-        ))
-
-    def _send_response(self, proc: Any, response: PickResponse) -> None:
-        """Answer the worker. A failed write means it died while the pick was
-        computed: its draft is dropped and the worker restarted, as when its
-        stdout ends. That is no pick fault."""
-        try:
-            proc.stdin.write(response.serialize() + "\n")
-            proc.stdin.flush()
-        except OSError as exc:
-            self._registry.reset_draft(response.draft_id)
-            raise _WorkerRestart from exc
-
-    def _register_fault(self, draft_id: str) -> None:
+    def _register_fault(self) -> None:
         self._consecutive_faults += 1
         if self._consecutive_faults >= self._config.max_consecutive_faults:
             raise MaxConsecutiveFaultsError(
@@ -734,23 +454,6 @@ class GenerateDraftDataSupervisor:
                 f"drafts (--max-consecutive-faults="
                 f"{self._config.max_consecutive_faults}); aborting run"
             )
-
-    @staticmethod
-    def _returncode(proc: Any) -> Any:
-        try:
-            return proc.poll()
-        except Exception:
-            return "?"
-
-    @staticmethod
-    def _terminate(proc: Any, kill_process_tree: Callable[[Any], bool]) -> None:
-        try:
-            if hasattr(proc, "pid"):
-                kill_process_tree(proc)
-            else:  # test doubles
-                proc.wait()
-        except Exception:
-            pass
 
     def _install_signal_handlers(self) -> None:
         def handler(_signum, _frame) -> None:

@@ -7,8 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from draft.infrastructure import draft_worker_connector
-from draft.infrastructure.draft_worker_connector import DraftWorkerConnector, DraftWorkerLaunch
+from draft.infrastructure.draft_worker import DraftWorkerLaunch, _launch, start_draft_worker
 from tests.unit.fake_process import FakeProcess
 
 
@@ -29,9 +28,9 @@ class _Started:
 @pytest.fixture
 def started(monkeypatch, stub_classpath) -> _Started:
     started = _Started()
-    monkeypatch.setattr(draft_worker_connector.subprocess, "Popen", started.popen)
+    monkeypatch.setattr(_launch.subprocess, "Popen", started.popen)
     monkeypatch.setattr(
-        draft_worker_connector, "bind_to_this_process", started.bound.append)
+        _launch, "bind_to_this_process", started.bound.append)
     return started
 
 
@@ -49,8 +48,8 @@ _SHAPES = {
 @pytest.mark.parametrize("shape", _SHAPES)
 def test_the_jvm_command(shape, started, tmp_path):
     fields, properties = _SHAPES[shape]
-    DraftWorkerConnector().start(DraftWorkerLaunch(
-        agent_mix="forge-full:6,gen-1:2", run_id="r1", log_dir=tmp_path, **fields))
+    start_draft_worker(DraftWorkerLaunch(
+        agent_mix=[("forge-full", 6), ("gen-1", 2)], run_id="r1", log_dir=tmp_path, **fields))
     assert started.command == [
         "java", "-Ddraft.agent.mix=forge-full:6,gen-1:2", *properties, "-Xmx1200m",
         "-cp", "fake-classpath", "com.pricepredictor.connector.DraftWorkerMain",
@@ -58,19 +57,19 @@ def test_the_jvm_command(shape, started, tmp_path):
 
 
 def test_only_a_worker_that_asks_for_picks_has_a_stdin_and_a_log(started, tmp_path):
-    DraftWorkerConnector().start(DraftWorkerLaunch(agent_mix="forge-full:1"))
+    start_draft_worker(DraftWorkerLaunch(agent_mix=[("forge-full", 1)]))
     assert started.options["stdin"] == started.options["stderr"] == subprocess.DEVNULL
 
-    DraftWorkerConnector().start(DraftWorkerLaunch(
-        agent_mix="gen-1:1", external_agents=frozenset({"gen-1"}), run_id="r1",
+    start_draft_worker(DraftWorkerLaunch(
+        agent_mix=[("gen-1", 1)], external_agents=frozenset({"gen-1"}), run_id="r1",
         log_dir=tmp_path / "logs"))
     assert started.options["stdin"] == subprocess.PIPE
     assert Path(started.options["stderr"].name) == tmp_path / "logs" / "worker-r1.log"
-    started.options["stderr"].close()
+    assert started.options["stderr"].closed, "only the worker holds its log open"
 
 
 def test_a_started_worker_dies_with_this_process(started):
     """Without external agents the worker never reads stdin and never notices a closed
     pipe: left alone after a hard kill of the supervisor, it would draft forever."""
-    DraftWorkerConnector().start(DraftWorkerLaunch(agent_mix="forge-full:1"))
+    start_draft_worker(DraftWorkerLaunch(agent_mix=[("forge-full", 1)]))
     assert started.bound == [started.process]
