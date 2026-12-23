@@ -23,6 +23,12 @@ pytestmark = pytest.mark.integration
 DIM = 8  # concat_width 24 is divisible by the default 8 heads
 
 
+@pytest.fixture(autouse=True)
+def _no_gpu(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Train on the CPU, whatever the machine has."""
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+
+
 class _FakeLocator:
     def __init__(self, path, card_embeddings_path=None) -> None:
         self.embeddings_dir = card_embeddings_path or path

@@ -28,6 +28,12 @@ _CARD_NAMES = [f"card{a}{b}" for a in string.ascii_lowercase[:4]
                for b in string.ascii_lowercase[:6]]  # 24 distinct names
 
 
+@pytest.fixture(autouse=True)
+def _no_gpu(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Train on the CPU, whatever the machine has."""
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+
+
 def _write_embeddings(cards_path: Path) -> None:
     rng = np.random.default_rng(0)
     for name in _CARD_NAMES:
