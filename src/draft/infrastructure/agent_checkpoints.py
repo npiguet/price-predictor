@@ -104,7 +104,8 @@ class RunCheckpoints:
     when missing.
 
     ``config``, the trainer's config dataclass, is recorded in each: a resumed run reads
-    its flags from it. ``rl_metadata`` is what an RL trainer records of its generation.
+    its flags from it, the architecture being ``model``'s. ``rl_metadata`` is what an RL
+    trainer records of its generation.
     """
 
     def __init__(
@@ -119,7 +120,12 @@ class RunCheckpoints:
         self._model = model
         self._optimizer = optimizer
         self._critic_scale = critic_scale
-        self._training_config = _recorded(asdict(config))
+        # A run started from ``--checkpoint`` takes no architecture flags: its config holds
+        # their defaults, the model what is really trained.
+        architecture = asdict(model.config)
+        self._training_config = _recorded({
+            name: architecture.get(name, value) for name, value in asdict(config).items()
+        })
 
     def save_latest(
         self, epoch: int, best_loss: float, lr_decays: int,

@@ -147,3 +147,16 @@ def test_a_checkpoint_missing_an_entry_is_refused_by_name(entry, tmp_path):
     torch.save(payload, path)
     with pytest.raises(MissingCheckpointEntry, match=f"'{entry}'.*train-draft-agent"):
         load_checkpoint(path)
+
+
+def test_a_run_from_another_checkpoint_records_the_architecture_it_trains(tmp_path):
+    """The architecture flags are refused beside ``--checkpoint``, so the config holds their
+    defaults, whatever the checkpoint's agent is."""
+    model = small_agent(ff_dim=24)
+    config = _CONFIGS["imitation"](tmp_path)
+    assert (config.n_layers, config.ff_dim) != (1, 24)
+    files = RunCheckpoints(
+        config, model, torch.optim.AdamW(model.parameters()), CriticScale(0.0, 1.0))
+    recorded = load_checkpoint(files.save_latest(0, 0.5, 0)).training_config
+    assert (recorded["n_layers"], recorded["n_heads"], recorded["ff_dim"]) == (1, 2, 24)
+    assert recorded["drafts_path"] == "d.jsonl"
