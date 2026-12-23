@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@link PodGeometry} against the rules {@code src/draft/domain/draft_geometry.py}
+ * {@link PodGeometry} against the rules {@code src/draft/domain/draft_record.py}
  * reads a transcript by: the two must agree on every booster and every pick,
  * or the reader attributes picks to the wrong seats.
  */

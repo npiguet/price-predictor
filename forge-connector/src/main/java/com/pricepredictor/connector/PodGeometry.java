@@ -5,7 +5,7 @@ package com.pricepredictor.connector;
  * {@code drafts.jsonl} geometry contract.
  *
  * <p>A transcript records no seat per pick. The Python reader
- * ({@code src/draft/domain/draft_geometry.py}) recovers it from the booster
+ * ({@code src/draft/domain/draft_record.py}) recovers it from the booster
  * ordering alone, so this class and that module are twins: booster {@code k}
  * belongs to pack {@code k / POD_SIZE + 1} and was opened by seat
  * {@code k mod POD_SIZE}, and the pick at offset {@code j} of it was made by

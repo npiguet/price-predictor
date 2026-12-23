@@ -79,11 +79,11 @@ The draft battery never reads the sealed module's scorer-probe runs.
 ## Replay fidelity
 
 `probe_lib.iter_corpus_states` builds states with
-`draft.domain.draft_state.build_state`, the full-record oracle the live
+`draft.domain.pick_state.build_state`, the full-record oracle the live
 `OnlineDraftStateTracker` is pinned to. Replaying an argmax corpus through the
 checkpoint that generated it reproduces **100 %** of the recorded picks.
 
-The trainers' own walk, `draft.application.draft_pick_states.iter_seat_pick_states`,
+The trainers' own walk, `draft.domain.pick_state.iter_seat_pick_states`,
 reproduces 97.7 % of them. The two disagree only when a card name recurs in a
 later pack: `build_state` recomputes a `TAKEN` card's recency from the current
 pick number, while the training walk freezes it at the moment the card left the pack.

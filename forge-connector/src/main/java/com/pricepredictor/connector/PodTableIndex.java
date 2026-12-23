@@ -33,7 +33,7 @@ public class PodTableIndex {
     /**
      * How a drafter entry's cards are to be read, as the pod table spells it.
      *
-     * <p>The table's writer, {@code draft.domain.pod_table}, holds the other
+     * <p>The table's writer, {@code draft.infrastructure.draft_game_worker}, holds the other
      * half of this vocabulary, so a spelling is changed on both sides or
      * neither. A kind outside it is refused rather than read as a deck: a
      * misspelt {@code pool} played as given would put an unbuilt pool in the

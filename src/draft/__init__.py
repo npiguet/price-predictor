@@ -1,7 +1,7 @@
-"""Draft agent package (generation 1): imitation policy + critic.
+"""The draft agent: a policy over the cards of the current pack and a critic, trained by
+imitation, by reinforcement learning on a recorded corpus, or online against Forge.
 
-A new top-level package that mirrors ``sealed``'s hexagonal layout and reuses
-its scorer, picker, deck search, embedding layout, card locator, checkpoint
-plumbing, and Forge supervisor/worker pattern. ``draft`` imports from ``sealed``
-and ``price_predictor``; never the reverse (one-way dependency rule, FR-002).
+``domain`` is what a draft is, ``application`` what each command does, ``infrastructure``
+the files, the Java workers and the command line. The package builds on ``sealed``, which
+never imports it.
 """

@@ -223,8 +223,7 @@ after the move.
   package, or load it lazily with a module `__getattr__` (PEP 562).
 - **A class pickled into an artefact has a frozen module path.** `torch.load(...,
   weights_only=False)` and `pickle.load` resolve classes by `module.QualName`: this repo has them in
-  `draft/infrastructure/draft_agent_store.py`, `effects/infrastructure/effect_model_store.py` and
-  the control-score cache in `effects/application/control_workers.py`. Moving such a class makes
+  `effects/infrastructure/effect_model_store.py` and the control-score cache in `effects/application/control_workers.py`. Moving such a class makes
   existing files unreadable, which is accepted: name the affected files in the report, no more.
   Better, store plain data instead, so the payload pins no path.
 - `monkeypatch.setattr("pkg._store.subprocess.run", ...)` patches where the name is looked up: the
