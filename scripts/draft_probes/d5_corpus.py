@@ -471,7 +471,7 @@ def analysis2(rows: list[DrafterRow], pick_stats: dict[str, PickStats]) -> dict:
 
 def parse_log(path: Path) -> tuple[list[dict], dict]:
     """One online-GRPO training log as ``(per-round dicts, meta)``
-    (``draft.application.train_draft_agent.online._round_log``: the first block of a round wins)."""
+    (``draft.application.train_draft_agent.online``: the first block of a round wins)."""
     log = parse_round_log(path.read_text(encoding="utf-8", errors="replace").splitlines())
     meta: dict = {"path": str(path)}
     if log.best_margin is not None:

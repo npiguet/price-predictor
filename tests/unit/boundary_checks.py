@@ -29,12 +29,17 @@ class BoundedFolder:
     entries another file may import as a module, ``from <prefix> import <entry>``.
     ``may_reach_inside`` names, per entry, the files outside its test folder
     that may use its private modules, each as a path from the repository root.
+    ``subfolders`` are the entries that hold entries of their own, which another
+    ``BoundedFolder`` declares. ``shared`` are the modules only the folder's own
+    files, and its test folder's, may import.
     """
 
     prefix: str
     interfaces: Mapping[str, set[str]]
     whole_modules: frozenset[str] = frozenset()
     may_reach_inside: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    subfolders: frozenset[str] = frozenset()
+    shared: frozenset[str] = frozenset()
 
     @property
     def folder(self) -> Path:
@@ -96,17 +101,22 @@ class BoundedFolder:
     def _owned_by(self, path: Path, where: str) -> set[str]:
         """The entries whose private modules ``path`` may use."""
         invited = {entry for entry, files in self.may_reach_inside.items() if where in files}
-        return invited | ({self._owner(path)} - {None})
+        shared = self.shared if self._own_folder(path) is not None else set()
+        return invited | self.subfolders | shared | ({self._owner(path)} - {None})
 
     def _owner(self, path: Path) -> str | None:
         """The package ``path`` belongs to: one of its source files, or a file
         of its own test folder."""
+        folder = self._own_folder(path)
+        if folder is None:
+            return None
+        entry = path.relative_to(folder).parts[0].removesuffix(".py")
+        return entry if entry in self.interfaces else None
+
+    def _own_folder(self, path: Path) -> Path | None:
+        """The folder itself or its test folder, whichever holds ``path``."""
         own_tests = ROOT / "tests" / "unit" / Path(*self.prefix.split("."))
-        for folder in (self.folder, own_tests):
-            if folder in path.parents:
-                entry = path.relative_to(folder).parts[0].removesuffix(".py")
-                return entry if entry in self.interfaces else None
-        return None
+        return next((f for f in (self.folder, own_tests) if f in path.parents), None)
 
     def _import_violation(
         self, module: str, names: tuple[str, ...], owned: set[str],

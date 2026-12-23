@@ -196,13 +196,13 @@ class _OnlineAgents:
 
 def _parse_online_agents(args: argparse.Namespace) -> _OnlineAgents | None:
     """The agent wiring, or None after printing the first parse error."""
-    from draft.application.online_agent_specs import (
+    from draft.application.train_draft_agent.online import OnlineConfigError
+    from draft.domain.agent_mix import AgentMixError, parse_agent_mix
+    from draft.infrastructure.online_agent_specs import (
         parse_agent_temperatures,
         parse_frozen_specs,
         parse_learner_spec,
     )
-    from draft.application.train_draft_agent.online import OnlineConfigError
-    from draft.domain.agent_mix import AgentMixError, parse_agent_mix
 
     try:
         learner_label, learner_checkpoint = parse_learner_spec(args.learner)

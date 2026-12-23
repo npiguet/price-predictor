@@ -45,6 +45,29 @@ def test_an_invited_file_may(repository):
     assert invited.interface_violations() == []
 
 
+def test_a_subfolder_is_left_to_the_checks_of_its_own(repository):
+    outer = dataclasses.replace(
+        _FOLDER, interfaces={"stock": {"Stock"}}, subfolders=frozenset({"till"}))
+
+    assert outer.interface_violations() == []
+
+
+def test_a_shared_module_is_for_the_folder_and_its_tests_alone(repository):
+    using = "from shop.domain._prices import PRICE\n"
+    (repository / "src/shop/domain/_prices.py").write_text("PRICE = 1\n")
+    (repository / "src/shop/domain/stock.py").write_text(using + '__all__ = ["Stock"]\n')
+    (repository / "tests/unit/shop/domain").mkdir(parents=True)
+    (repository / "tests/unit/shop/domain/test_prices.py").write_text(using)
+    (repository / "scripts/reads_prices.py").write_text(using)
+    boundary_checks.python_files.cache_clear()
+    shared = dataclasses.replace(
+        _FOLDER, may_reach_inside={"till": frozenset({_OUTSIDER})},
+        shared=frozenset({"_prices"}))
+
+    [violation] = shared.interface_violations()
+    assert violation.startswith("scripts/reads_prices.py")
+
+
 def test_the_invitation_is_for_the_named_entry_only(repository):
     elsewhere = dataclasses.replace(
         _FOLDER, may_reach_inside={"stock": frozenset({_OUTSIDER})})

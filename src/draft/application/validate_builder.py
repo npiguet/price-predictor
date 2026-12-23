@@ -1,41 +1,41 @@
-"""Builder-validation diagnostic logic (FR-042).
+"""[validate-builder] Whether the deck picker can build the decks of a drafts corpus in
+place of the slow deck search (FR-042).
 
-Decides whether the fast picker can stand in for the slow ``DeckSearch``
-as the data-gen label-builder. Over a few hundred drafted pools it builds each
-pool both ways, scores both with the deck scorer, and reports:
-
-- the picker-vs-search **Spearman** rank correlation (the gating number),
-- the search−picker score-gap **median + IQR** (the named spread statistic),
-- the search-vs-search reference correlation across two independent deck searches (the
-  ceiling: how well deck search even tracks itself).
-
-The pure statistics live in :func:`compute_diagnostic` (unit-tested without
-torch/Forge); the surrounding builder/scorer wiring reuses ``sealed``.
+Builds a few hundred drafted pools both ways, scores both decks with the deck scorer and
+reports the picker-against-search Spearman rank correlation, which decides, the spread of
+the search-minus-picker score gap, and the correlation of two independent deck searches,
+the ceiling: how well the search agrees with itself.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import numpy as np
 
 from draft.application.progress_log import log
+from draft.domain.draft_record import DraftGeometry
 from draft.infrastructure.draft_worker import (
     DraftTranscript,
     DraftWorker,
     DraftWorkerLaunch,
     start_draft_worker,
 )
+from draft.infrastructure.drafts_corpus import read_records
+from run_files.torch_training import select_device
+from sealed.application.deck_building import Builder, score_decks
+from sealed.domain.deck_search import NONLAND_DECK_SIZE
+from sealed.infrastructure.card_files import ConvertedCards
+from sealed.infrastructure.checkpoints import load_scorer
 
-if TYPE_CHECKING:
-    from sealed.application.deck_building import Builder
+__all__ = ["ValidateBuilderConfig", "validate_builder"]
 
 
 @dataclass(frozen=True)
-class BuilderDiagnostic:
+class _Diagnostic:
     """The three reported numbers (FR-042, SC-007)."""
 
     picker_vs_search_spearman: float
@@ -45,11 +45,11 @@ class BuilderDiagnostic:
     n_pools: int
 
 
-def compute_diagnostic(
+def _diagnose(
     picker_scores: list[float],
     search_scores_a: list[float],
     search_scores_b: list[float],
-) -> BuilderDiagnostic:
+) -> _Diagnostic:
     """Compute the diagnostic from three aligned per-pool score arrays.
 
     ``search_scores_a`` is the reference deck search (compared against the picker);
@@ -78,7 +78,7 @@ def compute_diagnostic(
     else:
         q1 = med = q3 = float("nan")
 
-    return BuilderDiagnostic(
+    return _Diagnostic(
         picker_vs_search_spearman=_spearman(picker, search_a),
         gap_median=float(med),
         gap_iqr=float(q3 - q1),
@@ -87,7 +87,7 @@ def compute_diagnostic(
     )
 
 
-def format_diagnostic(diag: BuilderDiagnostic) -> str:
+def _report(diag: _Diagnostic) -> str:
     """Human-readable summary of the gating numbers."""
     return (
         f"Builder validation over {diag.n_pools} pools:\n"
@@ -103,8 +103,8 @@ def format_diagnostic(diag: BuilderDiagnostic) -> str:
 
 @dataclass(kw_only=True)
 class ValidateBuilderConfig:
+    #: The corpus whose drafted pools are built; None has a draft worker draft new ones.
     pools_from: Path | None = None
-    fresh_pools: bool = False
     set_code: str | None = None
     n_pools: int = 300
     scorer_checkpoint: Path
@@ -115,56 +115,46 @@ class ValidateBuilderConfig:
     card_embeddings_path: Path | None = None
 
 
-def draft_pools_from_corpus(path: Path, limit: int) -> list[list[str]]:
-    """Every drafter's draft pool from a ``drafts.jsonl``, up to ``limit`` pools."""
-    from draft.domain.draft_record import DraftGeometry
-    from draft.infrastructure.drafts_corpus import read_records
-
-    pools: list[list[str]] = []
-    for record in read_records(path):
-        geo = DraftGeometry.from_record(record)
-        for seat_idx in range(geo.pod_size):
-            pools.append(geo.draft_pool(record, seat_idx))
-            if len(pools) >= limit:
-                return pools
-    return pools
-
-
-def run_validate(config: ValidateBuilderConfig) -> BuilderDiagnostic:
-    """Build each pool with picker + two deck searches, score, and diagnose."""
-
-    from run_files.torch_training import select_device
-    from sealed.application.deck_building import Builder, score_decks
-    from sealed.domain.deck_search import NONLAND_DECK_SIZE
-    from sealed.infrastructure.card_files import ConvertedCards
-    from sealed.infrastructure.checkpoints import load_scorer
-
+def validate_builder(config: ValidateBuilderConfig) -> str:
+    """Build every pool with the picker and twice with the search; returns the report."""
     device = select_device()
-    locator = ConvertedCards(
-        config.cards_path, card_embeddings_path=config.card_embeddings_path
-    )
-
+    cards = ConvertedCards(config.cards_path, card_embeddings_path=config.card_embeddings_path)
     scorer = load_scorer(config.scorer_checkpoint, device)
-    picker = Builder.picking(config.picker_checkpoint, locator)
-    search = Builder.searching(scorer, locator)
+    picker = Builder.picking(config.picker_checkpoint, cards)
+    search = Builder.searching(scorer, cards)
     log(f"Loaded scorer + picker on {device}")
 
-    pools = _source_pools(config)
+    pools = _drafted_pools(config)
     log(f"Sourced {len(pools)} pools; building picker + 2 deck searches each...")
 
     def scores_of(pool: list[str]) -> list[float]:
-        builds = (builder.build(pool) for builder in (picker, search, search))
-        return score_decks(scorer, [deck for deck in builds if deck is not None], locator)
+        return score_decks(
+            scorer, [builder.build(pool) for builder in (picker, search, search)], cards)
 
     scored = _score_buildable(pools, picker, scores_of)
     log(
         f"Done: {len(scored)} pools scored "
         f"({len(pools) - len(scored)} skipped for < {NONLAND_DECK_SIZE} embeddable cards)"
     )
-    return compute_diagnostic(
+    return _report(_diagnose(
         [picked for picked, _, _ in scored], [first for _, first, _ in scored],
         [second for _, _, second in scored],
+    ))
+
+
+def _drafted_pools(config: ValidateBuilderConfig) -> list[list[str]]:
+    if config.pools_from is None:
+        return _fresh_draft_pools(config.set_code, config.n_pools)
+    return _corpus_pools(config.pools_from, config.n_pools)
+
+
+def _corpus_pools(path: Path, limit: int) -> list[list[str]]:
+    """Every drafter's draft pool of a drafts corpus, up to ``limit`` of them."""
+    pools = (
+        pool for record in read_records(path)
+        for pool in DraftGeometry.from_record(record).draft_pools(record.boosters)
     )
+    return list(islice(pools, limit))
 
 
 def _score_buildable(
@@ -183,15 +173,7 @@ def _score_buildable(
     return scored
 
 
-def _source_pools(config: ValidateBuilderConfig) -> list[list[str]]:
-    if config.pools_from is not None:
-        return draft_pools_from_corpus(config.pools_from, config.n_pools)
-    if config.fresh_pools:
-        return fresh_draft_pools(config.set_code, config.n_pools)
-    raise ValueError("Provide either --pools-from or --fresh-pools")
-
-
-def fresh_draft_pools(set_code: str | None, limit: int) -> list[list[str]]:
+def _fresh_draft_pools(set_code: str | None, limit: int) -> list[list[str]]:
     """Run the draft worker and return freshly-*drafted* pools (``packs × P`` cards).
 
     "Fresh pools" for this diagnostic means freshly *drafted* pools — the exact
@@ -220,7 +202,7 @@ def fresh_draft_pools(set_code: str | None, limit: int) -> list[list[str]]:
 
 
 class _FreshPools:
-    """The pools :func:`fresh_draft_pools` has collected so far, and the
+    """The pools :func:`_fresh_draft_pools` has collected so far, and the
     number of drafts they came from."""
 
     def __init__(self, limit: int) -> None:

@@ -41,12 +41,7 @@ def _build_analyze_generated_decks_parser(subparsers) -> None:
 
 def run_analyze_generated_decks(args: argparse.Namespace) -> int:
     """Composition + per-label deck-score stats over a drafts.jsonl corpus."""
-    from draft.application.analyze_generated_decks import (
-        available_agents,
-        deck_score_summary,
-        format_deck_score_section,
-        generated_decks_from_drafts,
-    )
+    from draft.application.analyze_generated_decks import agent_decks
     from draft.infrastructure.drafts_corpus import read_records
     from sealed.application.analyze_generated_decks import analyze_decks
 
@@ -56,22 +51,21 @@ def run_analyze_generated_decks(args: argparse.Namespace) -> int:
         print(f"Error: no records in {drafts_path}", file=sys.stderr)
         return 2
 
-    decks = generated_decks_from_drafts(records, agent=args.agent)
-    if not decks:
-        available = available_agents(records)
+    found = agent_decks(records, args.agent)
+    if not found.decks:
         print(
             f"Error: no built decks for agent {args.agent!r} in {drafts_path}. "
-            f"Available agents: {', '.join(available) or '(none)'}",
+            f"Available agents: {', '.join(found.available_agents) or '(none)'}",
             file=sys.stderr,
         )
         return 2
 
-    print(format_deck_score_section(deck_score_summary(records, agent=args.agent)))
+    print(found.score_section)
     print()
 
     analyze_decks(
-        decks, Path(args.cards_path),
+        found.decks, Path(args.cards_path),
         no_rarity=args.no_rarity,
-        source_summary=[(f"{drafts_path} [agent={args.agent}]", len(decks))],
+        source_summary=[(f"{drafts_path} [agent={args.agent}]", len(found.decks))],
     )
     return 0

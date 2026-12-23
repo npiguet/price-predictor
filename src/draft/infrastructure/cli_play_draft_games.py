@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import argparse
 import sys
-from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from forge_runner.worker_pool import worker_count
+
+if TYPE_CHECKING:
+    from draft.infrastructure.draft_game_worker import PodTable
 
 
 def _build_play_draft_games_parser(subparsers) -> None:
@@ -63,29 +66,22 @@ def _build_play_draft_games_parser(subparsers) -> None:
     )
 
 
-@dataclass(frozen=True)
-class _PlayCorpus:
-    """The corpus records in scope, their flat pod table and its sorted labels."""
-
-    records: list
-    rows: list
-    labels: list[str]
-
-
 def run_play_draft_games(args: argparse.Namespace) -> int:
     """Play same-pod matches and append them in the sealed match-outcome format."""
-    drafts_path = Path(args.drafts_path)
-    run_ids = tuple(args.run_ids or ())
-
     # ── Startup validation: everything checkable before a game is played ──
     if _play_flag_refusal(args):
         return 2
-    corpus = _load_play_corpus(args, drafts_path, run_ids)
-    if corpus is None:
+    records = _read_play_records(args)
+    if records is None:
         return 2
 
-    _echo_play_startup(args, drafts_path, run_ids, corpus)
-    return _execute_play_draft_games(_play_config(args, drafts_path, run_ids))
+    from draft.infrastructure.draft_game_worker import PodTable
+
+    recorded = PodTable.of(records)
+    if _nothing_to_pair(args, recorded):
+        return 2
+    _echo_play_startup(args, len(records), recorded)
+    return _play(args, PodTable.of(records, args.forge_native_fraction))
 
 
 def _play_flag_refusal(args: argparse.Namespace) -> bool:
@@ -118,14 +114,16 @@ def _play_flag_refusal(args: argparse.Namespace) -> bool:
     return False
 
 
-def _read_play_records(drafts_path: Path, run_ids: tuple[str, ...]) -> list | None:
+def _read_play_records(args: argparse.Namespace) -> list | None:
     """The corpus records in the --run-id scope, or None after printing why there are none."""
     from draft.infrastructure.drafts_corpus import read_records
 
+    drafts_path = Path(args.drafts_path)
     if not drafts_path.exists():
         print(f"Error: corpus not found: {drafts_path}", file=sys.stderr)
         return None
 
+    run_ids = args.run_ids
     records = [r for r in read_records(drafts_path) if not run_ids or r.run_id in run_ids]
     if not records:
         scope = f" matching --run-id {', '.join(run_ids)}" if run_ids else ""
@@ -134,44 +132,25 @@ def _read_play_records(drafts_path: Path, run_ids: tuple[str, ...]) -> list | No
     return records
 
 
-def _load_play_corpus(
-    args: argparse.Namespace, drafts_path: Path, run_ids: tuple[str, ...],
-) -> _PlayCorpus | None:
-    """The corpus in scope, or None after printing why no pairing can be drawn from it."""
-    from draft.infrastructure.pod_table import project
-
-    records = _read_play_records(drafts_path, run_ids)
-    if records is None:
-        return None
-
-    rows = list(project(records))
-    labels = sorted({row.label for row in rows})
-    if not _has_playable_pair(rows, include_mirrors=args.include_mirrors):
-        print(
-            "Error: no pair survives the --run-id and mirror filters. "
-            f"Labels present: {', '.join(labels) or '(none)'}. "
-            "Pass --include-mirrors to play same-label pairings.",
-            file=sys.stderr,
-        )
-        return None
-    return _PlayCorpus(records=records, rows=rows, labels=labels)
-
-
-def _echo_play_startup(
-    args: argparse.Namespace, drafts_path: Path, run_ids: tuple[str, ...], corpus: _PlayCorpus,
-) -> None:
-    """Startup echo."""
-    scope = ", ".join(run_ids) if run_ids else "whole corpus"
+def _nothing_to_pair(args: argparse.Namespace, pods: PodTable) -> bool:
+    """Print the error and return True when no pairing can be drawn from ``pods``."""
+    if pods.can_pair(args.include_mirrors):
+        return False
     print(
-        f"Corpus:      {drafts_path} "
-        f"({len(corpus.records)} records, {len(corpus.rows)} drafters)"
+        "Error: no pair survives the --run-id and mirror filters. "
+        f"Labels present: {', '.join(pods.labels) or '(none)'}. "
+        "Pass --include-mirrors to play same-label pairings.",
+        file=sys.stderr,
     )
-    print(f"Run ids:     {scope}")
-    print(f"Labels:      {', '.join(corpus.labels)}")
-    print(
-        "Pairings:    "
-        + (f"{args.n_pairings}" if args.n_pairings is not None else "unbounded (Ctrl-C to stop)")
-    )
+    return True
+
+
+def _echo_play_startup(args: argparse.Namespace, n_records: int, pods: PodTable) -> None:
+    pairings = args.n_pairings if args.n_pairings is not None else "unbounded (Ctrl-C to stop)"
+    print(f"Corpus:      {Path(args.drafts_path)} ({n_records} records, {pods.drafters} drafters)")
+    print(f"Run ids:     {', '.join(args.run_ids or ['whole corpus'])}")
+    print(f"Labels:      {', '.join(pods.labels)}")
+    print(f"Pairings:    {pairings}")
     print(
         f"Matches:     best-of-{args.best_of}, {args.workers} workers, "
         f"mirrors {'included' if args.include_mirrors else 'excluded'}"
@@ -179,47 +158,23 @@ def _echo_play_startup(
     print(f"Output:      {args.output_path}")
 
 
-def _play_config(args: argparse.Namespace, drafts_path: Path, run_ids: tuple[str, ...]):
-    """The PlayDraftGamesConfig the flags give."""
-    from draft.application.play_draft_games import PlayDraftGamesConfig
+def _play(args: argparse.Namespace, pods: PodTable) -> int:
+    """Play, and map the outcome to an exit code."""
+    from draft.application.play_draft_games import PlayDraftGamesConfig, play_draft_games
+    from forge_runner.worker_pool import WorkerStartError
 
-    return PlayDraftGamesConfig(
-        drafts_path=drafts_path,
+    config = PlayDraftGamesConfig(
         output_path=Path(args.output_path),
-        run_ids=run_ids,
         n_pairings=args.n_pairings,
         best_of=args.best_of,
         include_mirrors=args.include_mirrors,
-        forge_native_fraction=args.forge_native_fraction,
         workers=args.workers,
     )
-
-
-def _execute_play_draft_games(config) -> int:
-    """Run the use case; map its outcome to an exit code."""
-    from draft.application.play_draft_games import PlayDraftGamesUseCase
-    from forge_runner.worker_pool import WorkerStartError
-
     try:
-        summary = PlayDraftGamesUseCase().execute(config)
+        summary = play_draft_games(config, pods)
     except WorkerStartError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
     # 130 only for an interrupt that arrived before the first match completed.
     # A clean bounded finish, and an interrupt after any match, are both 0.
-    if summary.interrupted and summary.matches_played == 0:
-        return 130
-    return 0
-
-
-def _has_playable_pair(rows, *, include_mirrors: bool) -> bool:
-    """True when some pod holds two drafters that could legally be paired."""
-    by_pod: dict[str, list[str]] = {}
-    for row in rows:
-        by_pod.setdefault(row.draft_id, []).append(row.label)
-    for labels in by_pod.values():
-        if len(labels) < 2:
-            continue
-        if include_mirrors or len(set(labels)) > 1:
-            return True
-    return False
+    return 130 if summary.interrupted and summary.matches_played == 0 else 0

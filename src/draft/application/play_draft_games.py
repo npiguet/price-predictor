@@ -1,12 +1,7 @@
-"""play-draft-games: play Forge matches between the decks of one pod's drafters.
+"""[play-draft-games] Forge matches between the decks of one pod's drafters.
 
-The command projects the corpus into a pod table once, starts a pool of Forge
-workers over it, and lets them draw their own pairings. Its own job is then only
-to count: progress is the number of rows the output file has gained, which is
-also the stopping condition and the summary.
-
-Reporting comes from :class:`ForgeWorkerPool`, shared with sealed
-``match-outcomes``, so the two commands' status lines cannot drift apart.
+The workers draw their own pairings; what is left here is to count the rows they add to
+the output file: that is the progress, the stopping condition and the summary.
 """
 
 from __future__ import annotations
@@ -18,36 +13,29 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from draft.infrastructure.draft_game_connector import DraftGameConnector, DraftGameLaunch
-from draft.infrastructure.drafts_corpus import read_records
-from draft.infrastructure.pod_table import (
-    FORGE_NATIVE_LABEL,
-    FORGE_REFERENCE_LABEL,
-    write_pod_table,
+from draft.infrastructure.draft_game_worker import (
+    DraftGameLaunch,
+    PodTable,
+    start_draft_game_worker,
 )
 from forge_runner.worker_pool import ForgeWorkerPool, PoolOptions
 
-DEFAULT_WORKERS = 12
-DEFAULT_BEST_OF = 3
+__all__ = ["PlayDraftGamesConfig", "play_draft_games"]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PlayDraftGamesConfig:
-    """Everything the command needs; validated by the CLI before it gets here."""
-
-    drafts_path: Path
     output_path: Path
-    run_ids: tuple[str, ...] = ()
+    #: Matches to add; None plays until interrupted.
     n_pairings: int | None = None
-    best_of: int = DEFAULT_BEST_OF
+    best_of: int = 3
     include_mirrors: bool = False
-    forge_native_fraction: float = 0.0
-    workers: int = DEFAULT_WORKERS
+    workers: int = 12
 
 
 @dataclass(frozen=True, slots=True)
 class RunSummary:
-    """What the run recorded, for the exit summary and for tests."""
+    """What a run added to the output file."""
 
     matches_played: int
     elapsed_seconds: float
@@ -55,135 +43,64 @@ class RunSummary:
     interrupted: bool = False
 
     def format(self) -> str:
-        return "\n".join(
-            (
-                "",
-                "=== play-draft-games ===",
-                f"matches played   {self.matches_played}",
-                f"elapsed          {format_elapsed(self.elapsed_seconds)}",
-                f"output           {self.output_path}",
-            )
-        )
+        return "\n".join((
+            "",
+            "=== play-draft-games ===",
+            f"matches played   {self.matches_played}",
+            f"elapsed          {_format_elapsed(self.elapsed_seconds)}",
+            f"output           {self.output_path}",
+        ))
 
 
-def format_elapsed(seconds: float) -> str:
-    """Render a duration as ``38m 12s``, or ``1h 02m 03s`` past an hour."""
-    total = int(seconds)
-    hours, rest = divmod(total, 3600)
-    minutes, secs = divmod(rest, 60)
+def _format_elapsed(seconds: float) -> str:
+    """``38m 12s``, or ``1h 02m 03s`` past an hour."""
+    minutes, secs = divmod(int(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
     if hours:
         return f"{hours}h {minutes:02d}m {secs:02d}s"
     return f"{minutes}m {secs:02d}s"
 
 
-def selected_records(config: PlayDraftGamesConfig):
-    """Stream the corpus records this run is scoped to.
-
-    With no ``--run-id`` the whole corpus is in scope. The filter lives here
-    rather than only in the CLI so the pod table can never disagree with what
-    startup validated.
-    """
-    for record in read_records(config.drafts_path):
-        if not config.run_ids or record.run_id in config.run_ids:
-            yield record
-
-
-def write_pod_table_file(
-    config: PlayDraftGamesConfig, destination: Path,
-) -> tuple[int, int, int]:
-    """Project the scoped corpus into ``destination``.
-
-    Returns ``(drafters, forge_reference_drafters, diverted_drafters)``.
-    """
-    with open(destination, "w", encoding="utf-8") as out:
-        return write_pod_table(
-            selected_records(config),
-            out,
-            native_fraction=config.forge_native_fraction,
-        )
-
-
-class PlayDraftGamesUseCase:
-    """Project, supervise, summarise."""
-
-    def __init__(self, connector: DraftGameConnector | None = None) -> None:
-        self._connector = connector or DraftGameConnector()
-
-    def execute(self, config: PlayDraftGamesConfig) -> RunSummary:
-        run_id = str(uuid.uuid4())
-        # mkstemp hands back an open descriptor; close it or Windows refuses to
-        # unlink the file while this process still holds it.
-        handle, pods_name = tempfile.mkstemp(prefix="draft-pods-", suffix=".txt")
-        os.close(handle)
-        pods_file = Path(pods_name)
-        started = time.monotonic()
-        try:
-            drafters, reference, diverted = write_pod_table_file(config, pods_file)
-            print(f"Pod table: {drafters} drafters -> {pods_file}")
-            if config.forge_native_fraction > 0:
-                print(
-                    f"Forge-native: {diverted} of {reference} {FORGE_REFERENCE_LABEL} "
-                    f"drafters diverted to {FORGE_NATIVE_LABEL}"
-                )
-
-            pool = self._build_pool(config, pods_file, run_id)
-            baseline = pool.output_line_count()
-            pool.run()
-            played = max(0, pool.output_line_count() - baseline)
-            interrupted = pool.interrupted
-        finally:
-            # The pod table is scratch, not an output; it goes even on interrupt.
-            pods_file.unlink(missing_ok=True)
-
-        summary = RunSummary(
-            matches_played=played,
-            elapsed_seconds=time.monotonic() - started,
-            output_path=config.output_path,
-            interrupted=interrupted,
-        )
-        print(summary.format())
-        return summary
-
-    def _build_pool(
-        self,
-        config: PlayDraftGamesConfig,
-        pods_file: Path,
-        run_id: str,
-    ) -> ForgeWorkerPool:
-        baseline = _line_count(config.output_path)
-
-        launch = DraftGameLaunch(
-            pods_file=pods_file,
-            output_file=config.output_path,
-            run_id=run_id,
-            best_of=config.best_of,
-            include_mirrors=config.include_mirrors,
-        )
-
-        def spawn(worker_id: int):
-            return self._connector.start(launch=launch)
-
-        should_stop = None
-        if config.n_pairings is not None:
-            target = config.n_pairings
-
-            def should_stop(count: int) -> bool:
-                # Rows this run added, so a pre-existing corpus is not counted.
-                return (count - baseline) >= target
-
-        return ForgeWorkerPool(
-            worker_count=config.workers,
-            spawn_worker=spawn,
-            output_path=config.output_path,
-            options=PoolOptions(should_stop=should_stop),
-        )
-
-
-def _line_count(path: Path) -> int:
-    if not path.exists():
-        return 0
+def play_draft_games(config: PlayDraftGamesConfig, pods: PodTable) -> RunSummary:
+    """Play pairings drawn from ``pods`` until ``config.n_pairings`` matches are added or
+    an interrupt; prints and returns the summary. Raises ``WorkerStartError`` when no
+    worker can be started."""
+    started = time.monotonic()
+    # Closed at once: Windows deletes no file that is still open here.
+    handle, name = tempfile.mkstemp(prefix="draft-pods-", suffix=".txt")
+    os.close(handle)
+    pods_file = Path(name)
     try:
-        with open(path, "rb") as f:
-            return sum(1 for _ in f)
-    except OSError:
-        return 0
+        pods.write(pods_file)
+        print(f"Pod table: {pods.drafters} drafters -> {pods_file}")
+        if diverted := pods.diverted_line():
+            print(diverted)
+        played, interrupted = _play(config, pods_file)
+    finally:
+        pods_file.unlink(missing_ok=True)
+    summary = RunSummary(
+        played, time.monotonic() - started, config.output_path, interrupted=interrupted)
+    print(summary.format())
+    return summary
+
+
+def _play(config: PlayDraftGamesConfig, pods_file: Path) -> tuple[int, bool]:
+    """The matches a pool of workers added, and whether it was interrupted."""
+    launch = DraftGameLaunch(
+        pods_file=pods_file, output_file=config.output_path, run_id=str(uuid.uuid4()),
+        best_of=config.best_of, include_mirrors=config.include_mirrors)
+    target = config.n_pairings
+    before = 0  # rows of earlier runs, which count for nothing
+
+    def enough(rows: int) -> bool:
+        return rows - before >= target
+
+    pool = ForgeWorkerPool(
+        worker_count=config.workers,
+        spawn_worker=lambda _slot: start_draft_game_worker(launch),
+        output_path=config.output_path,
+        options=PoolOptions(should_stop=None if target is None else enough),
+    )
+    before = pool.output_line_count()
+    pool.run()
+    return max(0, pool.output_line_count() - before), pool.interrupted

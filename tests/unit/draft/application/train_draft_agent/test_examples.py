@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -10,16 +11,10 @@ from draft.application.train_draft_agent._examples import (
     length_bucketed_batches,
     split_draft_disjoint,
 )
-from draft.application.train_draft_agent.imitation._examples import DraftExample
-from draft.domain.pick_state import TYPE_PACK
-from tests.unit.draft.pick_states import pick_state
 
 
-def _example(n_tokens: int) -> DraftExample:
-    return DraftExample(
-        pick_state([TYPE_PACK] * n_tokens), draft_index=0,
-        imitation_active=True, critic_active=True, critic_target=0.0,
-    )
+def _example(n_tokens: int) -> SimpleNamespace:
+    return SimpleNamespace(n_tokens=n_tokens)
 
 
 def test_covers_all_examples_exactly_once() -> None:

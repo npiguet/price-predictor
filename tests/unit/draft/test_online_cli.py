@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from draft.application.online_agent_specs import parse_agent_temperatures
 from draft.application.train_draft_agent.online import OnlineConfigError
 from draft.infrastructure.cli import build_parser
+from draft.infrastructure.online_agent_specs import parse_agent_temperatures
 
 
 @pytest.fixture
@@ -62,6 +62,9 @@ def _argv(ckpt: Path, scorer: Path, **overrides: str | None) -> list[str]:
     return argv
 
 
+_TRAINER = "draft.application.train_draft_agent.online.train_draft_agent_online"
+
+
 class _Sentinel(AssertionError):
     """Raised if the trainer is reached — validation should have exited first."""
 
@@ -69,12 +72,10 @@ class _Sentinel(AssertionError):
 @pytest.fixture(autouse=True)
 def _never_run(monkeypatch: pytest.MonkeyPatch):
     """Any test in this module that reaches the trainer has failed to fail fast."""
-    import draft.application.train_draft_agent.online as online
-
     def boom(*_args, **_kwargs):
         raise _Sentinel("the trainer must not run on an invalid configuration")
 
-    monkeypatch.setattr(online, "train_draft_agent_online", boom)
+    monkeypatch.setattr(_TRAINER, boom)
 
 
 # --------------------------------------------------------------------------- #
@@ -330,13 +331,12 @@ def test_non_positive_counts_are_rejected(
 def test_architecture_error_exits_six(
     ckpt: Path, scorer: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import draft.application.train_draft_agent.online as online
     from draft.domain.agent_model import DraftAgentArchitectureError
 
     def boom(*_args, **_kwargs):
         raise DraftAgentArchitectureError("d_model must be divisible by n_heads")
 
-    monkeypatch.setattr(online, "train_draft_agent_online", boom)
+    monkeypatch.setattr(_TRAINER, boom)
     assert _run(_argv(ckpt, scorer)) == 6
 
 
@@ -344,12 +344,10 @@ def test_width_mismatch_exits_two(
     ckpt: Path, scorer: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The trainer raises ValueError for a cache/checkpoint width mismatch."""
-    import draft.application.train_draft_agent.online as online
-
     def boom(*_args, **_kwargs):
         raise ValueError("Checkpoint expects 528-wide card embeddings")
 
-    monkeypatch.setattr(online, "train_draft_agent_online", boom)
+    monkeypatch.setattr(_TRAINER, boom)
     assert _run(_argv(ckpt, scorer)) == 2
 
 

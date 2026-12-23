@@ -58,15 +58,10 @@ def _build_validate_builder_parser(subparsers) -> None:
 
 def run_validate_builder(args: argparse.Namespace) -> int:
     """Execute the validate-builder diagnostic (FR-042)."""
-    from draft.application.validate_builder import (
-        ValidateBuilderConfig,
-        format_diagnostic,
-        run_validate,
-    )
+    from draft.application.validate_builder import ValidateBuilderConfig, validate_builder
 
     config = ValidateBuilderConfig(
-        pools_from=Path(args.pools_from) if args.pools_from else None,
-        fresh_pools=args.fresh_pools,
+        pools_from=_optional_path(args.pools_from),
         set_code=args.set_code,
         n_pools=args.n_pools,
         scorer_checkpoint=Path(args.scorer_checkpoint),
@@ -75,12 +70,12 @@ def run_validate_builder(args: argparse.Namespace) -> int:
         card_embeddings_path=_optional_path(args.card_embeddings_path),
     )
     try:
-        diagnostic = run_validate(config)
+        report = validate_builder(config)
     except (FileNotFoundError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
         print("\nInterrupted.", file=sys.stderr)
         return 130
-    print(format_diagnostic(diagnostic))
+    print(report)
     return 0

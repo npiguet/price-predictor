@@ -24,14 +24,18 @@ _COMMANDS = {
 }
 
 
+class _NoJava(subprocess.Popen):
+    def __init__(self, command, *args, **options) -> None:
+        assert command[0] != "java", "a refused run must not start a worker"
+        super().__init__(command, *args, **options)
+
+
+@pytest.mark.usefixtures("stub_classpath")
 @pytest.mark.parametrize("command", sorted(_COMMANDS))
 def test_a_picker_of_another_width_is_refused_before_a_worker_starts(
     tmp_path, monkeypatch, capsys, command,
 ):
-    def no_worker(*_args, **_kwargs):
-        raise AssertionError("a refused run must not start a worker")
-
-    monkeypatch.setattr(subprocess, "Popen", no_worker)
+    monkeypatch.setattr(subprocess, "Popen", _NoJava)
     card_tree(tmp_path / "cards", pool_of("a"))
     save_scorer_checkpoint(tmp_path / "scorer.pt", tiny_scorer())
     save_picker_checkpoint(tmp_path / "picker.pt", DeckPicker(

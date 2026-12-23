@@ -24,16 +24,15 @@ import numpy as np
 import pytest
 import torch
 
-from draft.application.generate_draft_data import _live_drafts
 from draft.application.train_draft_agent.online import (
     TrainDraftAgentOnlineConfig,
-    _run,
     train_draft_agent_online,
 )
 from draft.domain.agent_model import CriticScale
-from draft.infrastructure.draft_worker import DraftTranscript, DraftWorkerLaunch
+from draft.infrastructure.draft_worker import DraftTranscript
 from draft.infrastructure.drafts_corpus import read_records
 from tests.unit.draft.agent_files import run_checkpoints, small_agent, stored
+from tests.unit.draft.application.train_draft_agent.online.fake_field import fake_field
 from tests.unit.draft.fake_worker import FakeDraftWorker
 
 pytestmark = pytest.mark.integration
@@ -133,24 +132,13 @@ def inputs(cards_path: Path, base_checkpoint: Path) -> _Inputs:
     return _Inputs(cards_path, base_checkpoint)
 
 
-def _stub_field(patch: pytest.MonkeyPatch, launch) -> None:
-    """Replace the deck labeler, and the worker launch by ``launch``."""
-    labeler = _VaryingLabeler()
-    patch.setattr(_run, "deck_labeler", lambda *_args: labeler)
-    patch.setattr(_live_drafts, "start_draft_worker", launch)
-
-
 @pytest.fixture(scope="module")
 def run(tmp_path_factory: pytest.TempPathFactory, inputs: _Inputs):
     """Drive two rounds once and return (result, captured stdout, paths)."""
     folder = tmp_path_factory.mktemp("run")
     checkpoint_dir = folder / "models"
-    launched: list[DraftWorkerLaunch] = []
-
-    def launch(launch):
-        launched.append(launch)
-        # One worker serves every round: enough transcripts for both rounds.
-        return FakeDraftWorker([_transcript(f"d{i}") for i in range(DRAFTS_PER_ROUND * 4)])
+    # One worker serves every round: enough transcripts for both rounds.
+    worker = FakeDraftWorker([_transcript(f"d{i}") for i in range(DRAFTS_PER_ROUND * 4)])
 
     corpus = folder / "drafts.jsonl"
     corpus.write_text("", encoding="utf-8")
@@ -174,7 +162,7 @@ def run(tmp_path_factory: pytest.TempPathFactory, inputs: _Inputs):
     )
     out = io.StringIO()
     with pytest.MonkeyPatch.context() as patch, contextlib.redirect_stdout(out):
-        _stub_field(patch, launch)
+        launched = fake_field(patch, _VaryingLabeler(), worker)
         rounds = train_draft_agent_online(config)
     return rounds, out.getvalue(), corpus, checkpoint_dir, launched
 
@@ -305,9 +293,8 @@ def test_best_checkpoint_is_written_once_the_window_fills(
     """With anchor_window == drafts_per_round the window fills on round 0."""
     cards_path, base_checkpoint = inputs.cards_path, inputs.base_checkpoint
     checkpoint_dir = tmp_path / "models"
-    _stub_field(
-        monkeypatch, lambda _launch: FakeDraftWorker([_transcript(f"b{i}") for i in range(8)]),
-    )
+    fake_field(monkeypatch, _VaryingLabeler(), FakeDraftWorker(
+        [_transcript(f"b{i}") for i in range(8)]))
 
     corpus = tmp_path / "drafts.jsonl"
     corpus.write_text("", encoding="utf-8")
@@ -343,9 +330,8 @@ def test_the_corpus_is_appended_never_truncated(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """drafts.jsonl is the canonical shared corpus — opening it "w" destroys it."""
-    _stub_field(
-        monkeypatch, lambda _launch: FakeDraftWorker([_transcript(f"n{i}") for i in range(4)]),
-    )
+    fake_field(monkeypatch, _VaryingLabeler(), FakeDraftWorker(
+        [_transcript(f"n{i}") for i in range(4)]))
 
     corpus = tmp_path / "drafts.jsonl"
     pre_existing = json.dumps({

@@ -4,7 +4,6 @@ each path has a flag, and none has a default (025 LAYOUT-2)."""
 from __future__ import annotations
 
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -105,13 +104,14 @@ def _online(*extra: str):
                  "--output-path", "d.jsonl", "--agent-temp", "gen-3=2.0", *extra)
 
 
+_ONLINE = "draft.application.train_draft_agent.online"
+
+
 class TestTheOnlineTrainersRunDirectory:
     def _config(self, monkeypatch, *extra):
-        import draft.application.train_draft_agent.online as interface
-
         seen = []
-        monkeypatch.setattr(interface, "validate_config", lambda _config: None)
-        monkeypatch.setattr(interface, "train_draft_agent_online", seen.append)
+        monkeypatch.setattr(f"{_ONLINE}.validate_config", lambda _config: None)
+        monkeypatch.setattr(f"{_ONLINE}.train_draft_agent_online", seen.append)
         args = _online(*extra)
         assert args.func(args) == 0
         return seen[0]
@@ -132,10 +132,9 @@ class TestTheOnlineTrainersRunDirectory:
 
 class TestGenerateDraftDataWorkerLogs:
     def _config(self, monkeypatch, *extra):
-        from draft.application import generate_draft_data
-
         seen = []
-        monkeypatch.setattr(generate_draft_data, "generate_draft_data", seen.append)
+        monkeypatch.setattr(
+            "draft.application.generate_draft_data.generate_draft_data", seen.append)
         args = _args("generate-draft-data", "--n-drafts", "1", "--scorer-checkpoint", "s.pt",
                      "--picker-checkpoint", "p.pt", "--cards-path", "cards",
                      "--output-path", "d.jsonl", "--logs-dir", _LOGS, *extra)
@@ -183,31 +182,13 @@ class TestEmbeddingsPath:
         assert config.card_embeddings_path == Path(_CACHE)
 
     def test_validate_builder_reads_them_where_the_flag_says(self, monkeypatch):
-        from draft.application import validate_builder
-
         seen = []
-        monkeypatch.setattr(validate_builder, "run_validate", lambda config: seen.append(config))
-        monkeypatch.setattr(validate_builder, "format_diagnostic", lambda _diagnostic: "")
+        monkeypatch.setattr("draft.application.validate_builder.validate_builder", seen.append)
         args = _args("validate-builder", "--pools-from", "d.jsonl", "--scorer-checkpoint", "s.pt",
                      "--picker-checkpoint", "p.pt", "--cards-path", "cards",
                      "--card-embeddings-path", _CACHE)
         assert args.func(args) == 0
         assert seen[0].card_embeddings_path == Path(_CACHE)
-
-    def test_the_online_width_probe_reads_the_embeddings_tree(self, tmp_path):
-        import numpy as np
-
-        from draft.application.train_draft_agent.online._config_validation import (
-            check_embedding_width,
-        )
-
-        (tmp_path / "cache" / "a").mkdir(parents=True)
-        np.savez(tmp_path / "cache" / "a" / "c.npz", embedding=np.zeros(6, dtype=np.float32))
-        config = SimpleNamespace(cards_path=tmp_path / "cards",
-                                 card_embeddings_path=tmp_path / "cache")
-        assert check_embedding_width(SimpleNamespace(embedding_dim=6), config) == 6
-        with pytest.raises(ValueError, match=r"under .*cache are 6-wide"):
-            check_embedding_width(SimpleNamespace(embedding_dim=8), config)
 
     @pytest.mark.parametrize("argv", [
         ["generate-draft-data", "--n-drafts", "1", "--scorer-checkpoint", "s.pt",
